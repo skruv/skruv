@@ -156,6 +156,15 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
     }
     // Object with dummy default rerender callback
     for (const key in value) {
+      // skruvKey values are identity: keep them by reference so keyed
+      // reconciliation can match nodes across yields (deep copying them
+      // would create a new key object on every pass). Key objects must
+      // only contain plain identity data (no promises/generators).
+      if (key === 'skruvKey' && typeof value[key] === 'object' && value[key] !== null) {
+        // @ts-expect-error
+        newVal[key] = value[key]
+        continue
+      }
       // @ts-expect-error: TODO: Have a stricter check than typeof value === 'object' above
       const partialNewVal = syncify(value[key], key, newVal, cb, false)
       // @ts-expect-error
