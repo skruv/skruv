@@ -134,11 +134,11 @@ export const render = (
   /** @type {import("./utilityTypes").attributes} */
   // @ts-expect-error
   let attributes = {}
+  let oldAttributes = attributesMap.get(currentNode)
   if (children[0]?.constructor === Object && !children[0]?.isSkruvDom) {
     // @ts-expect-error
     attributes = children[0]
     children = children.slice(1)
-    let oldAttributes = attributesMap.get(currentNode)
     if (!oldAttributes) {
       oldAttributes = {}
       attributesMap.set(currentNode, oldAttributes)
@@ -181,16 +181,17 @@ export const render = (
       }
       oldAttributes[key] = value
     }
-    // Detach listeners whose on* key was dropped from the attributes entirely
-    for (const key of Object.keys(oldAttributes)) {
-      if (!Object.keys(attributes).includes(key) && key[0] === 'o' && key[1] === 'n' && typeof oldAttributes[key] === 'function') {
-        currentNode.removeEventListener(key.slice(2), oldAttributes[key])
-        delete oldAttributes[key]
-      }
-    }
   }
   for (const key of currentNode.getAttributeNames().filter(e => !Object.keys(attributes).includes(e))) {
     currentNode.removeAttribute(key)
+  }
+  // Keys omitted from the new attributes: detach listeners and clear the record so a later re-add is re-applied, not skipped as "unchanged"
+  for (const key of Object.keys(oldAttributes || {})) {
+    if (Object.keys(attributes).includes(key)) { continue }
+    if (key[0] === 'o' && key[1] === 'n' && typeof oldAttributes[key] === 'function') {
+      currentNode.removeEventListener(key.slice(2), oldAttributes[key])
+    }
+    oldAttributes[key] = undefined
   }
   if (!children.length && currentNode.childNodes.length) {
     if (attributes.skruvWaitForNotEmpty) {
