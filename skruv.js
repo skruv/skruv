@@ -231,7 +231,7 @@ export const render = (
                 noChange = false
               }
             }
-            if (noChange) { continue }
+            if (noChange && !children[i].c[0].skruvKeyForce) { continue }
           }
         }
       } else {
