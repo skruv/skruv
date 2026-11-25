@@ -31,15 +31,26 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
 
 ## Examples
 
-### Basic todo-list (with state, css scoping and jsx)
+### Basic todo-list (with state, css scoping and syncify)
 
 {% include_relative examples/todo/index.md %}
 
-```jsx
-import { render } from 'skruv'
+This example runs directly from the source files — no build step required.
+The `index.html` includes an import map that maps the bare package imports to
+the source files of this repo, so the browser runs the exact code you would
+run in Node (where the package's `exports` map resolves the same specifiers).
+A bundled `index.min.js` can be regenerated with `npm run build-todo` (esbuild),
+but the page does not need it. A JSX version of this example lives in
+[examples/jsx](./examples/jsx) — it requires a one-time esbuild compile, see
+the JSX section below.
+
+```js
+import { elementFactory, render } from 'skruv'
 import { css, cssTextGenerator } from 'skruv/utils/css.js'
 import { createState } from 'skruv/utils/state.js'
 import { syncify } from 'skruv/utils/syncify.js'
+
+const { html, head, title, meta, style, body, main, h1, form, input, button, ol, li, a } = elementFactory
 
 const state = createState({ todos: ['Write todos'] })
 
@@ -61,57 +72,55 @@ const styles = css`
 
 render(
   syncify(
-    <html lang="en-US" class={styles}>
-      <head>
-        <title>{state.todos.getGenerator(0)}</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <style>{cssTextGenerator}</style>
-      </head>
-      <body>
-        <main>
-          <h1>{state.todos.getGenerator(0)}</h1>
-          <form
-            onsubmit={
-              e => {
-                e.preventDefault()
-                const todo = new FormData(e.currentTarget).get('todo')
-                  ?.toString()
-                if (todo !== undefined) { state.todos.unshift(todo) }
-                e.currentTarget.reset()
-              }
+    html({ lang: 'en-US', class: styles },
+      head(
+        title(state.todos.getGenerator(0)),
+        meta({ name: 'viewport', content: 'width=device-width, initial-scale=1' }),
+        style(cssTextGenerator)
+      ),
+      body(
+        main(
+          h1(state.todos.getGenerator(0)),
+          form({
+            onsubmit: e => {
+              e.preventDefault()
+              const todo = new FormData(e.currentTarget).get('todo')
+                ?.toString()
+              if (todo !== undefined) { state.todos.unshift(todo) }
+              e.currentTarget.reset()
             }
-          >
-            <input name="todo"></input>
-            <button>New!</button>
-          </form>
-          <ol>
-            {async function * () {
-              for await (const todos of state.todos) {
-                yield todos.map((todo, i) => (
-                  <li>{todo} <a
-                    href="#"
-                    onclick={e => {
-                      e.preventDefault()
-                      todos.splice(i, 1)
-                    }}
-                  >x</a>
-                  </li>
-                ))
-              }
-            }}
-          </ol>
-        </main>
-      </body>
-    </html>
+          },
+            input({ name: 'todo' }),
+            button('New!')
+          ),
+          ol(async function * () {
+            for await (const todos of state.todos) {
+              yield todos.map((todo, i) => li(
+                `${todo} `,
+                a({
+                  href: '#',
+                  onclick: e => {
+                    e.preventDefault()
+                    todos.splice(i, 1)
+                  }
+                }, 'x')
+              ))
+            }
+          })
+        )
+      )
+    )
   )
 )
 ```
 
-Same example using just the core library, without bundling. It does mostly the same thing, with the differences being:
+Same example using just the core library, with plain relative imports. It does
+mostly the same thing, with the differences being:
 
-* Not using JSX, instead destructing elementFactory to get element constructors
-* Manually calling doRender after each state change
-* Directly setting the css in a style element instead of getting a scoped class
+* Uses a plain object as state and manually calls `doRender` after each state
+  change, instead of the reactive `createState` proxy
+* Sets the css directly in a style element instead of getting a scoped class
+* Uses a plain `map` for the list instead of `syncify` with an async generator
 {% include_relative examples/todo-core/index.md %}
 
 ```js
