@@ -8,6 +8,23 @@ const attributesMap = new WeakMap()
 /** @type {import("./utilityTypes").domCacheObj} */
 const domCache = {}
 /**
+ * Elements that exist in multiple namespaces are prefixed with their type
+ * (see README): `svgA` `svgScript` `svgStyle` `svgTitle` `atomTitle`
+ * `atomLink` `atomSummary` `atomSource`. Maps the prefixed name to
+ * `[localName, namespace]`.
+ * @type {{ [name: string]: [string, string?] }}
+ */
+const prefixed = {
+  svgA: ['a', 'http://www.w3.org/2000/svg'],
+  svgScript: ['script', 'http://www.w3.org/2000/svg'],
+  svgStyle: ['style', 'http://www.w3.org/2000/svg'],
+  svgTitle: ['title', 'http://www.w3.org/2000/svg'],
+  atomTitle: ['title', 'http://www.w3.org/2005/Atom'],
+  atomLink: ['link', 'http://www.w3.org/2005/Atom'],
+  atomSummary: ['summary', 'http://www.w3.org/2005/Atom'],
+  atomSource: ['source', 'http://www.w3.org/2005/Atom']
+}
+/**
  * @param {import("./utilityTypes").Vnode} current
  * @param {import("./utilityTypes").AnyRealElement} currentNode
  * @param {ParentNode?} parentNode
@@ -42,11 +59,13 @@ export const render = (
     return
   }
   const txtNode = (typeof current === 'string' || typeof current === 'number')
+  // For prefixed names (svgA, atomTitle, …) the tag is the local name
+  const tag = prefixed[current.t] ? prefixed[current.t][0] : current.t
   if (
     forceFull ||
     !currentNode ||
     (txtNode && currentNode.nodeName !== '#text') ||
-    (!txtNode && currentNode.nodeName.toLowerCase() !== current.t.toLowerCase())
+    (!txtNode && currentNode.nodeName.toLowerCase() !== tag.toLowerCase())
   ) {
     const _currentNode = currentNode
     if (txtNode) {
@@ -57,8 +76,10 @@ export const render = (
       if (current.t === 'math') { ns = 'http://www.w3.org/1998/Math/MathML' }
       if (current.t === 'feed') { ns = 'http://www.w3.org/2005/Atom' }
       if (current.t === 'urlset' || current.t === 'sitemapindex') { ns = 'https://www.sitemaps.org/schemas/sitemap/0.9' }
+      const prefixNs = prefixed[current.t]?.[1]
+      if (prefixNs) { ns = prefixNs }
       // @ts-expect-error: All the nodes are actually elements, since the domCache only contains elements
-      currentNode = (domCache[current.t] ||= document.createElementNS(ns, current.t)).cloneNode(false)
+      currentNode = (domCache[current.t] ||= document.createElementNS(ns, tag)).cloneNode(false)
     }
     if (_currentNode) {
       // @ts-expect-error
