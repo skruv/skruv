@@ -1,4 +1,4 @@
-import { Element, HTMLElement, SVGElement, MathMLElement, HTMLInputElement, HTMLOptionElement } from './utils/minidom';
+import { Element, HTMLElement, SVGElement, MathMLElement, HTMLInputElement, HTMLOptionElement } from './utils/minidom.js';
 export type innerKey = any;
 export type State<T> = T & AsyncGenerator<T> & {
     [key in keyof T]: State<T[key]> | T[key];
