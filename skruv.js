@@ -100,7 +100,8 @@ export const render = (
       const prefixNs = prefixed[current.t]?.[1]
       if (prefixNs) { ns = prefixNs }
       // @ts-expect-error: All the nodes are actually elements, since the domCache only contains elements
-      currentNode = (domCache[current.t] ||= document.createElementNS(ns, tag)).cloneNode(false)
+      // Keyed by (namespace, tag): the same local name is a different element across namespaces (a, script, style, …)
+      currentNode = (domCache[ns + ':' + current.t] ||= document.createElementNS(ns, tag)).cloneNode(false)
     }
     if (_currentNode) {
       // @ts-expect-error
