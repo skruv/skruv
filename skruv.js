@@ -144,7 +144,12 @@ export const render = (
       attributesMap.set(currentNode, oldAttributes)
     }
     for (const [key, value] of Object.entries(attributes)) {
-      if (('' + oldAttributes[key]) === ('' + value)) { continue }
+      // Functions are compared by identity: a source-string diff cannot see captured values and would keep stale closures
+      // @ts-expect-error: the loose string comparison is intentional to allow numbers as attributes
+      const same = typeof value === 'function' || typeof oldAttributes[key] === 'function'
+        ? oldAttributes[key] === value
+        : ('' + oldAttributes[key]) === ('' + value)
+      if (same) { continue }
       if (key === 'skruvAfterCreate') {
         // Run after we have processed all the attributes and children
         setTimeout(() => value(currentNode), 0)
@@ -154,11 +159,10 @@ export const render = (
       if (key.startsWith('skruv')) { continue }
       if (key[0] === 'o' && key[1] === 'n') {
         const evt = key.slice(2)
-        if (!oldAttributes[key]) {
-          if (oldAttributes[key]) { currentNode.removeEventListener(evt, value) }
-          currentNode.addEventListener(evt, value)
-        } else if (!value) {
-          currentNode.removeEventListener(evt, value)
+        // Rebind on any change: remove the old listener, add the new one
+        if (oldAttributes[key] !== value) {
+          if (oldAttributes[key]) { currentNode.removeEventListener(evt, oldAttributes[key]) }
+          if (value) { currentNode.addEventListener(evt, value) }
         }
         oldAttributes[key] = value
         continue
@@ -176,6 +180,13 @@ export const render = (
         currentNode.removeAttribute(key)
       }
       oldAttributes[key] = value
+    }
+    // Detach listeners whose on* key was dropped from the attributes entirely
+    for (const key of Object.keys(oldAttributes)) {
+      if (!Object.keys(attributes).includes(key) && key[0] === 'o' && key[1] === 'n' && typeof oldAttributes[key] === 'function') {
+        currentNode.removeEventListener(key.slice(2), oldAttributes[key])
+        delete oldAttributes[key]
+      }
     }
   }
   for (const key of currentNode.getAttributeNames().filter(e => !Object.keys(attributes).includes(e))) {
