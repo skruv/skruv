@@ -249,6 +249,19 @@ Other packages:
 * [@skruv/jsx](https://www.npmjs.com/package/@skruv/jsx): The default jsx runtime
 * [@skruv/jsx-react](https://www.npmjs.com/package/@skruv/jsx-react): The default jsx runtime, but with compatability for react-style attributes like className, onClick, etc.
 
+## Reactive apps
+
+The flagship pattern (what the `todo` and `ssr` examples use), step by step:
+
+1. **Create the state:** `const state = createState({ todos: [...] })`. The state is a recursive async generator: any mutation wakes the subscriptions that cover it (upward only — see the `state.js` notes).
+2. **Subscribe in the tree:** make the live part of the tree an *async-generator child*: `async function* () { for await (const s of state) { yield ol(s.todos.map(todoItem)) } }` — or use `state.getGenerator(key)` directly as a child for a single primitive value.
+3. **Syncify once:** `const dom = syncify(tree)`. `syncify` deep-copies the tree (your original tree is not mutated; the copy is what renders), runs every async source exactly once (results are cached per source), and registers a re-render callback on each async child.
+4. **Gate the first paint:** `await hydrationPromise` — it resolves after the first batch of async work settles, so the first render is a complete document (this is also how the SSR bin works).
+5. **Render once:** `render(dom)`.
+6. **Then mutate freely:** every state mutation re-renders *only the affected subtrees, in place* — the reconciler patches the existing DOM (keyed children move, unchanged children are skipped), so focus and scroll position survive.
+
+Caveats: the hydration state is module-global (one gated first paint per page; a tree syncified *after* hydration still updates, just ungated — `syncify.reset()` restores the pre-hydration state). Subscriptions never end on their own — see the `state.js` teardown notes. The complete code is in `examples/ssr/index.js` (also `examples/todo/index.js`).
+
 ## Scoped CSS
 
 {% include_relative examples/scopedcss/index.md %}
