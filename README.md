@@ -25,7 +25,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
   * Async generators or promises as components (syncify.js)
   * SSR/SSG without jsdom/puppeteer (minidom.js)
   * CSS scoping (css.js) (will be replaced with the native <https://caniuse.com/css-cascade-scope> when browsers support it)
-  * Optionally supports JSX (via `@skurv/jsx` or `@skruv/jsx-react`)
+  * Optionally supports JSX (via `@skruv/jsx` or `@skruv/jsx-react`)
     * or [HTM](https://github.com/developit/htm) as in [htm example](./examples/htm)
   * Bundling/minification (bundle.js, requires esbuild)
 
