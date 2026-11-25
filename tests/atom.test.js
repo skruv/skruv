@@ -19,6 +19,6 @@ test('atom', async () => {
   assert.strictEqual(
     document.documentElement.innerHTML,
     // eslint-disable-next-line max-len
-    '<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><atomTitle>Test</atomTitle><entry><atomTitle>Post</atomTitle></entry></feed>'
+    '<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Test</title><entry><title>Post</title></entry></feed>'
   )
 })
