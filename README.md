@@ -114,6 +114,20 @@ render(
 )
 ```
 
+**Using skruv from npm without a build?** Serve your page over http(s) and add an import map that maps the same bare specifiers to the package's files:
+
+```html
+<script type="importmap">
+  { "imports": {
+      "skruv": "./node_modules/skruv/skruv.js",
+      "skruv/utils/": "./node_modules/skruv/utils/"
+  } }
+</script>
+<script type="module" src="./app.js"></script>
+```
+
+The trailing-slash entry maps every `skruv/utils/...` subpath (`state`, `syncify`, `css`, `minidom`, `ssr`, `ssg`, …) in one line, and both paths are real files in the published package. In Node the same specifiers resolve through the package's `exports` map — so one source file works in both, with no build step.
+
 Same example using just the core library, with plain relative imports. It does
 mostly the same thing, with the differences being:
 
