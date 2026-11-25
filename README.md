@@ -218,6 +218,9 @@ Utilities:
   * `JSON.stringify(state)` works: proxies serialize through their `toJSON`.
 * minidom.js: SSR/SSG examples are bundled in this repo, they use the minidom utility to polyfill what is needed to use skruv in node/deno and serialize the DOM to HTML.
   * uses cssom.js (ported from <https://github.com/NV/CSSOM>) to polyfill the CSS object model to work with css.js
+  * **Importing minidom.js is a global side effect:** it installs the DOM/CSSOM/Location/EventSource/FormData polyfills on `globalThis` and sets `globalThis.isSkruvSSR = true`. skruv.js reads that flag to keep the `skruv*` helper nodes (text/comment/header) in the rendered tree for client-side hydration and to skip the client-only render pass. Only import it in node/deno (SSR or tests), never in browser code.
+  * The polyfilled `document.querySelector`/`querySelectorAll` always return `null`/`[]` — in tests, walk `childNodes`/`children` to find nodes.
+  * The polyfilled `FormData` understands minidom form elements (it reads the `name`/`value` of descendant input/textarea/select nodes) and delegates to the native `FormData` for any other argument; form elements also support `reset()` (controls go back to their attribute values).
 
 Other packages:
 
@@ -312,7 +315,7 @@ render(
 
 ## SSG/SSR
 
-The example folder ssr contains SSR examples for both node and deno. They both use the minidom util to polyfill a "browser-ish" environment. Primarily it mimics the DOM, the CSS object model, the Location interface, EventSource. It also has utils to stringify the html and reset the DOM.
+The example folder ssr contains SSR examples for both node and deno. They both use the minidom util to polyfill a "browser-ish" environment. Primarily it mimics the DOM, the CSS object model, the Location interface, EventSource, and a minimal FormData (plus form `reset()`). It also has utils to stringify the html and reset the DOM. Note the import is a global side effect (it sets `globalThis.isSkruvSSR` and the polyfill classes) — see the minidom.js notes above.
 
 Since most resulting apps will be very small (this one is under 4kb after compression) we inline it into the html here, but there would be no problem to link the script normally. Weigh the pros and cons for your use-case.
 
