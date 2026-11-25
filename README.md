@@ -207,6 +207,12 @@ Utilities:
   * You can subscribe to sub-objects with `for await (const bar of state.foo.bar)`.
   * As a shortcut you can call `state.getGenerator`(key) to subscribe to and output a single value.
     * This is useful to output primitive values (like strings/numbers etc.) in for example text or attributes without requiring a whole generator function
+  * **Identity model:** objects keep a stable identity — reassigning `state.foo = { ... }` merges the new fields into the existing object (fields missing from the new value are deleted), and `state.foo` stays the same reference. Arrays do not merge: reassigning `state.foo = [ ... ]` creates a **new** proxy, so `state.foo` becomes a new reference.
+  * **Array item identity is per-slot, not per-item:** after a `splice` (or any in-place reorder), `state.todos[1]` is the *same proxy object* it was before the mutation — but it now reports the data of the item that moved into that slot. Never hold a reference to an item across a splice; read it through `state.todos[i]` (or via `getGenerator`/`for await` on each wake) instead.
+  * **Waking:** a mutation resolves its own proxy and all ancestors (upward only). A root subscription (`for await (const s of state)`) therefore wakes on every mutation anywhere in the tree, while a subscription to a sub-object (`for await (const t of state.todos)`) wakes only on mutations inside that subtree. Both the async iterator and `getGenerator(key)` yield their value immediately once, then wait for the next wake — the generator never yields `done` (there is no unsubscribe); stop the `for await` loop from your code when you are done with it.
+  * **Symbol keys are dropped from sub-objects and arrays** (the proxies copy own *string* properties); use string keys for state that must survive proxification.
+  * **The root state cannot be replaced** (the proxy binding is fixed); to reset it, reassign its top-level keys.
+  * `JSON.stringify(state)` works: proxies serialize through their `toJSON`.
 * minidom.js: SSR/SSG examples are bundled in this repo, they use the minidom utility to polyfill what is needed to use skruv in node/deno and serialize the DOM to HTML.
   * uses cssom.js (ported from <https://github.com/NV/CSSOM>) to polyfill the CSS object model to work with css.js
 
