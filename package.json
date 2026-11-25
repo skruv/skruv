@@ -15,6 +15,17 @@
   "author": "Svante Richter",
   "type": "module",
   "main": "skruv.js",
+  "exports": {
+    ".": "./skruv.js",
+    "./skruv.js": "./skruv.js",
+    "./skruv.min.js": "./skruv.min.js",
+    "./utilityTypes": {
+      "types": "./utilityTypes.d.ts"
+    },
+    "./utils/*": "./utils/*.js",
+    "./utils/*.js": "./utils/*.js",
+    "./examples/*": "./examples/*"
+  },
   "bin": {
     "skruv-bundle": "./utils/bundle.js",
     "skruv-bundle-react": "./utils/bundle-react.js",

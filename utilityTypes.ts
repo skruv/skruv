@@ -1,4 +1,4 @@
-import { Element, HTMLElement, SVGElement, MathMLElement, HTMLInputElement, HTMLOptionElement } from './utils/minidom'
+import { Element, HTMLElement, SVGElement, MathMLElement, HTMLInputElement, HTMLOptionElement } from './utils/minidom.js'
 export type innerKey = any
 // TODO: SKRUV_1: To do this properly would require https://github.com/microsoft/TypeScript/issues/43826 as we need to always return a type with the generator/proxy but be able to set the original type (or any other type).
 export type State<T> = T & AsyncGenerator<T> & { [key in keyof T]: State<T[key]> | T[key] } & { getGenerator: (innerKey: string | number) => State<T[innerKey]>, toJSON: () => T };
