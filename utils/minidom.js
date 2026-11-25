@@ -102,6 +102,32 @@ export class Element {
     this.childNodes = []
   }
 
+  /**
+   * Reset form controls. Minidom has no separate "default value" state, so
+   * the attributes are the source of truth (like the value/defaultValue split
+   * in a real browser, collapsed to attributes only).
+   */
+  reset () {
+    if (this.nodeName !== 'form') { return }
+    const visit = (node) => {
+      if (node.nodeName === 'input' || node.nodeName === 'textarea') {
+        if (node.attributes.type === 'checkbox' || node.attributes.type === 'radio') {
+          node.checked = node.attributes.checked !== undefined && node.attributes.checked !== 'false'
+        } else {
+          node.value = node.attributes.value ?? ''
+        }
+      } else if (node.nodeName === 'select') {
+        for (const option of node.children || []) {
+          if (option.nodeName === 'option') {
+            option.selected = option.attributes.selected !== undefined && option.attributes.selected !== 'false'
+          }
+        }
+      }
+      node.childNodes?.forEach(visit)
+    }
+    this.childNodes?.forEach(visit)
+  }
+
   /** @param {string | number} name */
   getAttribute (name) {
     return this.attributes[name]
@@ -257,6 +283,111 @@ globalThis.MathMLElement = MathMLElement
 globalThis.Text = Text
 // @ts-expect-error: Type confusion between polyfilled and real elements
 globalThis.Comment = Comment
+
+// Minimal FormData that understands minidom form elements: it collects the
+// values of named input/textarea/select descendants from their properties
+// (falling back to attributes). For non-minidom arguments it delegates to the
+// native FormData (e.g. `new FormData()` or an iterable of pairs), so
+// overwriting the global does not change behaviour for other use-cases.
+const nativeFormData = globalThis.FormData
+const collectFormFields = (form, entries) => {
+  const visit = (node) => {
+    const tag = node.nodeName
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      const name = node.getAttribute('name')
+      if (name !== undefined) {
+        if (tag === 'select') {
+          const options = (node.children || []).filter(o => o.nodeName === 'option')
+          const chosen = options.find(o => o.attributes.selected !== undefined && o.attributes.selected !== 'false') || options[0]
+          if (chosen) {
+            const values = entries.get(name) || []
+            values.push(chosen.attributes.value ?? toText(chosen))
+            entries.set(name, values)
+          }
+        } else {
+          const values = entries.get(name) || []
+          values.push(node.value ?? node.attributes.value ?? '')
+          entries.set(name, values)
+        }
+      }
+    }
+    node.childNodes?.forEach(visit)
+  }
+  form.childNodes?.forEach(visit)
+}
+const MiniFormData = class FormData {
+  /** @param {Element|object|undefined} form */
+  constructor (form) {
+    /** @type {Map<string, any[]>} */
+    this._entries = new Map()
+    if (form instanceof Element) {
+      collectFormFields(form, this._entries)
+    } else if (nativeFormData) {
+      for (const [key, value] of new nativeFormData(form)) {
+        const values = this._entries.get(key) || []
+        values.push(value)
+        this._entries.set(key, values)
+      }
+    }
+  }
+
+  /** @param {string} name */
+  get (name) {
+    return this._entries.get(name)?.[0] ?? null
+  }
+
+  /** @param {string} name */
+  getAll (name) {
+    return this._entries.get(name) || []
+  }
+
+  /** @param {string} name */
+  has (name) {
+    return this._entries.has(name)
+  }
+
+  append (name, value) {
+    const values = this._entries.get(name) || []
+    values.push(value)
+    this._entries.set(name, values)
+  }
+
+  set (name, value) {
+    this._entries.set(name, [value])
+  }
+
+  /** @param {string} name */
+  delete (name) {
+    this._entries.delete(name)
+  }
+
+  *entries () {
+    for (const [name, values] of this._entries) {
+      for (const value of values) { yield [name, value] }
+    }
+  }
+
+  *keys () {
+    for (const name of this._entries.keys()) { yield name }
+  }
+
+  *values () {
+    for (const values of this._entries.values()) {
+      for (const value of values) { yield value }
+    }
+  }
+
+  /** @param {Function} fn */
+  forEach (fn) {
+    for (const [name, value] of this) { fn(value, name, this) }
+  }
+
+  [Symbol.iterator] () {
+    return this.entries()
+  }
+}
+// @ts-expect-error: Type confusion between polyfilled and real FormData
+globalThis.FormData = MiniFormData
 
 // global variable to indicate that we are in an SSR setting
 globalThis.isSkruvSSR = true
