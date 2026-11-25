@@ -15,6 +15,13 @@ const assertKey = key => {
   }
   return key
 }
+/**
+ * Look up a skruvKey in the keyed map without ever calling WeakMap.get with
+ * undefined (forbidden by the spec; only lenient engines tolerate it).
+ * @param {object|undefined} key
+ * @returns {object|undefined}
+ */
+const getKey = key => (key === undefined ? undefined : keyed.get(assertKey(key)))
 /** @type {import("./utilityTypes").oldKeysMap} */
 const oldKeys = new WeakMap()
 /** @type {import("./utilityTypes").attributesMap} */
@@ -192,7 +199,7 @@ export const render = (
     let keyedNode
     if (children[i]?.c) {
       // @ts-expect-error
-      keyedNode = keyed.get(assertKey(children[i].c[0]?.skruvKey))
+      keyedNode = getKey(children[i].c[0]?.skruvKey)
       if (keyedNode) {
         // @ts-expect-error
         if (keyedNode !== currentNode.childNodes[i]) {
@@ -200,7 +207,7 @@ export const render = (
           if (keyedNode === currentNode.childNodes[i + 1]) {
             currentNode.removeChild(currentNode.childNodes[i])
           // @ts-expect-error
-          } else if (currentNode.childNodes[i] && keyed.get(assertKey(children[i + 1]?.c?.[0]?.skruvKey)) === currentNode.childNodes[i]) {
+          } else if (currentNode.childNodes[i] && getKey(children[i + 1]?.c?.[0]?.skruvKey) === currentNode.childNodes[i]) {
             // @ts-expect-error
             currentNode.insertBefore(keyedNode, currentNode.childNodes[i])
           } else if (currentNode.childNodes[i]) {
