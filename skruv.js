@@ -1,6 +1,20 @@
 const htmlNS = 'http://www.w3.org/1999/xhtml'
 /** @type {import("./utilityTypes").keyedMap} */
 const keyed = new WeakMap()
+/**
+ * Validate a skruvKey before it is used as a WeakMap key. Keys must be
+ * objects/arrays (undefined = unkeyed, allowed); anything else gets an
+ * explanatory error instead of the engine's opaque weak-map message.
+ * @param {object|undefined} key
+ * @returns {object|undefined}
+ */
+const assertKey = key => {
+  if (key === undefined) { return undefined }
+  if (typeof key !== 'object') {
+    throw new TypeError(`skruvKey must be an object or array, got ${typeof key}: ${'' + key}`)
+  }
+  return key
+}
 /** @type {import("./utilityTypes").oldKeysMap} */
 const oldKeys = new WeakMap()
 /** @type {import("./utilityTypes").attributesMap} */
@@ -178,7 +192,7 @@ export const render = (
     let keyedNode
     if (children[i]?.c) {
       // @ts-expect-error
-      keyedNode = keyed.get(children[i].c[0]?.skruvKey)
+      keyedNode = keyed.get(assertKey(children[i].c[0]?.skruvKey))
       if (keyedNode) {
         // @ts-expect-error
         if (keyedNode !== currentNode.childNodes[i]) {
@@ -186,7 +200,7 @@ export const render = (
           if (keyedNode === currentNode.childNodes[i + 1]) {
             currentNode.removeChild(currentNode.childNodes[i])
           // @ts-expect-error
-          } else if (currentNode.childNodes[i] && keyed.get(children[i + 1]?.c?.[0]?.skruvKey) === currentNode.childNodes[i]) {
+          } else if (currentNode.childNodes[i] && keyed.get(assertKey(children[i + 1]?.c?.[0]?.skruvKey)) === currentNode.childNodes[i]) {
             // @ts-expect-error
             currentNode.insertBefore(keyedNode, currentNode.childNodes[i])
           } else if (currentNode.childNodes[i]) {
@@ -221,7 +235,7 @@ export const render = (
     render(children[i], currentNode.childNodes[i] || false, currentNode, ns, forceFull)
   }
   if (attributes.skruvKey) {
-    keyed.set(attributes.skruvKey, currentNode)
+    keyed.set(assertKey(attributes.skruvKey), currentNode)
     oldKeys.set(currentNode, attributes.skruvKey)
     keyed.set(currentNode, { ...attributes.skruvKey })
   }
