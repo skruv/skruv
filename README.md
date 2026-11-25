@@ -262,6 +262,16 @@ The flagship pattern (what the `todo` and `ssr` examples use), step by step:
 
 Caveats: the hydration state is module-global (one gated first paint per page; a tree syncified *after* hydration still updates, just ungated — `syncify.reset()` restores the pre-hydration state). Subscriptions never end on their own — see the `state.js` teardown notes. The complete code is in `examples/ssr/index.js` (also `examples/todo/index.js`).
 
+**Pattern matrix** (what works with what):
+
+| Pattern | Keys | Listener capture | Re-render trigger |
+|---|---|---|---|
+| Direct `render` (manual) | ✓ — keyed children are **moved** (same DOM node, so focus/scroll survive a reorder); a node is *skipped* when its key fields are unchanged (any rendered field that can change must be a key field; `skruvKeyForce: true` re-renders it in place anyway) | any handler: the same function object keeps its listener, a new function object rebinds (see `on*` above) | you call `render(tree, container)` |
+| Reactive `createState` + `syncify` | ✓ — `syncify` keeps `skruvKey` objects *by reference* across its deep copy, so keyed children are matched and moved across yields (key objects must contain only plain identity data) | as direct `render` | automatic, per async subtree, on state mutation |
+| SSR → client hydration | as reactive | as reactive | the server emits the complete document; the client patches in place after `hydrationPromise` |
+
+Guidance: for lists that reorder or filter, put an object `skruvKey` on the list items in *any* of the patterns — the reconciler moves the existing nodes instead of recreating them, and it behaves the same way under `syncify`.
+
 ## Scoped CSS
 
 {% include_relative examples/scopedcss/index.md %}
