@@ -1,4 +1,15 @@
 <!DOCTYPE html>
 <html lang="en-US">
 <title>Skruv - todo example</title>
-<script type="module" src="./index.min.js"></script>
+<!-- No build: the page runs from the source files. The import map maps the bare
+     package imports (the same ones used in Node, where the package "exports" map
+     resolves them) to the source in this repo. -->
+<script type="importmap">
+  {
+    "imports": {
+      "skruv": "../../skruv.js",
+      "skruv/utils/": "../../utils/"
+    }
+  }
+</script>
+<script type="module" src="./index.js"></script>
