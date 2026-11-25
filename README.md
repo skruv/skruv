@@ -257,6 +257,7 @@ Utilities:
   * **Importing minidom.js is a global side effect:** it installs the DOM/CSSOM/Location/EventSource/FormData polyfills on `globalThis` and sets `globalThis.isSkruvSSR = true`. skruv.js reads that flag to keep the `skruv*` helper nodes (text/comment/header) in the rendered tree for client-side hydration and to skip the client-only render pass. Only import it in node/deno (SSR or tests), never in browser code.
   * The polyfilled `document.querySelector`/`querySelectorAll` always return `null`/`[]` — in tests, walk `childNodes`/`children` to find nodes.
   * The polyfilled `FormData` understands minidom form elements (it reads the `name`/`value` of descendant input/textarea/select nodes) and delegates to the native `FormData` for any other argument; form elements also support `reset()` (controls go back to their attribute values).
+  * **Headless testing recipe** (what `tests/` uses): import `minidom.js` *first* (it installs the polyfills); build the tree and `render(syncify(tree))`; `await hydrationPromise`, then drain pending work (`await new Promise(r => setTimeout(r, 1))`); drive the UI with `dispatchEvent(new Event('click'))` — minidom elements have no `.click()`, but `Event`/`CustomEvent` are polyfilled globals; assert by walking `childNodes`/`children` or by serializing with `toHTML()`/`textContent`. A complete example is `tests/generator.test.js`.
 
 Other packages:
 
