@@ -10,6 +10,10 @@ const { div, ol, li, h2 } = elementFactory
 test('rendering unkeyed children never calls WeakMap.get with undefined', () => {
   const origGet = WeakMap.prototype.get
   let undefGets = 0
+  /**
+   * @param {any} k
+   */
+  // eslint-disable-next-line no-extend-native
   WeakMap.prototype.get = function (k) {
     if (k === undefined) { undefGets++ }
     return origGet.call(this, k)
@@ -21,6 +25,7 @@ test('rendering unkeyed children never calls WeakMap.get with undefined', () => 
     assert.strictEqual(document.documentElement.childNodes.length, 3)
     assert.strictEqual(document.documentElement.childNodes[1].childNodes.length, 2)
   } finally {
+    // eslint-disable-next-line no-extend-native
     WeakMap.prototype.get = origGet
   }
   assert.strictEqual(undefGets, 0)

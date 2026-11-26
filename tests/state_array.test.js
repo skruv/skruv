@@ -36,7 +36,6 @@ test('update on array push', async () => {
   await wait(1)
   let i = 0;
   (async () => {
-  // @ts-expect-error: SKRUV_1
     for await (const value of sub.arr.getGenerator(0)) {
       if (i === 0) { assert.strictEqual(value, 'test4') }
       sub.arr = ['test5']
@@ -49,10 +48,8 @@ test('update on array push', async () => {
   })()
   assert.strictEqual(document.documentElement.innerHTML, '<!DOCTYPE html><html><body><div>test4</div></body></html>')
   assert.deepEqual(sub.toJSON, { arr: ['test4'] })
-  // @ts-expect-error: SKRUV_1
   delete sub.arr
   assert.deepEqual(sub.toJSON, {})
-  // @ts-expect-error: SKRUV_1
   sub.newValue = new URL('https://skruv.io')
   i = 0;
   (async () => {

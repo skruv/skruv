@@ -109,7 +109,8 @@ export class Element {
    */
   reset () {
     if (this.nodeName !== 'form') { return }
-    const visit = (node) => {
+    /** @param {any} node */
+    const visit = node => {
       if (node.nodeName === 'input' || node.nodeName === 'textarea') {
         if (node.attributes.type === 'checkbox' || node.attributes.type === 'radio') {
           node.checked = node.attributes.checked !== undefined && node.attributes.checked !== 'false'
@@ -289,16 +290,21 @@ globalThis.Comment = Comment
 // (falling back to attributes). For non-minidom arguments it delegates to the
 // native FormData (e.g. `new FormData()` or an iterable of pairs), so
 // overwriting the global does not change behaviour for other use-cases.
-const nativeFormData = globalThis.FormData
+const NativeFormData = globalThis.FormData
+/**
+ * @param {Element} form
+ * @param {Map<string, any[]>} entries
+ */
 const collectFormFields = (form, entries) => {
-  const visit = (node) => {
+  /** @param {any} node */
+  const visit = node => {
     const tag = node.nodeName
     if (tag === 'input' || tag === 'textarea' || tag === 'select') {
       const name = node.getAttribute('name')
       if (name !== undefined) {
         if (tag === 'select') {
-          const options = (node.children || []).filter(o => o.nodeName === 'option')
-          const chosen = options.find(o => o.attributes.selected !== undefined && o.attributes.selected !== 'false') || options[0]
+          const options = (node.children || []).filter(/** @param {Element} o */ o => o.nodeName === 'option')
+          const chosen = options.find(/** @param {Element} o */ o => o.attributes.selected !== undefined && o.attributes.selected !== 'false') || options[0]
           if (chosen) {
             const values = entries.get(name) || []
             values.push(chosen.attributes.value ?? toText(chosen))
@@ -316,14 +322,14 @@ const collectFormFields = (form, entries) => {
   form.childNodes?.forEach(visit)
 }
 const MiniFormData = class FormData {
-  /** @param {Element|object|undefined} form */
+  /** @param {any} form */
   constructor (form) {
     /** @type {Map<string, any[]>} */
     this._entries = new Map()
     if (form instanceof Element) {
       collectFormFields(form, this._entries)
-    } else if (nativeFormData) {
-      for (const [key, value] of new nativeFormData(form)) {
+    } else if (NativeFormData) {
+      for (const [key, value] of new NativeFormData(/** @type {any} */ form)) {
         const values = this._entries.get(key) || []
         values.push(value)
         this._entries.set(key, values)
@@ -346,12 +352,20 @@ const MiniFormData = class FormData {
     return this._entries.has(name)
   }
 
+  /**
+   * @param {string} name
+   * @param {any} value
+   */
   append (name, value) {
     const values = this._entries.get(name) || []
     values.push(value)
     this._entries.set(name, values)
   }
 
+  /**
+   * @param {string} name
+   * @param {any} value
+   */
   set (name, value) {
     this._entries.set(name, [value])
   }
@@ -361,17 +375,17 @@ const MiniFormData = class FormData {
     this._entries.delete(name)
   }
 
-  *entries () {
+  * entries () {
     for (const [name, values] of this._entries) {
       for (const value of values) { yield [name, value] }
     }
   }
 
-  *keys () {
+  * keys () {
     for (const name of this._entries.keys()) { yield name }
   }
 
-  *values () {
+  * values () {
     for (const values of this._entries.values()) {
       for (const value of values) { yield value }
     }

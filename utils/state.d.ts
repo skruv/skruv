@@ -1,1 +1,1 @@
-export function createState<T>(stateObj: T): import("../utilityTypes").State<T>;
+export function createState<T>(stateObj: T): any;

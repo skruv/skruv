@@ -35,7 +35,6 @@ test('update on object modify', async () => {
     '<!DOCTYPE html><html><body><div>testvalue</div><div>testvalue2</div></body></html>'
   )
   sub.obj = { test3: 'testvalue3' }
-  // @ts-expect-error: SKRUV_1
   sub.obj2 = { test3: 'testvalue3' }
   assert.deepEqual(sub.toJSON, { obj: { test3: 'testvalue3' }, obj2: { test3: 'testvalue3' } })
 

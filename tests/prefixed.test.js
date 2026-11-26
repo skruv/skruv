@@ -1,10 +1,8 @@
-import '../utils/minidom.js'
-
 import assert from 'node:assert'
 import test from 'node:test'
 
-import { AtomElement, SVGElement } from '../utils/minidom.js'
 import { elementFactory, render } from '../skruv.js'
+import { AtomElement, SVGElement } from '../utils/minidom.js'
 
 const { div, svg, feed, svgA, svgTitle, atomTitle, atomLink, atomSource } = elementFactory
 

@@ -21,7 +21,10 @@ const assertKey = key => {
  * @param {object|undefined} key
  * @returns {object|undefined}
  */
-const getKey = key => (key === undefined ? undefined : keyed.get(assertKey(key)))
+const getKey = key => {
+  if (key === undefined) { return undefined }
+  return keyed.get(assertKey(key))
+}
 /** @type {import("./utilityTypes").oldKeysMap} */
 const oldKeys = new WeakMap()
 /** @type {import("./utilityTypes").attributesMap} */
@@ -53,9 +56,7 @@ const prefixed = {
  */
 export const render = (
   current,
-  // @ts-expect-error
   currentNode = globalThis.document.documentElement,
-  // @ts-expect-error
   parentNode = currentNode.parentNode,
   ns = htmlNS,
   forceFull = false
@@ -64,18 +65,15 @@ export const render = (
     throw new Error('No parent to render to')
   }
   if (typeof current === 'boolean' || !current) {
-    // @ts-expect-error
     if (currentNode) { parentNode.removeChild(currentNode) }
     return
   }
   if (!globalThis?.isSkruvSSR && current?.t?.toLowerCase() === 'skruvtext' && current?.c?.[0]) {
     current.r = () => {
-      // @ts-expect-error
       if (!currentNode || !parentNode.contains(currentNode)) { return false }
       render(current, currentNode, parentNode, ns)
       return true
     }
-    // @ts-expect-error
     render(current?.c?.[0], currentNode)
     return
   }
@@ -90,7 +88,6 @@ export const render = (
   ) {
     const _currentNode = currentNode
     if (txtNode) {
-      // @ts-expect-error: When this is a textnode we will only use it for text, so this should be fine
       currentNode = document.createTextNode('' + current)
     } else {
       if (current.t === 'svg') { ns = 'http://www.w3.org/2000/svg' }
@@ -99,15 +96,12 @@ export const render = (
       if (current.t === 'urlset' || current.t === 'sitemapindex') { ns = 'https://www.sitemaps.org/schemas/sitemap/0.9' }
       const prefixNs = prefixed[current.t]?.[1]
       if (prefixNs) { ns = prefixNs }
-      // @ts-expect-error: All the nodes are actually elements, since the domCache only contains elements
       // Keyed by (namespace, tag): the same local name is a different element across namespaces (a, script, style, …)
       currentNode = (domCache[ns + ':' + current.t] ||= document.createElementNS(ns, tag)).cloneNode(false)
     }
     if (_currentNode) {
-      // @ts-expect-error
       parentNode.replaceChild(currentNode, _currentNode)
     } else {
-      // @ts-expect-error
       parentNode.appendChild(currentNode)
     }
     if (txtNode) { return }
@@ -120,7 +114,6 @@ export const render = (
   }
   if (current.r) {
     current.r = () => {
-      // @ts-expect-error
       if (!currentNode || !parentNode.contains(currentNode)) { return false }
       render(current, currentNode, parentNode, ns)
       return true
@@ -129,15 +122,12 @@ export const render = (
   // This needs to come after the .r callback is registered since it should apply to child nodes, not the current node.
   if (current.t === 'foreignObject') { ns = htmlNS }
   /** @type {import("./utilityTypes").Vnode[]} */
-  // @ts-expect-error
   let children = current.c.flat(Infinity)
   if (!globalThis?.isSkruvSSR) { children = children.filter(c => !c?.t?.startsWith('skruv')) }
   /** @type {import("./utilityTypes").attributes} */
-  // @ts-expect-error
   let attributes = {}
   let oldAttributes = attributesMap.get(currentNode)
   if (children[0]?.constructor === Object && !children[0]?.isSkruvDom) {
-    // @ts-expect-error
     attributes = children[0]
     children = children.slice(1)
     if (!oldAttributes) {
@@ -146,7 +136,6 @@ export const render = (
     }
     for (const [key, value] of Object.entries(attributes)) {
       // Functions are compared by identity: a source-string diff cannot see captured values and would keep stale closures
-      // @ts-expect-error: the loose string comparison is intentional to allow numbers as attributes
       const same = typeof value === 'function' || typeof oldAttributes[key] === 'function'
         ? oldAttributes[key] === value
         : ('' + oldAttributes[key]) === ('' + value)
@@ -162,7 +151,8 @@ export const render = (
         const evt = key.slice(2)
         // Rebind on any change: remove the old listener, add the new one
         if (oldAttributes[key] !== value) {
-          if (oldAttributes[key]) { currentNode.removeEventListener(evt, oldAttributes[key]) }
+          const oldVal = oldAttributes[key]
+          if (typeof oldVal === 'function') { currentNode.removeEventListener(evt, oldVal) }
           if (value) { currentNode.addEventListener(evt, value) }
         }
         oldAttributes[key] = value
@@ -172,7 +162,6 @@ export const render = (
         (key === 'checked' || key === 'selected' || key === 'value') ||
         currentNode.nodeName.includes('-') // Support complex data passing for custom elements
       ) {
-        // @ts-expect-error We have to index the element for custom elements or setting checked/selected/value
         currentNode[key] = value
       }
       if (value !== undefined) {
@@ -187,12 +176,15 @@ export const render = (
     currentNode.removeAttribute(key)
   }
   // Keys omitted from the new attributes: detach listeners and clear the record so a later re-add is re-applied, not skipped as "unchanged"
-  for (const key of Object.keys(oldAttributes || {})) {
-    if (Object.keys(attributes).includes(key)) { continue }
-    if (key[0] === 'o' && key[1] === 'n' && typeof oldAttributes[key] === 'function') {
-      currentNode.removeEventListener(key.slice(2), oldAttributes[key])
+  if (oldAttributes) {
+    for (const key of Object.keys(oldAttributes)) {
+      if (Object.keys(attributes).includes(key)) { continue }
+      const oldVal = oldAttributes[key]
+      if (key[0] === 'o' && key[1] === 'n' && typeof oldVal === 'function') {
+        currentNode.removeEventListener(key.slice(2), oldVal)
+      }
+      oldAttributes[key] = undefined
     }
-    oldAttributes[key] = undefined
   }
   if (!children.length && currentNode.childNodes.length) {
     if (attributes.skruvWaitForNotEmpty) {
@@ -214,32 +206,23 @@ export const render = (
       // @ts-expect-error
       keyedNode = getKey(children[i].c[0]?.skruvKey)
       if (keyedNode) {
-        // @ts-expect-error
         if (keyedNode !== currentNode.childNodes[i]) {
-          // @ts-expect-error
           if (keyedNode === currentNode.childNodes[i + 1]) {
             currentNode.removeChild(currentNode.childNodes[i])
-          // @ts-expect-error
           } else if (currentNode.childNodes[i] && getKey(children[i + 1]?.c?.[0]?.skruvKey) === currentNode.childNodes[i]) {
-            // @ts-expect-error
             currentNode.insertBefore(keyedNode, currentNode.childNodes[i])
           } else if (currentNode.childNodes[i]) {
-            // @ts-expect-error
             currentNode.replaceChild(keyedNode, currentNode.childNodes[i])
           } else {
-            // @ts-expect-error
             currentNode.appendChild(keyedNode)
           }
         }
-        // @ts-expect-error
         forceFull = children[i].c[0].skruvKey !== oldKeys.get(currentNode.childNodes[i])
         if (!forceFull) {
           const lastKeyCopy = keyed.get(currentNode.childNodes[i])
           if (lastKeyCopy) {
             let noChange = true
-            // @ts-expect-error
             for (const k in children[i].c[0].skruvKey) {
-              // @ts-expect-error
               if (children[i].c[0].skruvKey[k] !== lastKeyCopy[k]) {
                 noChange = false
               }
@@ -251,7 +234,6 @@ export const render = (
         forceFull = keyed.has(currentNode.childNodes[i])
       }
     }
-    // @ts-expect-error: This will be fine since if the node is of the wrong type a new one is created
     render(children[i], currentNode.childNodes[i] || false, currentNode, ns, forceFull)
   }
   if (attributes.skruvKey) {

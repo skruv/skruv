@@ -1,9 +1,9 @@
 import assert from 'node:assert'
 import test from 'node:test'
 
-import { syncify, reset } from '../utils/syncify.js'
+import { reset, syncify } from '../utils/syncify.js'
 
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+const sleep = /** @param {number} ms */ ms => new Promise(resolve => setTimeout(resolve, ms))
 
 test('syncify deep-copies the tree; the original tree is not mutated', async () => {
   const calls = { n: 0 }

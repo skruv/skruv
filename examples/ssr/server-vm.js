@@ -30,9 +30,9 @@
  * Node only (deno has no node:vm). Compression, asset caching and database
  * layers of a production server plug *around* this file, not into it.
  */
-import vm from 'node:vm'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import vm from 'node:vm'
 
 import { getContext, Location, toHTML } from '../../utils/minidom.js'
 
@@ -73,15 +73,15 @@ server.on('request', async (req, res) => {
     if (cachedData) { moduleOptions.cachedData = cachedData }
     const runningVm = new vm.SourceTextModule(script, moduleOptions)
     // The bundle must be self-contained: any import is a contract violation
-    await runningVm.link((specifier) => {
+    await runningVm.link(specifier => {
       throw new Error(`bundle must be self-contained (no imports), got: ${specifier}`)
     })
     await runningVm.evaluate()
     // Same completion contract as utils/ssr.js. typeof/then checks, not
     // instanceof — realm-crossing values fail host instanceof checks.
     const done = runningVm.namespace.default
-    if (typeof done === 'function') { await done() }
-    else if (done && typeof done.then === 'function') { await done }
+    if (typeof done === 'function') { await done() } else if (done && typeof done.then === 'function') { await done }
+    /** @type {Record<string, string>} */
     const headers = {}
     const body = toHTML(context.document.documentElement, '', headers)
     res.statusCode = parseInt(headers.status) || 200

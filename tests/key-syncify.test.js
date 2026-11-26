@@ -1,13 +1,19 @@
+import '../utils/minidom.js'
+
 import assert from 'node:assert'
 import test from 'node:test'
 
 import { elementFactory, render } from '../skruv.js'
 import wait from '../utils/generators/waitPromise.js'
-import '../utils/minidom.js'
 import { createState } from '../utils/state.js'
 import { hydrationPromise, syncify } from '../utils/syncify.js'
 
 const { html, head, body, ol, li } = elementFactory
+/**
+ * @param {any} root
+ * @param {string} name
+ * @returns {any[]}
+ */
 const findAll = (root, name) => {
   const out = []
   for (const c of root.childNodes) {

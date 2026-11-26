@@ -437,7 +437,7 @@ export type CustomElements = {
 export type getHTMLVnode<N, T, A, C> = (...args: [(HTMLAttributes<T, A> | C), ...C[]]) => HTMLVnode<N, HTMLAttributes<T, A>, C>;
 export type keyedMap = WeakMap<Element | object, Element | object>;
 export type oldKeysMap = WeakMap<Element, object>;
-export type attributesMap = WeakMap<Element, Record<string, Function | string | boolean | object>>;
+export type attributesMap = WeakMap<Element, Record<string, Function | string | boolean | object | undefined>>;
 export type domCacheObj = Record<string, Element>;
 export type AnyRealElement = HTMLElement | SVGElement | MathMLElement;
 export type VoidCheck = void | SkruvCommentElement | SkruvHeaderElement;

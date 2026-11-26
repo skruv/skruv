@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { createState } from '../utils/state.js'
 
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+const sleep = /** @param {number} ms */ ms => new Promise(resolve => setTimeout(resolve, ms))
 
 test('splice: array item identity is per-slot — a held reference migrates with the slot', () => {
   const state = createState({ todos: [{ id: 1 }, { id: 2 }, { id: 3 }] })
@@ -15,6 +15,7 @@ test('splice: array item identity is per-slot — a held reference migrates with
 })
 
 test('object reassignment merges (identity preserved); array reassignment creates a new proxy', () => {
+  /** @type {{ obj: { x: number, y?: number, w?: number }, arr: number[] }} */
   const state = createState({ obj: { x: 1, y: 2 }, arr: [1, 2] })
   const objBefore = state.obj
   state.obj = { x: 10, w: 30 }
@@ -39,7 +40,9 @@ test('waking: root wakes on every mutation, a sub-object only on its own subtree
   const state = createState({ todos: [{ id: 1 }], other: { z: 0 } })
   let rootWakes = 0
   let todoWakes = 0
+  // eslint-disable-next-line no-unused-vars
   const rootLoop = (async () => { for await (const _ of state) { rootWakes++; if (rootWakes >= 3) { return } } })()
+  // eslint-disable-next-line no-unused-vars
   const todoLoop = (async () => { for await (const _ of state.todos) { todoWakes++; if (todoWakes >= 2) { return } } })()
   await sleep(30)
   assert.strictEqual(rootWakes, 1)

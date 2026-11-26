@@ -7,6 +7,11 @@ import { elementFactory, render } from '../skruv.js'
 
 const { div, button } = elementFactory
 
+/**
+ * @param {any} root
+ * @param {string} name
+ * @returns {any[]}
+ */
 const findAll = (root, name) => {
   const out = []
   for (const c of root.childNodes) {
@@ -15,22 +20,24 @@ const findAll = (root, name) => {
   }
   return out
 }
+/** @param {string} n */
 const $$ = n => findAll(document.documentElement, n)
 
 test('listener rebind: same-source new capture, changed source, and removal', () => {
   let snap = 0
   let step = 1
+  /** @type {any[]} */
   const fired = []
   const makeTree = () => {
     const aSnap = snap // snapshot at render time: same source, different capture
     return div(
-    button({ id: 'a', onclick: () => fired.push('A:' + aSnap) }, 'A'),
-    step === 1
-      ? button({ id: 'b', onclick: () => fired.push('B1') }, 'B')
-      : button({ id: 'b', onclick: () => fired.push('B2') }, 'B'),
-    step === 1
-      ? button({ id: 'c', onclick: () => fired.push('C') }, 'C')
-      : button({ id: 'c' }, 'C')
+      button({ id: 'a', onclick: () => fired.push('A:' + aSnap) }, 'A'),
+      step === 1
+        ? button({ id: 'b', onclick: () => fired.push('B1') }, 'B')
+        : button({ id: 'b', onclick: () => fired.push('B2') }, 'B'),
+      step === 1
+        ? button({ id: 'c', onclick: () => fired.push('C') }, 'C')
+        : button({ id: 'c' }, 'C')
     )
   }
   render(makeTree())

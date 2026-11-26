@@ -160,9 +160,11 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
       // reconciliation can match nodes across yields (deep copying them
       // would create a new key object on every pass). Key objects must
       // only contain plain identity data (no promises/generators).
-      if (key === 'skruvKey' && typeof value[key] === 'object' && value[key] !== null) {
+      // @ts-expect-error
+      const skruvKeyValue = /** @type {any} */ value[key]
+      if (key === 'skruvKey' && typeof skruvKeyValue === 'object' && skruvKeyValue !== null) {
         // @ts-expect-error
-        newVal[key] = value[key]
+        newVal[key] = skruvKeyValue
         continue
       }
       // @ts-expect-error: TODO: Have a stricter check than typeof value === 'object' above

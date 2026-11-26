@@ -53,6 +53,12 @@ export class Element {
      */
     insertBefore(newNode: Element, oldNode: Element): void;
     replaceChildren(): void;
+    /**
+     * Reset form controls. Minidom has no separate "default value" state, so
+     * the attributes are the source of truth (like the value/defaultValue split
+     * in a real browser, collapsed to attributes only).
+     */
+    reset(): void;
     /** @param {string | number} name */
     getAttribute(name: string | number): string;
     /** @param {string | number} name */
