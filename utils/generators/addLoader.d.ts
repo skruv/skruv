@@ -1,5 +1,5 @@
 export default addLoader;
-export type AnyContent = any;
+export type AnyContent = import("../../utilityTypes").AnyContent;
 /**
  * Adds a loader after waiting for the component for 300ms.
  * The loader can be something like div({ "skruvFinished": false }, "Loading content");
