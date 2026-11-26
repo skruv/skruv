@@ -43,8 +43,8 @@ render(
               e.currentTarget.reset()
             }
           },
-            input({ name: 'todo' }),
-            button('New!')
+          input({ name: 'todo' }),
+          button('New!')
           ),
           ol(async function * () {
             for await (const todos of state.todos) {

@@ -7,6 +7,11 @@ import { elementFactory, render } from '../skruv.js'
 
 const { div, input, select, option } = elementFactory
 
+/**
+ * @param {any} root
+ * @param {string} name
+ * @returns {any[]}
+ */
 const findAll = (root, name) => {
   const out = []
   for (const c of root.childNodes) {
@@ -15,6 +20,7 @@ const findAll = (root, name) => {
   }
   return out
 }
+/** @param {string} n */
 const $$ = n => findAll(document.documentElement, n)
 
 test('checked/selected/value: omit-then-re-add with the same value restores the attribute', () => {
@@ -29,9 +35,9 @@ test('checked/selected/value: omit-then-re-add with the same value restores the 
     select({ id: 'sel' }, option({ value: '1', selected: 'true' }), option({ value: '2' }))
   ))
   render(makeTree())
-  let cb = $$('input')[0]
-  let tx = $$('input')[1]
-  let opt1 = $$('option')[0]
+  const cb = $$('input')[0]
+  const tx = $$('input')[1]
+  const opt1 = $$('option')[0]
   assert.strictEqual(cb.getAttribute('checked'), 'true')
   assert.strictEqual(tx.getAttribute('value'), 'x')
   assert.strictEqual(opt1.getAttribute('selected'), 'true')

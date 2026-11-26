@@ -5,7 +5,8 @@ import assert from 'node:assert'
 import test from 'node:test'
 
 const htmlNS = 'http://www.w3.org/1999/xhtml'
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+/** @param {number} ms */
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 test('the ssr example submit path works under minidom (FormData + form reset)', async () => {
   // @ts-expect-error: minidom makes locations constructible
@@ -13,14 +14,19 @@ test('the ssr example submit path works under minidom (FormData + form reset)', 
   const frontend = await import('../examples/ssr/index.js')
   await frontend.default()
 
+  /**
+   * @param {any} node
+   * @param {function(any): void} fn
+   */
   const walk = (node, fn) => {
     fn(node)
-    for (const child of node.childNodes || []) walk(child, fn)
+    for (const child of node.childNodes || []) { walk(child, fn) }
   }
+  /** @type {{ form: any, input: any }} */
   const found = { form: null, input: null }
   walk(document.documentElement, n => {
-    if (n.nodeName === 'form') found.form = n
-    if (n.nodeName === 'input') found.input = n
+    if (n.nodeName === 'form') { found.form = n }
+    if (n.nodeName === 'input') { found.input = n }
   })
   assert.ok(found.form, 'form rendered')
   assert.ok(found.input, 'input rendered')
@@ -29,17 +35,23 @@ test('the ssr example submit path works under minidom (FormData + form reset)', 
   found.form.dispatchEvent({ type: 'submit' }) // must not throw
   await sleep(50) // let the state subscription re-render
 
-  const text = (node) =>
-    node.nodeName === '#text' ? node.data
-      : (node.childNodes || []).reduce((acc, c) => acc + text(c), '')
+  /** @param {any} node */
+  const text = node => {
+    if (node.nodeName === '#text') { return node.data }
+    let out = ''
+    for (const c of node.childNodes || []) { out += text(c) }
+    return out
+  }
   const ol = { n: null }
-  walk(document.documentElement, n => { if (n.nodeName === 'ol') ol.n = n })
+  walk(document.documentElement, n => { if (n.nodeName === 'ol') { ol.n = n } })
   assert.ok(text(ol.n).includes('Test todo'), 'new todo rendered')
   assert.strictEqual(found.input.value, '', 'form reset cleared the input')
 })
 
 test('FormData reads named fields from a minidom form element', () => {
+  /** @type {any} */
   const form = document.createElementNS(htmlNS, 'form')
+  /** @type {any} */
   const input = document.createElementNS(htmlNS, 'input')
   input.setAttribute('type', 'text')
   input.setAttribute('name', 'todo')
@@ -59,11 +71,14 @@ test('FormData reads named fields from a minidom form element', () => {
 })
 
 test('form reset() restores controls from their attributes', () => {
+  /** @type {any} */
   const form = document.createElementNS(htmlNS, 'form')
+  /** @type {any} */
   const input = document.createElementNS(htmlNS, 'input')
   input.setAttribute('type', 'text')
   input.setAttribute('name', 'todo')
   form.appendChild(input)
+  /** @type {any} */
   const checkbox = document.createElementNS(htmlNS, 'input')
   checkbox.setAttribute('type', 'checkbox')
   checkbox.setAttribute('name', 'flag')
@@ -83,5 +98,6 @@ test('FormData delegates to the native implementation for non-minidom arguments'
   assert.deepStrictEqual([...empty.entries()], [])
   // node's native FormData rejects non-form-element arguments;
   // the shim must pass that through rather than mask it
+  // @ts-expect-error node's native FormData rejects non-form arguments; the shim must pass that through
   assert.throws(() => new FormData('garbage'))
 })

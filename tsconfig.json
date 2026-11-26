@@ -6,10 +6,10 @@
     "strict": true,
     "declaration": true,
     "emitDeclarationOnly": true,
-    "target": "es2018",
+    "target": "es2020",
     "declarationMap": false,
-    "moduleResolution": "node",
-    "module": "es2020",
+    "moduleResolution": "nodenext",
+    "module": "nodenext",
     "jsx": "react-jsx",
     "jsxImportSource": "@skruv/jsx"
   },
@@ -22,6 +22,7 @@
   "exclude": [
     "examples/jsx/index.min.js",
     "tests/jsx.test.js",
+    "tests/prefixed.test.js",
     "examples/ssr/deno-ssr.js",
     "node_modules",
     "examples/todo/*"

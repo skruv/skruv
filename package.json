@@ -14,7 +14,6 @@
   "license": "MIT",
   "author": "Svante Richter",
   "type": "module",
-  "main": "skruv.js",
   "exports": {
     ".": "./skruv.js",
     "./skruv.js": "./skruv.js",
@@ -26,6 +25,7 @@
     "./utils/*.js": "./utils/*.js",
     "./examples/*": "./examples/*"
   },
+  "main": "skruv.js",
   "bin": {
     "skruv-bundle": "./utils/bundle.js",
     "skruv-bundle-react": "./utils/bundle-react.js",

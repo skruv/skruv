@@ -178,6 +178,5 @@ export const createState = stateObj => {
   // @ts-expect-error
   const rootProxy = new Proxy(stateObj.constructor === Array ? [] : {}, new Handler('root'))
   Object.assign(rootProxy, stateObj)
-  // @ts-expect-error
   return rootProxy
 }

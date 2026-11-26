@@ -1,13 +1,16 @@
-import '../utils/minidom.js'
-
 import assert from 'node:assert'
 import test from 'node:test'
 
-import { HTMLElement, SVGElement } from '../utils/minidom.js'
 import { elementFactory, render } from '../skruv.js'
+import { HTMLElement, SVGElement } from '../utils/minidom.js'
 
 const { div, a, svg, script } = elementFactory
 
+/**
+ * @param {any} root
+ * @param {string} name
+ * @returns {any[]}
+ */
 const findAll = (root, name) => {
   const out = []
   for (const c of root.childNodes) {
