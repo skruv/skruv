@@ -40,6 +40,10 @@ section at the bottom.
    - `skruv-ssr ./index.min.js` (node, `utils/ssr.js`) — per request: fresh module
      instance, `globalThis.location` + `globalThis.skruvSSRScript` set, await the
      exported `doRender`, `toHTML(document.documentElement)` → response.
+   - `server-vm.js` (node, this folder) — like `skruv-ssr`, but each request
+     runs in a **fresh `node:vm` context**, so the entire module graph is
+     fresh per request and garbage-collected after the response. Use it for
+     a long-lived server serving a reactive app — see below.
    - `skruv-ssr-dev ./index.ts index.min.js` — same, plus rebuild-on-change and
      live reload.
    - `deno-ssr.js` — the deno equivalent (Deno.serve + the same steps).
@@ -108,6 +112,35 @@ document root.
   console errors.
 - SSG raw root: `render(skruvText('User-agent: *\n…'))` + `toHTML` produces exactly
   `User-agent: *\n…` — no doctype, no content-type header.
+
+## Long-lived servers: fresh realm per request
+
+`skruv-ssr` (utils/ssr.js) re-imports the *bundle* per request, so the app's
+module-scope state is fresh — but skruv's own modules (`syncify`'s
+`hydrationPromise`, waiting generators, result cache) resolve to the same
+cached instance, so they are **shared across concurrent requests**. And a
+reactive app's subscriptions never end (core design), so whatever they
+capture stays alive for the whole process.
+
+`server-vm.js` removes that entire class of problem: every request runs the
+bundle in a **fresh `node:vm` context** — a fresh copy of the whole module
+graph (app state, syncify, minidom document via `getContext()`). After the
+response the context is unreachable and the GC reclaims everything: no
+manual teardown, nothing leaks between requests. Verified against this
+folder's reactive bundle: back-to-back requests each render the pristine
+initial state, in ~2–3 ms per request.
+
+- Run: `PORT=8080 node --experimental-vm-modules server-vm.js ./index.min.js`
+  — `vm.SourceTextModule` is still an experimental API, hence the flag. The
+  bundle is compiled once at startup and reused per request via
+  `cachedData`.
+- The bundle must be **self-contained** (no import statements): the server's
+  linker throws on any import. `index.min.js` (built with `skruv-bundle`,
+  `npm run build-ssr`) satisfies this.
+- Node only — deno has no `node:vm`.
+- If the page only ever renders once (no reactive state), `skruv-ssr` is
+  already leak-free for it: the per-request re-import is enough and there is
+  no subscription to leak.
 
 ## Adapting it
 

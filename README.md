@@ -382,6 +382,8 @@ For a step-by-step walkthrough of the complete flow — what the server puts on 
 
 This is the node ssr server is started with `skruv-ssr ./index.min.js`, look in [utils/ssr.js](utils/ssr.js) to see how it works. It should be easily adaptable to any nodejs server. `skruv-ssr-dev` is a dev server that behaves similarly to skruv-ssr, but with automatic rebuilding of the source files and live reload run it with `skruv-ssr-dev ./index.ts index.min.js`.
 
+For a **long-lived server** that SSRs a *reactive* app, [examples/ssr/server-vm.js](./examples/ssr/server-vm.js) runs each request in a fresh `node:vm` context (`node --experimental-vm-modules`), so the entire module graph — app state, syncify's hydration state, the minidom document — is fresh per request and garbage-collected after the response: no manual teardown, no cross-request bleed. The bundle must be self-contained (no imports; the server's linker fails loudly on any import). Static pages don't need this — `skruv-ssr` is already leak-free for them.
+
 Or to just render it to a file with `skruv-ssg 'https://skruv.io/' index.min.js index.html` where the arguments are the location to render, the app file and the output path.
 
 The index.js used here looks like this:
