@@ -1,27 +1,3 @@
-declare namespace _default {
-    export { CSSStyleDeclaration };
-    export { CSSRule };
-    export { CSSGroupingRule };
-    export { CSSConditionRule };
-    export { CSSStyleRule };
-    export { MediaList };
-    export { CSSMediaRule };
-    export { CSSSupportsRule };
-    export { CSSImportRule };
-    export { CSSFontFaceRule };
-    export { CSSHostRule };
-    export { StyleSheet };
-    export { CSSStyleSheet };
-    export { CSSKeyframesRule };
-    export { CSSKeyframeRule };
-    export { MatcherList };
-    export { CSSDocumentRule };
-    export { CSSValue };
-    export { CSSValueExpression };
-    export { parse };
-    export { clone };
-}
-export default _default;
 /**
  * @see http://www.w3.org/TR/DOM-Level-2-Style/css.html#CSS-CSSStyleDeclaration
  */
@@ -29,6 +5,7 @@ declare class CSSStyleDeclaration {
     length: number;
     parentRule: any;
     _importants: {};
+    constructor();
     /**
      *
      * @param {string} name
@@ -44,7 +21,7 @@ declare class CSSStyleDeclaration {
      * @param {string} [priority=null] "important" or null
      * @see http://www.w3.org/TR/DOM-Level-2-Style/css.html#CSS-CSSStyleDeclaration-setProperty
      */
-    setProperty(name: string, value: string, priority?: string | undefined): void;
+    setProperty(name: string, value: string, priority?: string): void;
     /**
      *
      * @param {string} name
@@ -66,8 +43,8 @@ declare class CSSStyleDeclaration {
      */
     getPropertyShorthand(): void;
     isPropertyImplicit(): void;
-    set cssText(arg: string);
     get cssText(): string;
+    set cssText(text: string);
 }
 /**
  * @see http://dev.w3.org/csswg/cssom/#the-cssrule-interface
@@ -93,12 +70,14 @@ declare class CSSRule {
     FONT_FEATURE_VALUES_RULE: number;
     VIEWPORT_RULE: number;
     REGION_STYLE_RULE: number;
+    constructor();
 }
 /**
  * @see https://drafts.csswg.org/cssom/#the-cssgroupingrule-interface
  */
 declare class CSSGroupingRule extends CSSRule {
     cssRules: any[];
+    constructor();
     /**
      * Used to insert a new CSS rule to a list of CSS rules.
      *
@@ -115,7 +94,7 @@ declare class CSSGroupingRule extends CSSRule {
      * @see https://www.w3.org/TR/cssom-1/#dom-cssgroupingrule-insertrule
      * @return {number} The index within the grouping rule's collection of the newly inserted rule.
      */
-    insertRule(rule: string, index?: number | undefined): number;
+    insertRule(rule: string, index?: number): number;
     /**
      * Used to delete a rule from the grouping rule.
      *
@@ -135,7 +114,8 @@ declare class CSSGroupingRule extends CSSRule {
  */
 declare class CSSConditionRule extends CSSGroupingRule {
     conditionText: string;
-    set cssText(arg: any);
+    constructor();
+    set cssText(cssText: any);
     get cssText(): any;
 }
 /**
@@ -147,8 +127,9 @@ declare class CSSStyleRule extends CSSRule {
     selectorText: string;
     style: CSSStyleDeclaration;
     type: number;
-    set cssText(arg: string);
+    constructor();
     get cssText(): string;
+    set cssText(cssText: string);
     /**
      * NON-STANDARD
      * lightweight version of parse.js.
@@ -162,14 +143,15 @@ declare class CSSStyleRule extends CSSRule {
  */
 declare class MediaList {
     length: number;
-    /**
-     * @param {string} value
-     */
-    set mediaText(arg: string);
+    constructor();
     /**
    * @return {string}
    */
     get mediaText(): string;
+    /**
+     * @param {string} value
+     */
+    set mediaText(value: string);
     /**
      * @param {string} medium
      */
@@ -186,6 +168,9 @@ declare class MediaList {
 declare class CSSMediaRule extends CSSConditionRule {
     media: MediaList;
     type: number;
+    constructor();
+    get conditionText(): string;
+    set conditionText(value: string);
     get cssText(): string;
 }
 /**
@@ -193,6 +178,7 @@ declare class CSSMediaRule extends CSSConditionRule {
  */
 declare class CSSSupportsRule extends CSSConditionRule {
     type: number;
+    constructor();
     get cssText(): string;
 }
 /**
@@ -205,8 +191,9 @@ declare class CSSImportRule extends CSSRule {
     media: MediaList;
     styleSheet: CSSStyleSheet;
     type: number;
-    set cssText(arg: string);
+    constructor();
     get cssText(): string;
+    set cssText(cssText: string);
 }
 /**
  * @see http://dev.w3.org/csswg/cssom/#css-font-face-rule
@@ -214,6 +201,7 @@ declare class CSSImportRule extends CSSRule {
 declare class CSSFontFaceRule extends CSSRule {
     style: CSSStyleDeclaration;
     type: number;
+    constructor();
     get cssText(): string;
 }
 /**
@@ -222,6 +210,7 @@ declare class CSSFontFaceRule extends CSSRule {
 declare class CSSHostRule extends CSSRule {
     cssRules: any[];
     type: number;
+    constructor();
     get cssText(): string;
 }
 /**
@@ -229,6 +218,7 @@ declare class CSSHostRule extends CSSRule {
  */
 declare class StyleSheet {
     parentStyleSheet: any;
+    constructor();
 }
 /**
  * @constructor
@@ -236,6 +226,7 @@ declare class StyleSheet {
  */
 declare class CSSStyleSheet extends StyleSheet {
     cssRules: any[];
+    constructor();
     /**
     * Used to insert a new rule into the style sheet. The new rule now becomes part of the cascade.
     *
@@ -267,6 +258,11 @@ declare class CSSStyleSheet extends StyleSheet {
      * @see http://www.w3.org/TR/DOM-Level-2-Style/css.html#CSS-CSSStyleSheet-deleteRule
      */
     deleteRule(index: number): void;
+    /**
+   * NON-STANDARD
+   * @return {string} serialize stylesheet
+   */
+    toString(): string;
 }
 /**
  * @constructor
@@ -276,6 +272,7 @@ declare class CSSKeyframesRule extends CSSRule {
     name: string;
     cssRules: any[];
     type: number;
+    constructor();
     get cssText(): string;
 }
 /**
@@ -286,6 +283,7 @@ declare class CSSKeyframeRule extends CSSRule {
     keyText: string;
     style: CSSStyleDeclaration;
     type: number;
+    constructor();
     get cssText(): string;
 }
 /**
@@ -293,14 +291,15 @@ declare class CSSKeyframeRule extends CSSRule {
  */
 declare class MatcherList {
     length: number;
-    /**
-     * @param {string} value
-     */
-    set matcherText(arg: string);
+    constructor();
     /**
    * @return {string}
    */
     get matcherText(): string;
+    /**
+     * @param {string} value
+     */
+    set matcherText(value: string);
     /**
      * @param {string} matcher
      */
@@ -318,6 +317,7 @@ declare class CSSDocumentRule extends CSSRule {
     matcher: MatcherList;
     cssRules: any[];
     type: number;
+    constructor();
     get cssText(): string;
 }
 /**
@@ -325,7 +325,7 @@ declare class CSSDocumentRule extends CSSRule {
  * @see http://www.w3.org/TR/DOM-Level-2-Style/css.html#CSS-CSSValue
  */
 declare class CSSValue {
-    set cssText(arg: void);
+    set cssText(text: void);
     get cssText(): void;
     _getConstructorName(): string;
 }
@@ -335,9 +335,9 @@ declare class CSSValue {
  *
  */
 declare class CSSValueExpression extends CSSValue {
-    constructor(token: any, idx: any);
     _token: any;
     _idx: any;
+    constructor(token: any, idx: any);
     /**
      * parse css expression() value
      *
@@ -406,3 +406,27 @@ declare function parse(token: string): CSSStyleSheet;
  * @return {CSSStyleSheet}
  */
 declare function clone(stylesheet: CSSStyleSheet): CSSStyleSheet;
+declare const _default: {
+    CSSStyleDeclaration: typeof CSSStyleDeclaration;
+    CSSRule: typeof CSSRule;
+    CSSGroupingRule: typeof CSSGroupingRule;
+    CSSConditionRule: typeof CSSConditionRule;
+    CSSStyleRule: typeof CSSStyleRule;
+    MediaList: typeof MediaList;
+    CSSMediaRule: typeof CSSMediaRule;
+    CSSSupportsRule: typeof CSSSupportsRule;
+    CSSImportRule: typeof CSSImportRule;
+    CSSFontFaceRule: typeof CSSFontFaceRule;
+    CSSHostRule: typeof CSSHostRule;
+    StyleSheet: typeof StyleSheet;
+    CSSStyleSheet: typeof CSSStyleSheet;
+    CSSKeyframesRule: typeof CSSKeyframesRule;
+    CSSKeyframeRule: typeof CSSKeyframeRule;
+    MatcherList: typeof MatcherList;
+    CSSDocumentRule: typeof CSSDocumentRule;
+    CSSValue: typeof CSSValue;
+    CSSValueExpression: typeof CSSValueExpression;
+    parse: typeof parse;
+    clone: typeof clone;
+};
+export default _default;

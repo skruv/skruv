@@ -1,8 +1,8 @@
-export default waitGen;
 /**
  * @template T
  * @param {number} time
  * @param {T} value
  * @returns {AsyncGenerator<T>}
  */
-declare function waitGen<T>(time: number, value: T): AsyncGenerator<T, any, any>;
+declare const waitGen: <T>(time: number, value: T) => AsyncGenerator<T>;
+export default waitGen;

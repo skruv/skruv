@@ -1,4 +1,3 @@
-export default addLoader;
 export type AnyContent = import("../../utilityTypes").AnyContent;
 /**
  * Adds a loader after waiting for the component for 300ms.
@@ -10,4 +9,5 @@ export type AnyContent = import("../../utilityTypes").AnyContent;
  *
  * @returns {AsyncGenerator<T | L>}
  */
-declare function addLoader<T, L>(component: () => AsyncGenerator<T, any, any>, loader: L, waitTime?: number | undefined): AsyncGenerator<T | L, any, any>;
+declare const addLoader: <T, L>(component: () => AsyncGenerator<T>, loader: L, waitTime?: number) => AsyncGenerator<T | L>;
+export default addLoader;

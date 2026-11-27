@@ -415,17 +415,17 @@ export type MathMLVnode<N, A, C> = {
 export type AtomVnode<N, A, C> = {
     isSkruvDom: true;
     t: N;
-    c: [(A & {
+    c: [((A & {
         isSkruvDom?: false;
-    } | C)?, ...C[]];
+    }) | C)?, ...C[]];
     r?: () => boolean;
 };
 export type SitemapVnode<N, A, C> = {
     isSkruvDom: true;
     t: N;
-    c: [(A & {
+    c: [((A & {
         isSkruvDom?: false;
-    } | C)?, ...C[]];
+    }) | C)?, ...C[]];
     r?: () => boolean;
 };
 export type attributes = HTMLAttributes<Record<string, string | number | boolean | object | Function>, HTMLElement> | SVGAttributes<Record<string, string | number | boolean | object | Function>, SVGElement> | MathMLAttributes<Record<string, string | number | boolean | object | Function>, MathMLElement>;
