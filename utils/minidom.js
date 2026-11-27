@@ -28,7 +28,7 @@ const document = {
    */
   createTextNode: data => new Text(data),
   /**
-   * @param {htmlNS|svgNS|mathmlNS} ns
+   * @param {typeof htmlNS|typeof svgNS|typeof mathmlNS} ns
    * @param {string} nodeName
    * @returns {Element}
    */

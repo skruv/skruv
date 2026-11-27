@@ -39,7 +39,7 @@ export const createState = stateObj => {
     /**
      * @param {Record<string,any>|Array<any>} target
      * @param {string|number|Symbol} key
-     * @param {Proxy} proxy
+     * @param {typeof Proxy} proxy
      * @returns {any}
      */
     get (target, key, proxy) {
