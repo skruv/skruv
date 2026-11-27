@@ -1,4 +1,4 @@
-export default minifyCssLiteral;
+import * as esbuild from 'esbuild-wasm';
 /** @type {esbuild.Plugin} */
 declare const minifyCssLiteral: esbuild.Plugin;
-import * as esbuild from "esbuild-wasm";
+export default minifyCssLiteral;

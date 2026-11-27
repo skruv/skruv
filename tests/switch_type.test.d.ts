@@ -1,1 +1,1 @@
-export {};
+import '../utils/minidom.js';

@@ -6,12 +6,19 @@
     "strict": true,
     "declaration": true,
     "emitDeclarationOnly": true,
+    "skipLibCheck": true,
     "target": "es2022",
     "declarationMap": false,
-    "moduleResolution": "node16",
-    "module": "es2022",
+    "moduleResolution": "nodenext",
+    "module": "nodenext",
     "jsx": "react-jsx",
-    "jsxImportSource": "@skruv/jsx"
+    "jsxImportSource": "@skruv/jsx",
+    "paths": {
+      "@skruv/jsx/jsx-runtime": [
+        "./node_modules/@skruv/jsx/jsx-runtime.ts"
+      ]
+    },
+    "types": ["node"]
   },
   "include": [
     "global.d.ts",

@@ -1,2 +1,2 @@
+declare const doRender: () => Promise<void>;
 export default doRender;
-declare function doRender(): Promise<void>;

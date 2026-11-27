@@ -50,6 +50,7 @@
   "devDependencies": {
     "@skruv/jsx": "^0.1.1",
     "@skruv/jsx-react": "^0.1.1",
+    "@types/node": "^26.6.11",
     "esbuild-wasm": "^0.25.10",
     "eslint": "^8.45.0",
     "eslint-config-standard": "^14.1.1",
@@ -60,7 +61,7 @@
     "eslint-plugin-promise": "^4.2.1",
     "eslint-plugin-simple-import-sort": "^7.0.0",
     "eslint-plugin-standard": "^4.0.2",
-    "typescript": "^4.7.4"
+    "typescript": "^7.0.2"
   },
   "peerDependencies": {
     "@skruv/jsx": "^0.1.1",

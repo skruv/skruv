@@ -1,6 +1,4 @@
-export class Element {
-    /** @param {string} nodeName */
-    constructor(nodeName?: string);
+export declare class Element {
     /** @type {Element[]} */
     childNodes: Element[];
     /** @type {{ [key: string]: string; }} */
@@ -31,13 +29,15 @@ export class Element {
          * @param {string} nodeName
          * @returns {Element}
          */
-        createElementNS: (ns: "http://www.w3.org/1999/xhtml" | "http://www.w3.org/2000/svg" | "http://www.w3.org/1998/Math/MathML", nodeName: string) => Element;
+        createElementNS: (ns: htmlNS | svgNS | mathmlNS, nodeName: string) => Element;
         querySelector: () => null;
         querySelectorAll: () => never[];
     };
     nodeName: string;
     data: string;
     isSvg: boolean;
+    /** @param {string} nodeName */
+    constructor(nodeName?: string);
     /**
      * @param {Element} newNode
      * @param {Element} oldNode
@@ -87,28 +87,30 @@ export class Element {
     cloneNode(): Element;
     get children(): Element[];
     get innerHTML(): string;
-    set textContent(arg: string);
     get textContent(): string;
+    set textContent(data: string);
 }
-export class HTMLElement extends Element {
+export declare class HTMLElement extends Element {
 }
-export class SVGElement extends Element {
+export declare class SVGElement extends Element {
 }
-export class AtomElement extends Element {
+export declare class AtomElement extends Element {
 }
-export class SitemapElement extends Element {
+export declare class SitemapElement extends Element {
 }
-export class MathMLElement extends Element {
+export declare class MathMLElement extends Element {
 }
-export class HTMLOptionElement extends HTMLElement {
+export declare class HTMLOptionElement extends HTMLElement {
 }
-export class HTMLInputElement extends HTMLElement {
+export declare class HTMLInputElement extends HTMLElement {
 }
-export class Text extends Element {
+export declare class Text extends Element {
+    constructor(data?: string);
 }
-export class Comment extends Element {
+export declare class Comment extends Element {
+    constructor(data?: string);
 }
-export class Location extends URL {
+export declare class Location extends URL {
     get ancestorOrigins(): {
         length: number;
         item: () => null;
@@ -121,20 +123,20 @@ export class Location extends URL {
     /** @param {string|URL} url */
     replace(url: string | URL): void;
 }
-export class EventSource {
+export declare class EventSource {
+    CONNECTING: number;
+    OPEN: number;
+    CLOSED: number;
     /**
      * @param {URL | string} _url
      * @param {EventSourceInit} [_init]
      */
-    constructor(_url: URL | string, _init?: EventSourceInit | undefined);
-    CONNECTING: number;
-    OPEN: number;
-    CLOSED: number;
+    constructor(_url: URL | string, _init?: EventSourceInit);
     addEventListener(): void;
     close(): void;
 }
-export function reset(): void;
-export function getContext(): {
+export declare const reset: () => void;
+export declare const getContext: () => {
     document: {
         /** @type {HTMLElement?} */
         documentElement: HTMLElement | null;
@@ -153,16 +155,18 @@ export function getContext(): {
          * @param {string} nodeName
          * @returns {Element}
          */
-        createElementNS: (ns: "http://www.w3.org/1999/xhtml" | "http://www.w3.org/2000/svg" | "http://www.w3.org/1998/Math/MathML", nodeName: string) => Element;
+        createElementNS: (ns: htmlNS | svgNS | mathmlNS, nodeName: string) => Element;
         querySelector: () => null;
         querySelectorAll: () => never[];
     };
     EventSource: typeof EventSource;
     Location: typeof Location;
     URL: {
-        new (url: string | URL, base?: string | URL | undefined): URL;
+        new (url: string | URL, base?: string | URL): URL;
         prototype: URL;
+        canParse(url: string | URL, base?: string | URL): boolean;
         createObjectURL(obj: Blob | MediaSource): string;
+        parse(url: string | URL, base?: string | URL): URL | null;
         revokeObjectURL(url: string): void;
     };
     Element: typeof Element;
@@ -180,13 +184,14 @@ export function getContext(): {
                 parentRule: any;
                 _importants: {};
                 getPropertyValue(name: string): string;
-                setProperty(name: string, value: string, priority?: string | undefined): void;
+                setProperty(name: string, value: string, priority?: string): void;
                 removeProperty(name: string): string;
                 getPropertyCSSValue(): void;
                 getPropertyPriority(name: string): any;
                 getPropertyShorthand(): void;
                 isPropertyImplicit(): void;
-                cssText: string;
+                get cssText(): string;
+                set cssText(text: string);
             };
         };
         CSSRule: {
@@ -215,7 +220,7 @@ export function getContext(): {
         CSSGroupingRule: {
             new (): {
                 cssRules: any[];
-                insertRule(rule: string, index?: number | undefined): number;
+                insertRule(rule: string, index?: number): number;
                 deleteRule(index: number): void;
                 parentRule: any;
                 parentStyleSheet: any;
@@ -242,9 +247,8 @@ export function getContext(): {
             new (): {
                 conditionText: string;
                 cssRules: any[];
-                cssText: any;
-                insertRule(rule: string, index?: number | undefined): number;
-                deleteRule(index: number): void;
+                get cssText(): any;
+                set cssText(cssText: any);
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -264,6 +268,8 @@ export function getContext(): {
                 FONT_FEATURE_VALUES_RULE: number;
                 VIEWPORT_RULE: number;
                 REGION_STYLE_RULE: number;
+                insertRule(rule: string, index?: number): number;
+                deleteRule(index: number): void;
             };
         };
         CSSStyleRule: {
@@ -274,17 +280,19 @@ export function getContext(): {
                     parentRule: any;
                     _importants: {};
                     getPropertyValue(name: string): string;
-                    setProperty(name: string, value: string, priority?: string | undefined): void;
+                    setProperty(name: string, value: string, priority?: string): void;
                     removeProperty(name: string): string;
                     getPropertyCSSValue(): void;
                     getPropertyPriority(name: string): any;
                     getPropertyShorthand(): void;
                     isPropertyImplicit(): void;
-                    cssText: string;
+                    get cssText(): string;
+                    set cssText(text: string);
                 };
                 type: number;
-                cssText: string;
-                parse(ruleText: string): any;
+                get cssText(): string;
+                set cssText(cssText: string);
+                parse(ruleText: string): /*elided*/ any;
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -309,7 +317,8 @@ export function getContext(): {
         MediaList: {
             new (): {
                 length: number;
-                mediaText: string;
+                get mediaText(): string;
+                set mediaText(value: string);
                 appendMedium(medium: string): void;
                 deleteMedium(medium: string): void;
             };
@@ -318,16 +327,15 @@ export function getContext(): {
             new (): {
                 media: {
                     length: number;
-                    mediaText: string;
+                    get mediaText(): string;
+                    set mediaText(value: string);
                     appendMedium(medium: string): void;
                     deleteMedium(medium: string): void;
                 };
                 type: number;
-                conditionText: string;
-                readonly cssText: string;
-                cssRules: any[];
-                insertRule(rule: string, index?: number | undefined): number;
-                deleteRule(index: number): void;
+                get conditionText(): string;
+                set conditionText(value: string);
+                get cssText(): string;
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -347,16 +355,15 @@ export function getContext(): {
                 FONT_FEATURE_VALUES_RULE: number;
                 VIEWPORT_RULE: number;
                 REGION_STYLE_RULE: number;
+                insertRule(rule: string, index?: number): number;
+                deleteRule(index: number): void;
+                cssRules: any[];
             };
         };
         CSSSupportsRule: {
             new (): {
                 type: number;
-                readonly cssText: string;
-                conditionText: string;
-                cssRules: any[];
-                insertRule(rule: string, index?: number | undefined): number;
-                deleteRule(index: number): void;
+                get cssText(): string;
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -376,6 +383,10 @@ export function getContext(): {
                 FONT_FEATURE_VALUES_RULE: number;
                 VIEWPORT_RULE: number;
                 REGION_STYLE_RULE: number;
+                insertRule(rule: string, index?: number): number;
+                deleteRule(index: number): void;
+                conditionText: string;
+                cssRules: any[];
             };
         };
         CSSImportRule: {
@@ -383,7 +394,8 @@ export function getContext(): {
                 href: string;
                 media: {
                     length: number;
-                    mediaText: string;
+                    get mediaText(): string;
+                    set mediaText(value: string);
                     appendMedium(medium: string): void;
                     deleteMedium(medium: string): void;
                 };
@@ -395,7 +407,8 @@ export function getContext(): {
                     parentStyleSheet: any;
                 };
                 type: number;
-                cssText: string;
+                get cssText(): string;
+                set cssText(cssText: string);
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -424,16 +437,17 @@ export function getContext(): {
                     parentRule: any;
                     _importants: {};
                     getPropertyValue(name: string): string;
-                    setProperty(name: string, value: string, priority?: string | undefined): void;
+                    setProperty(name: string, value: string, priority?: string): void;
                     removeProperty(name: string): string;
                     getPropertyCSSValue(): void;
                     getPropertyPriority(name: string): any;
                     getPropertyShorthand(): void;
                     isPropertyImplicit(): void;
-                    cssText: string;
+                    get cssText(): string;
+                    set cssText(text: string);
                 };
                 type: number;
-                readonly cssText: string;
+                get cssText(): string;
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -459,7 +473,7 @@ export function getContext(): {
             new (): {
                 cssRules: any[];
                 type: number;
-                readonly cssText: string;
+                get cssText(): string;
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -500,7 +514,7 @@ export function getContext(): {
                 name: string;
                 cssRules: any[];
                 type: number;
-                readonly cssText: string;
+                get cssText(): string;
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -530,16 +544,17 @@ export function getContext(): {
                     parentRule: any;
                     _importants: {};
                     getPropertyValue(name: string): string;
-                    setProperty(name: string, value: string, priority?: string | undefined): void;
+                    setProperty(name: string, value: string, priority?: string): void;
                     removeProperty(name: string): string;
                     getPropertyCSSValue(): void;
                     getPropertyPriority(name: string): any;
                     getPropertyShorthand(): void;
                     isPropertyImplicit(): void;
-                    cssText: string;
+                    get cssText(): string;
+                    set cssText(text: string);
                 };
                 type: number;
-                readonly cssText: string;
+                get cssText(): string;
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -564,7 +579,8 @@ export function getContext(): {
         MatcherList: {
             new (): {
                 length: number;
-                matcherText: string;
+                get matcherText(): string;
+                set matcherText(value: string);
                 appendMatcher(matcher: string): void;
                 deleteMatcher(matcher: string): void;
             };
@@ -573,13 +589,14 @@ export function getContext(): {
             new (): {
                 matcher: {
                     length: number;
-                    matcherText: string;
+                    get matcherText(): string;
+                    set matcherText(value: string);
                     appendMatcher(matcher: string): void;
                     deleteMatcher(matcher: string): void;
                 };
                 cssRules: any[];
                 type: number;
-                readonly cssText: string;
+                get cssText(): string;
                 parentRule: any;
                 parentStyleSheet: any;
                 UNKNOWN_RULE: number;
@@ -603,7 +620,8 @@ export function getContext(): {
         };
         CSSValue: {
             new (): {
-                cssText: void;
+                get cssText(): void;
+                set cssText(text: void);
                 _getConstructorName(): string;
             };
         };
@@ -612,11 +630,12 @@ export function getContext(): {
                 _token: any;
                 _idx: any;
                 parse(): Object;
-                _parseJSComment(token: any, idx: any): false | Object;
-                _parseJSString(token: any, idx: any, sep: any): false | Object;
-                _parseJSRexExp(token: any, idx: any): false | Object;
+                _parseJSComment(token: any, idx: any): Object | false;
+                _parseJSString(token: any, idx: any, sep: any): Object | false;
+                _parseJSRexExp(token: any, idx: any): Object | false;
                 _findMatchedIdx(token: any, idx: any, sep: any): number;
-                cssText: void;
+                get cssText(): void;
+                set cssText(text: void);
                 _getConstructorName(): string;
             };
         };
@@ -645,16 +664,15 @@ export function getContext(): {
         new (): {
             media: {
                 length: number;
-                mediaText: string;
+                get mediaText(): string;
+                set mediaText(value: string);
                 appendMedium(medium: string): void;
                 deleteMedium(medium: string): void;
             };
             type: number;
-            conditionText: string;
-            readonly cssText: string;
-            cssRules: any[];
-            insertRule(rule: string, index?: number | undefined): number;
-            deleteRule(index: number): void;
+            get conditionText(): string;
+            set conditionText(value: string);
+            get cssText(): string;
             parentRule: any;
             parentStyleSheet: any;
             UNKNOWN_RULE: number;
@@ -674,6 +692,9 @@ export function getContext(): {
             FONT_FEATURE_VALUES_RULE: number;
             VIEWPORT_RULE: number;
             REGION_STYLE_RULE: number;
+            insertRule(rule: string, index?: number): number;
+            deleteRule(index: number): void;
+            cssRules: any[];
         };
     };
     CSSStyleRule: {
@@ -684,16 +705,18 @@ export function getContext(): {
                 parentRule: any;
                 _importants: {};
                 getPropertyValue(name: string): string;
-                setProperty(name: string, value: string, priority?: string | undefined): void;
+                setProperty(name: string, value: string, priority?: string): void;
                 removeProperty(name: string): string;
                 getPropertyCSSValue(): void;
                 getPropertyPriority(name: string): any;
                 getPropertyShorthand(): void;
                 isPropertyImplicit(): void;
-                cssText: string;
+                get cssText(): string;
+                set cssText(text: string);
             };
             type: number;
-            cssText: string;
+            get cssText(): string;
+            set cssText(cssText: string);
             parse(ruleText: string): any;
             parentRule: any;
             parentStyleSheet: any;
@@ -720,7 +743,17 @@ export function getContext(): {
     setTimeout: typeof setTimeout;
     addEventListener: () => void;
 };
-export function toHTML(vDom: HTMLElement, context: string, headers: {
+/**
+ * @param {HTMLElement} vDom
+ * @param {string} context
+ * @param {{ [key: string]: string; }} headers
+ * @returns {string}
+ */
+export declare const toHTML: (vDom: HTMLElement, context: string, headers: {
     [key: string]: string;
-}): string;
-export function toText(vDom: HTMLElement): string;
+}) => string;
+/**
+ * @param {HTMLElement} vDom
+ * @returns {string}
+ */
+export declare const toText: (vDom: HTMLElement) => string;
