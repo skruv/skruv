@@ -281,7 +281,6 @@ export const fetchGenerator = async function * (_req, opt = {}) {
             ...(Array.isArray(res.body) ? res.body?.map?.(obj => obj.id) : []),
             ...(Array.isArray(res.body)
               ? res.body?.filter?.(val => Array.isArray(val))?.map?.(val =>
-                // @ts-expect-error: TODO: Properly check for object
                 val.map(obj => obj?.id)
               )
               : [])

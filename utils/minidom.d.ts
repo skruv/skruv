@@ -1,3 +1,6 @@
+declare const htmlNS = "http://www.w3.org/1999/xhtml";
+declare const svgNS = "http://www.w3.org/2000/svg";
+declare const mathmlNS = "http://www.w3.org/1998/Math/MathML";
 export declare class Element {
     /** @type {Element[]} */
     childNodes: Element[];
@@ -25,11 +28,11 @@ export declare class Element {
          */
         createTextNode: (data: string) => Text;
         /**
-         * @param {htmlNS|svgNS|mathmlNS} ns
+         * @param {typeof htmlNS|typeof svgNS|typeof mathmlNS} ns
          * @param {string} nodeName
          * @returns {Element}
          */
-        createElementNS: (ns: htmlNS | svgNS | mathmlNS, nodeName: string) => Element;
+        createElementNS: (ns: typeof htmlNS | typeof svgNS | typeof mathmlNS, nodeName: string) => Element;
         querySelector: () => null;
         querySelectorAll: () => never[];
     };
@@ -151,11 +154,11 @@ export declare const getContext: () => {
          */
         createTextNode: (data: string) => Text;
         /**
-         * @param {htmlNS|svgNS|mathmlNS} ns
+         * @param {typeof htmlNS|typeof svgNS|typeof mathmlNS} ns
          * @param {string} nodeName
          * @returns {Element}
          */
-        createElementNS: (ns: htmlNS | svgNS | mathmlNS, nodeName: string) => Element;
+        createElementNS: (ns: typeof htmlNS | typeof svgNS | typeof mathmlNS, nodeName: string) => Element;
         querySelector: () => null;
         querySelectorAll: () => never[];
     };
@@ -757,3 +760,4 @@ export declare const toHTML: (vDom: HTMLElement, context: string, headers: {
  * @returns {string}
  */
 export declare const toText: (vDom: HTMLElement) => string;
+export {};
