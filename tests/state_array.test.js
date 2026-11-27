@@ -36,7 +36,7 @@ test('update on array push', async () => {
   await wait(1)
   let i = 0;
   (async () => {
-    for await (const value of sub.arr.getGenerator(0)) {
+    for await (const value of /** @type {import('../utilityTypes.js').State<string[]>} */ (sub.arr).getGenerator(0)) {
       if (i === 0) { assert.strictEqual(value, 'test4') }
       sub.arr = ['test5']
       if (i === 1) {
@@ -48,6 +48,7 @@ test('update on array push', async () => {
   })()
   assert.strictEqual(document.documentElement.innerHTML, '<!DOCTYPE html><html><body><div>test4</div></body></html>')
   assert.deepEqual(sub.toJSON, { arr: ['test4'] })
+  // @ts-expect-error: the state allows deleting properties at runtime
   delete sub.arr
   assert.deepEqual(sub.toJSON, {})
   sub.newValue = new URL('https://skruv.io')

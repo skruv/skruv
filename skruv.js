@@ -1,5 +1,5 @@
 const htmlNS = 'http://www.w3.org/1999/xhtml'
-/** @type {import("./utilityTypes").keyedMap} */
+/** @type {import("./utilityTypes.js").keyedMap} */
 const keyed = new WeakMap()
 /**
  * Validate a skruvKey before it is used as a WeakMap key. Keys must be
@@ -23,13 +23,14 @@ const assertKey = key => {
  */
 const getKey = key => {
   if (key === undefined) { return undefined }
+  // @ts-expect-error: assertKey guarantees an object, but the map also accepts elements
   return keyed.get(assertKey(key))
 }
-/** @type {import("./utilityTypes").oldKeysMap} */
+/** @type {import("./utilityTypes.js").oldKeysMap} */
 const oldKeys = new WeakMap()
-/** @type {import("./utilityTypes").attributesMap} */
+/** @type {import("./utilityTypes.js").attributesMap} */
 const attributesMap = new WeakMap()
-/** @type {import("./utilityTypes").domCacheObj} */
+/** @type {import("./utilityTypes.js").domCacheObj} */
 const domCache = {}
 /**
  * Elements that exist in multiple namespaces are prefixed with their type
@@ -49,14 +50,16 @@ const prefixed = {
   atomSource: ['source', 'http://www.w3.org/2005/Atom']
 }
 /**
- * @param {import("./utilityTypes").Vnode} current
- * @param {import("./utilityTypes").AnyRealElement} currentNode
+ * @param {import("./utilityTypes.js").Vnode} current
+ * @param {import("./utilityTypes.js").AnyRealElement} currentNode
  * @param {ParentNode?} parentNode
  * @param {string} ns
  */
 export const render = (
   current,
+  // @ts-expect-error: the document element is a DOM element, not a minidom element
   currentNode = globalThis.document.documentElement,
+  // @ts-expect-error: same
   parentNode = currentNode.parentNode,
   ns = htmlNS,
   forceFull = false
@@ -65,15 +68,18 @@ export const render = (
     throw new Error('No parent to render to')
   }
   if (typeof current === 'boolean' || !current) {
+    // @ts-expect-error: minidom elements are not DOM Nodes
     if (currentNode) { parentNode.removeChild(currentNode) }
     return
   }
   if (!globalThis?.isSkruvSSR && current?.t?.toLowerCase() === 'skruvtext' && current?.c?.[0]) {
     current.r = () => {
+      // @ts-expect-error: minidom elements are not DOM Nodes
       if (!currentNode || !parentNode.contains(currentNode)) { return false }
       render(current, currentNode, parentNode, ns)
       return true
     }
+    // @ts-expect-error: the first child may be the attributes object, not a vnode
     render(current?.c?.[0], currentNode)
     return
   }
@@ -88,6 +94,7 @@ export const render = (
   ) {
     const _currentNode = currentNode
     if (txtNode) {
+      // @ts-expect-error: text nodes are not elements
       currentNode = document.createTextNode('' + current)
     } else {
       if (current.t === 'svg') { ns = 'http://www.w3.org/2000/svg' }
@@ -97,11 +104,14 @@ export const render = (
       const prefixNs = prefixed[current.t]?.[1]
       if (prefixNs) { ns = prefixNs }
       // Keyed by (namespace, tag): the same local name is a different element across namespaces (a, script, style, …)
+      // @ts-expect-error: the nodes are actually elements, since the domCache only contains elements
       currentNode = (domCache[ns + ':' + current.t] ||= document.createElementNS(ns, tag)).cloneNode(false)
     }
     if (_currentNode) {
+      // @ts-expect-error: minidom elements are not DOM Nodes
       parentNode.replaceChild(currentNode, _currentNode)
     } else {
+      // @ts-expect-error: minidom elements are not DOM Nodes
       parentNode.appendChild(currentNode)
     }
     if (txtNode) { return }
@@ -114,6 +124,7 @@ export const render = (
   }
   if (current.r) {
     current.r = () => {
+      // @ts-expect-error: minidom elements are not DOM Nodes
       if (!currentNode || !parentNode.contains(currentNode)) { return false }
       render(current, currentNode, parentNode, ns)
       return true
@@ -121,13 +132,16 @@ export const render = (
   }
   // This needs to come after the .r callback is registered since it should apply to child nodes, not the current node.
   if (current.t === 'foreignObject') { ns = htmlNS }
-  /** @type {import("./utilityTypes").Vnode[]} */
+  /** @type {import("./utilityTypes.js").Vnode[]} */
+  // @ts-expect-error: the first element of c is the attributes object, not a vnode
   let children = current.c.flat(Infinity)
   if (!globalThis?.isSkruvSSR) { children = children.filter(c => !c?.t?.startsWith('skruv')) }
-  /** @type {import("./utilityTypes").attributes} */
+  /** @type {import("./utilityTypes.js").attributes} */
+  // @ts-expect-error: the attributes object is not known to be a valid attributes type yet
   let attributes = {}
   let oldAttributes = attributesMap.get(currentNode)
   if (children[0]?.constructor === Object && !children[0]?.isSkruvDom) {
+    // @ts-expect-error: the first element of c is the attributes object, not a vnode
     attributes = children[0]
     children = children.slice(1)
     if (!oldAttributes) {
@@ -162,6 +176,7 @@ export const render = (
         (key === 'checked' || key === 'selected' || key === 'value') ||
         currentNode.nodeName.includes('-') // Support complex data passing for custom elements
       ) {
+        // @ts-expect-error: setting the property directly for checked/selected/value or custom elements
         currentNode[key] = value
       }
       if (value !== undefined) {
@@ -172,7 +187,9 @@ export const render = (
       oldAttributes[key] = value
     }
   }
-  for (const key of currentNode.getAttributeNames().filter(e => !Object.keys(attributes).includes(e))) {
+  /** @type {string[]} */
+  const attrNames = currentNode.getAttributeNames()
+  for (const key of attrNames.filter(e => !Object.keys(attributes).includes(e))) {
     currentNode.removeAttribute(key)
   }
   // Keys omitted from the new attributes: detach listeners and clear the record so a later re-add is re-applied, not skipped as "unchanged"
@@ -206,27 +223,37 @@ export const render = (
       // @ts-expect-error
       keyedNode = getKey(children[i].c[0]?.skruvKey)
       if (keyedNode) {
+        // @ts-expect-error: the child nodes are minidom elements, not DOM elements
         if (keyedNode !== currentNode.childNodes[i]) {
+          // @ts-expect-error: the child nodes are minidom elements, not DOM elements
           if (keyedNode === currentNode.childNodes[i + 1]) {
             currentNode.removeChild(currentNode.childNodes[i])
+          // @ts-expect-error: c[0] is the attributes object
           } else if (currentNode.childNodes[i] && getKey(children[i + 1]?.c?.[0]?.skruvKey) === currentNode.childNodes[i]) {
+            // @ts-expect-error: keyedNode is a DOM element, minidom expects minidom elements
             currentNode.insertBefore(keyedNode, currentNode.childNodes[i])
           } else if (currentNode.childNodes[i]) {
+            // @ts-expect-error: keyedNode is a DOM element, minidom expects minidom elements
             currentNode.replaceChild(keyedNode, currentNode.childNodes[i])
           } else {
+            // @ts-expect-error: keyedNode is a DOM element, minidom expects minidom elements
             currentNode.appendChild(keyedNode)
           }
         }
+        // @ts-expect-error: c[0] is the attributes object
         forceFull = children[i].c[0].skruvKey !== oldKeys.get(currentNode.childNodes[i])
         if (!forceFull) {
           const lastKeyCopy = keyed.get(currentNode.childNodes[i])
           if (lastKeyCopy) {
             let noChange = true
+            // @ts-expect-error: c[0] is the attributes object
             for (const k in children[i].c[0].skruvKey) {
+              // @ts-expect-error: c[0] is the attributes object
               if (children[i].c[0].skruvKey[k] !== lastKeyCopy[k]) {
                 noChange = false
               }
             }
+            // @ts-expect-error: c[0] is the attributes object
             if (noChange && !children[i].c[0].skruvKeyForce) { continue }
           }
         }
@@ -234,14 +261,16 @@ export const render = (
         forceFull = keyed.has(currentNode.childNodes[i])
       }
     }
+    // @ts-expect-error: the child nodes are minidom elements, not DOM Nodes
     render(children[i], currentNode.childNodes[i] || false, currentNode, ns, forceFull)
   }
   if (attributes.skruvKey) {
+    // @ts-expect-error: assertKey guarantees an object, but the map also accepts elements
     keyed.set(assertKey(attributes.skruvKey), currentNode)
     oldKeys.set(currentNode, attributes.skruvKey)
     keyed.set(currentNode, { ...attributes.skruvKey })
   }
 }
 
-/** @type {import("./utilityTypes").ElementMap} */ // @ts-expect-error
+/** @type {import("./utilityTypes.js").ElementMap} */ // @ts-expect-error
 export const elementFactory = new Proxy({}, { get: (_, t) => (...c) => ({ isSkruvDom: true, t, c }) })

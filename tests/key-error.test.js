@@ -9,14 +9,21 @@ const { div, ol, li } = elementFactory
 
 test('primitive skruvKey on a child throws an explanatory error (child-loop get site)', () => {
   assert.throws(
-    () => render(div(ol(li({ skruvKey: 42 }, 'x'), li('y')))),
+    () => render(div(ol(
+      // @ts-expect-error: primitive skruvKey is the point of this test
+      li({ skruvKey: 42 }, 'x'),
+      li('y')
+    ))),
     /skruvKey must be an object or array/
   )
 })
 
 test('primitive skruvKey on the root throws an explanatory error (trailing set site)', () => {
   assert.throws(
-    () => render(li({ skruvKey: 'str-key' }, 'x')),
+    () => render(
+      // @ts-expect-error: primitive skruvKey is the point of this test
+      li({ skruvKey: 'str-key' }, 'x')
+    ),
     /skruvKey must be an object or array/
   )
 })

@@ -24,6 +24,7 @@ test('domCache is keyed per (namespace, tag) — the same local name does not co
   render(div(
     a({ id: 'a1' }), // html-namespace <a> created first
     svg({ id: 's' },
+      // @ts-expect-error: the html <a> is intentional — the test checks that it renders in the svg namespace
       a({ id: 'a2' }), // must be svg-namespace <a>, not a clone of the html prototype
       script({ id: 'sc1' }) // svg-namespace <script> created first
     ),

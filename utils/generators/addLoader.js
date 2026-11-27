@@ -1,4 +1,4 @@
-/** @typedef {import("../../utilityTypes").AnyContent} AnyContent */
+/** @typedef {import("../../utilityTypes.js").AnyContent} AnyContent */
 import combineGens from './combineGens.js'
 import waitGen from './waitGen.js'
 

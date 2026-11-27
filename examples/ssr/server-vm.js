@@ -46,13 +46,14 @@ if (!input) {
 // code via cachedData, so the per-request cost is context setup + execution,
 // not recompilation.
 const script = await readFile(input, 'utf8')
-const cachedData = new vm.SourceTextModule(script).createCachedData()
+const cachedData = /** @type {any} */ (new vm.SourceTextModule(script)).createCachedData()
 
 const server = createServer()
 server.on('request', async (req, res) => {
   let location
   try {
-    location = new Location(new URL(req.url, `http://${req.headers.host || 'localhost'}`))
+    const url = /** @type {string} */ (req.url)
+    location = new Location(new URL(url, `http://${req.headers.host || 'localhost'}`))
   } catch {
     res.statusCode = 400
     res.end('Invalid URL')
@@ -69,6 +70,7 @@ server.on('request', async (req, res) => {
       fetch
     }
     const vmContext = vm.createContext(context)
+    /** @type {{ context: any, cachedData?: any }} */
     const moduleOptions = { context: vmContext }
     if (cachedData) { moduleOptions.cachedData = cachedData }
     const runningVm = new vm.SourceTextModule(script, moduleOptions)
@@ -79,11 +81,12 @@ server.on('request', async (req, res) => {
     await runningVm.evaluate()
     // Same completion contract as utils/ssr.js. typeof/then checks, not
     // instanceof — realm-crossing values fail host instanceof checks.
-    const done = runningVm.namespace.default
+    const done = /** @type {any} */ (runningVm.namespace).default
     if (typeof done === 'function') { await done() } else if (done && typeof done.then === 'function') { await done }
     /** @type {Record<string, string>} */
     const headers = {}
-    const body = toHTML(context.document.documentElement, '', headers)
+    const documentElement = /** @type {import('../../utils/minidom.js').HTMLElement} */ (context.document.documentElement)
+    const body = toHTML(documentElement, '', headers)
     res.statusCode = parseInt(headers.status) || 200
     for (const key in headers) {
       res.setHeader(key, headers[key])

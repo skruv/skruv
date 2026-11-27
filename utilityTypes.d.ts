@@ -5,6 +5,8 @@ export type State<T> = T & AsyncGenerator<T> & {
 } & {
     getGenerator: (innerKey: string | number) => State<T[innerKey]>;
     toJSON: () => T;
+} & {
+    [key: string]: any;
 };
 type NotAUnion<T> = [T] extends [infer U] ? _NotAUnion<U, U> : never;
 type _NotAUnion<T, U> = U extends any ? [T] extends [U] ? unknown : never : never;
@@ -381,18 +383,23 @@ type MathMlEvents<T> = {
 };
 type HTMLAttributes<T, A> = A & CustomEvents<T> & HTMLEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & HTMLGlobalAttributes & {
     isSkruvDom?: false;
+    children?: any;
 };
 type SVGAttributes<T, A> = A & CustomEvents<T> & SVGEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & SVGGlobalAttributes & {
     isSkruvDom?: false;
+    children?: any;
 };
 type MathMLAttributes<T, A> = A & CustomEvents<T> & MathMlEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & MathMLGlobalAttributes & {
     isSkruvDom?: false;
+    children?: any;
 };
 type AtomAttributes<T, A> = A & {
     isSkruvDom?: false;
+    children?: any;
 };
 type SitemapAttributes<T, A> = A & {
     isSkruvDom?: false;
+    children?: any;
 };
 export type HTMLVnode<N, A, C> = {
     isSkruvDom: true;
@@ -2407,7 +2414,7 @@ export type SkruvOptionHTMLAttributes = AsyncContent<HTMLAttributes<HTMLOptionEl
     /**
      * If present, this Boolean attribute indicates that the option is initially selected. If the <option> element is the descendant of a <select> element whose multiple attribute is not set, only one single <option> of this <select> element may have the selected attribute.
      */
-    'selected'?: boolean | false;
+    'selected'?: string | boolean | false;
     /**
      * The content of this attribute represents the value to be submitted with the form, should this option be selected. If this attribute is omitted, the value is taken from the text content of the option element.
      */
@@ -2511,7 +2518,7 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<HTMLInputElem
     /**
      * Whether the command or control is checked
      */
-    'checked'?: boolean | false;
+    'checked'?: string | boolean | false;
     /**
      * Name of form field to use for sending the element's directionality in form submission
      */
