@@ -16,12 +16,17 @@
     "paths": {
       "@skruv/jsx/jsx-runtime": [
         "./node_modules/@skruv/jsx/jsx-runtime.ts"
+      ],
+      "skruv/utilityTypes": [
+        "./utilityTypes.ts"
       ]
     },
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
   "include": [
-    "global.d.ts",
+    "types/global.d.ts",
     "utilityTypes.ts",
     "*",
     "**/*"

@@ -33,7 +33,7 @@ const styles = css`
 const dom = syncify(
   html({ lang: 'en-US', class: styles },
     head(
-      title(state.todos.getGenerator(0)),
+      title(/** @type {import('../../utilityTypes.js').State<string[]>} */ (state.todos).getGenerator(0)),
       meta({ name: 'viewport', content: 'width=device-width, initial-scale=1' }),
       style(cssTextGenerator),
       link({ rel: 'icon', href: '/icon.svg', type: 'image/svg+xml', sizes: 'any' }),
@@ -41,8 +41,9 @@ const dom = syncify(
     ),
     body(
       main(
-        h1(state.todos.getGenerator(0)),
+        h1(/** @type {import('../../utilityTypes.js').State<string[]>} */ (state.todos).getGenerator(0)),
         form({
+          /** @param {any} e */
           onsubmit: e => {
             e.preventDefault()
             const todo = new FormData(e.currentTarget).get('todo')
@@ -67,6 +68,7 @@ const dom = syncify(
                 `${todo} `,
                 a({
                   href: '#',
+                  /** @param {any} e */
                   onclick: e => {
                     e.preventDefault()
                     currentState.todos.splice(i, 1)
@@ -83,7 +85,7 @@ const dom = syncify(
         name: 'x-test',
         value: 'test'
       }),
-      // @ts-expect-error
+      // @ts-expect-error: the SSR script is injected at runtime, not part of the type system
       !!globalThis.skruvSSRScript && script({ type: 'module' }, globalThis.skruvSSRScript)
     )
   )

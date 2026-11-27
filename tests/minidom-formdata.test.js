@@ -16,7 +16,7 @@ test('the ssr example submit path works under minidom (FormData + form reset)', 
 
   /**
    * @param {any} node
-   * @param {function(any): void} fn
+   * @param {(node: any) => void} fn
    */
   const walk = (node, fn) => {
     fn(node)

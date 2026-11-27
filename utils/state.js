@@ -1,7 +1,7 @@
 /**
  * @template T
  * @param {T} stateObj
- * @returns {import("../utilityTypes").State<T>}
+ * @returns {import("../utilityTypes.js").State<T>}
  */
 export const createState = stateObj => {
   const Handler = class Handler {
@@ -178,5 +178,6 @@ export const createState = stateObj => {
   // @ts-expect-error
   const rootProxy = new Proxy(stateObj.constructor === Array ? [] : {}, new Handler('root'))
   Object.assign(rootProxy, stateObj)
+  // @ts-expect-error: the proxy is the state, but its type is only known at runtime
   return rootProxy
 }

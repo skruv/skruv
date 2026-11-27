@@ -1,7 +1,7 @@
 import { Element, HTMLElement, SVGElement, MathMLElement, HTMLInputElement, HTMLOptionElement } from './utils/minidom.js'
 export type innerKey = any
 // TODO: SKRUV_1: To do this properly would require https://github.com/microsoft/TypeScript/issues/43826 as we need to always return a type with the generator/proxy but be able to set the original type (or any other type).
-export type State<T> = T & AsyncGenerator<T> & { [key in keyof T]: State<T[key]> | T[key] } & { getGenerator: (innerKey: string | number) => State<T[innerKey]>, toJSON: () => T };
+export type State<T> = T & AsyncGenerator<T> & { [key in keyof T]: State<T[key]> | T[key] } & { getGenerator: (innerKey: string | number) => State<T[innerKey]>, toJSON: () => T } & { [key: string]: any };
 
 // Vnode/DOM types
 
@@ -482,11 +482,11 @@ type HTMLEvents<T> = { [key in keyof HTMLElementEventMap as `on${key}`]?: ((e: (
 type SVGEvents<T> = { [key in keyof SVGElementEventMap as `on${key}`]?: ((e: (SVGElementEventMap[key] & { currentTarget: T })) => void) }
 type MathMlEvents<T> = { [key in keyof MathMLElementEventMap as `on${key}`]?: ((e: (MathMLElementEventMap[key] & { currentTarget: T })) => void) }
 
-type HTMLAttributes<T, A> = A & CustomEvents<T> & HTMLEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & HTMLGlobalAttributes & { isSkruvDom?: false }
-type SVGAttributes<T, A> = A & CustomEvents<T> & SVGEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & SVGGlobalAttributes & { isSkruvDom?: false }
-type MathMLAttributes<T, A> = A & CustomEvents<T> & MathMlEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & MathMLGlobalAttributes & { isSkruvDom?: false }
-type AtomAttributes<T, A> = A & { isSkruvDom?: false }
-type SitemapAttributes<T, A> = A & { isSkruvDom?: false }
+type HTMLAttributes<T, A> = A & CustomEvents<T> & HTMLEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & HTMLGlobalAttributes & { isSkruvDom?: false, children?: any }
+type SVGAttributes<T, A> = A & CustomEvents<T> & SVGEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & SVGGlobalAttributes & { isSkruvDom?: false, children?: any }
+type MathMLAttributes<T, A> = A & CustomEvents<T> & MathMlEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & MathMLGlobalAttributes & { isSkruvDom?: false, children?: any }
+type AtomAttributes<T, A> = A & { isSkruvDom?: false, children?: any }
+type SitemapAttributes<T, A> = A & { isSkruvDom?: false, children?: any }
 
 export type HTMLVnode<N, A, C> = {
   isSkruvDom: true
@@ -2603,7 +2603,7 @@ export type SkruvOptionHTMLAttributes = AsyncContent<HTMLAttributes<HTMLOptionEl
   /**
    * If present, this Boolean attribute indicates that the option is initially selected. If the <option> element is the descendant of a <select> element whose multiple attribute is not set, only one single <option> of this <select> element may have the selected attribute.
    */
-  'selected'?: boolean | false
+  'selected'?: string | boolean | false
   /**
    * The content of this attribute represents the value to be submitted with the form, should this option be selected. If this attribute is omitted, the value is taken from the text content of the option element.
    */
@@ -2711,7 +2711,7 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<HTMLInputElem
   /**
    * Whether the command or control is checked
    */
-  'checked'?: boolean | false
+  'checked'?: string | boolean | false
   /**
    * Name of form field to use for sending the element's directionality in form submission
    */
