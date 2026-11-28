@@ -1,11 +1,11 @@
 let hydrating = true
 let generatorResults = new WeakMap()
-let hydrationResolve = () => { }
-export let hydrationPromise = new Promise(resolve => {
+let hydrationResolve = () => {}
+export let hydrationPromise = new Promise((resolve) => {
   hydrationResolve = () => {
     hydrating = false
     hydrationResolve = () => {}
-    resolve('')
+    resolve("")
   }
 })
 let waitingGens = new Set()
@@ -13,12 +13,12 @@ let waitingGens = new Set()
 export const reset = () => {
   hydrating = true
   generatorResults = new WeakMap()
-  hydrationResolve = () => { }
-  hydrationPromise = new Promise(resolve => {
+  hydrationResolve = () => {}
+  hydrationPromise = new Promise((resolve) => {
     hydrationResolve = () => {
       hydrating = false
       hydrationResolve = () => {}
-      resolve('')
+      resolve("")
     }
   })
   waitingGens = new Set()
@@ -33,7 +33,14 @@ export const reset = () => {
  * @returns {boolean}
  */
 const process = (value, key, parent, cbparent, result) => {
-  if (hydrating && !(typeof result === 'object' && 'c' in result && result?.c?.[0]?.skruvFinished === false)) {
+  if (
+    hydrating &&
+    !(
+      typeof result === "object" &&
+      "c" in result &&
+      result?.c?.[0]?.skruvFinished === false
+    )
+  ) {
     waitingGens.delete(value)
     if (!waitingGens.size) {
       hydrationResolve()
@@ -56,8 +63,19 @@ const process = (value, key, parent, cbparent, result) => {
  * @param {any} cbparent
  * @returns {T}
  */
-export const syncify = (value, key = null, parent = null, cbparent = null, root = true) => {
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null) {
+export const syncify = (
+  value,
+  key = null,
+  parent = null,
+  cbparent = null,
+  root = true,
+) => {
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null
+  ) {
     return /** @type {any} */ (value)
   }
   if (generatorResults.has(/** @type {any} */ (value))) {
@@ -65,21 +83,30 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
   }
   if (key && parent && cbparent) {
     if (
-      (typeof value === 'object' && Symbol.asyncIterator in /** @type {any} */ (value)) ||
-      (typeof value === 'function' && /** @type {any} */ (value).constructor.name === 'AsyncGeneratorFunction')
+      (typeof value === "object" &&
+        Symbol.asyncIterator in /** @type {any} */ (value)) ||
+      (typeof value === "function" &&
+        /** @type {any} */ (value).constructor.name ===
+          "AsyncGeneratorFunction")
     ) {
-      if (hydrating) { waitingGens.add(value) }
+      if (hydrating) {
+        waitingGens.add(value)
+      }
       generatorResults.set(/** @type {any} */ (value), null)
       const hydrate = async () => {
-        const iterable = /** @type {any} */ (typeof value === 'function' ? /** @type {any} */ (value)() : value)
+        const iterable = /** @type {any} */ (
+          typeof value === "function" ? /** @type {any} */ (value)() : value
+        )
         for await (const result of iterable) {
-          if (!process(
-            value,
-            key,
-            parent,
-            cbparent,
-            syncify(result, key, parent, cbparent, false)
-          )) {
+          if (
+            !process(
+              value,
+              key,
+              parent,
+              cbparent,
+              syncify(result, key, parent, cbparent, false),
+            )
+          ) {
             break
           }
         }
@@ -88,10 +115,15 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
       return /** @type {any} */ (null)
     }
     if (
-      (typeof value === 'object' && 'then' in /** @type {any} */ (value) && typeof /** @type {any} */ (value).then === 'function') ||
-      (typeof value === 'function' && /** @type {any} */ (value).constructor.name === 'AsyncFunction')
+      (typeof value === "object" &&
+        "then" in /** @type {any} */ (value) &&
+        typeof (/** @type {any} */ (value).then) === "function") ||
+      (typeof value === "function" &&
+        /** @type {any} */ (value).constructor.name === "AsyncFunction")
     ) {
-      if (hydrating) { waitingGens.add(value) }
+      if (hydrating) {
+        waitingGens.add(value)
+      }
       generatorResults.set(/** @type {any} */ (value), null)
       const hydrate = async () => {
         process(
@@ -100,32 +132,41 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
           parent,
           cbparent,
           syncify(
-            await /** @type {any} */ (typeof value === 'function' ? /** @type {any} */ (value)() : value),
+            await /** @type {any} */ (
+              typeof value === "function" ? /** @type {any} */ (value)() : value
+            ),
             key,
             parent,
             cbparent,
-            false
-          )
+            false,
+          ),
         )
       }
       hydrate()
       return /** @type {any} */ (null)
     }
-    if (typeof value === 'function') {
+    if (typeof value === "function") {
       // check for eventlisteners or internal functions
       // TODO: Have some sort of way to pass functions to web components, check for - in parent tag name
       if (
-        (key[0] === 'o' && key[1] === 'n') || (key === 'r' && parent?.isSkruvDom === true) ||
-        key === 'skruvAfterCreate'
+        (key[0] === "o" && key[1] === "n") ||
+        (key === "r" && parent?.isSkruvDom === true) ||
+        key === "skruvAfterCreate"
       ) {
         return value
       }
-      const newValue = syncify(/** @type {any} */ (value)(), key, parent, cbparent, false)
+      const newValue = syncify(
+        /** @type {any} */ (value)(),
+        key,
+        parent,
+        cbparent,
+        false,
+      )
       generatorResults.set(/** @type {any} */ (value), newValue)
       return newValue
     }
   }
-  if (typeof value === 'object') {
+  if (typeof value === "object") {
     /** @type {any} */
     let newVal = {}
     let cb = newVal
@@ -149,11 +190,21 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
       // would create a new key object on every pass). Key objects must
       // only contain plain identity data (no promises/generators).
       const skruvKeyValue = /** @type {any} */ (value)[key]
-      if (key === 'skruvKey' && typeof skruvKeyValue === 'object' && skruvKeyValue !== null) {
+      if (
+        key === "skruvKey" &&
+        typeof skruvKeyValue === "object" &&
+        skruvKeyValue !== null
+      ) {
         newVal[key] = skruvKeyValue
         continue
       }
-      const partialNewVal = syncify(/** @type {any} */ (value)[key], key, newVal, cb, false)
+      const partialNewVal = syncify(
+        /** @type {any} */ (value)[key],
+        key,
+        newVal,
+        cb,
+        false,
+      )
       if (partialNewVal !== null || /** @type {any} */ (value)[key] === null) {
         newVal[key] = partialNewVal
       }

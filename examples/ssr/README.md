@@ -26,12 +26,12 @@ section at the bottom.
    - `!!globalThis.skruvSSRScript && script({ type: 'module' }, globalThis.skruvSSRScript)`
      in the tree. On the server the server sets `globalThis.skruvSSRScript` to the
      bundle source, so the document carries the app inlined. In the browser it is
-     `undefined`, so the script is *not* part of the client tree (the reconciler
+     `undefined`, so the script is _not_ part of the client tree (the reconciler
      prunes the inlined element — it already executed).
    - A `doRender` that `await`s `hydrationPromise` before `render(dom)`, and
      `export default doRender`. Awaiting the promise means the server serializes a
-     *complete* document (all async work finished), and the client does not overwrite
-     the existing document with an *incomplete* tree.
+     _complete_ document (all async work finished), and the client does not overwrite
+     the existing document with an _incomplete_ tree.
 2. **The bundle** (`index.min.js`) — the app plus skruv, self-contained, built with
    `skruv-bundle` (`npm run build-ssr` in this repo). The server reads it as a string;
    the browser executes it as an inline module.
@@ -61,15 +61,15 @@ section at the bottom.
 2. `render(dom)` writes the tree into minidom's document. With `isSkruvSSR` set,
    `skruv*` nodes are **kept** in the tree (on the client they would be filtered out
    — see below).
-3. `toHTML` serializes. The `skruv*` elements are *transformed*, not emitted as tags:
+3. `toHTML` serializes. The `skruv*` elements are _transformed_, not emitted as tags:
 
-   | element | in the wire format | on the client |
-   |---|---|---|
-   | `skruvText` | **raw output** of its children (no tag) — for JSON, robots.txt, raw HTML fragments | pruned from the DOM (it is filtered out of the client tree, so the leftover text node is removed as an excess child) |
-   | `skruvComment` | an HTML comment `<!--…-->` | pruned (filtered out of the tree, removed as an excess child) |
-   | `skruvHeader` (`name`/`value`; `status` sets the HTTP status) | an HTTP response header; nothing in the markup | pruned (filtered out of the tree, removed as an excess child) |
-   | `skruvWaitForNotEmpty` / `skruvFinished` / `skruvKey` / … | plain attributes (skruv-prefixed attributes are never serialized) | inert — skipped by the attribute loop |
-   | the injected `script` | an inline `<script type="module">` with the bundle | pruned (the child is `false` in the client tree, since `globalThis.skruvSSRScript` is undefined in the browser) |
+   | element                                                       | in the wire format                                                                 | on the client                                                                                                        |
+   | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+   | `skruvText`                                                   | **raw output** of its children (no tag) — for JSON, robots.txt, raw HTML fragments | pruned from the DOM (it is filtered out of the client tree, so the leftover text node is removed as an excess child) |
+   | `skruvComment`                                                | an HTML comment `<!--…-->`                                                         | pruned (filtered out of the tree, removed as an excess child)                                                        |
+   | `skruvHeader` (`name`/`value`; `status` sets the HTTP status) | an HTTP response header; nothing in the markup                                     | pruned (filtered out of the tree, removed as an excess child)                                                        |
+   | `skruvWaitForNotEmpty` / `skruvFinished` / `skruvKey` / …     | plain attributes (skruv-prefixed attributes are never serialized)                  | inert — skipped by the attribute loop                                                                                |
+   | the injected `script`                                         | an inline `<script type="module">` with the bundle                                 | pruned (the child is `false` in the client tree, since `globalThis.skruvSSRScript` is undefined in the browser)      |
 
    The document root also selects the preamble: `html` → `<!DOCTYPE html>` +
    `content-type: text/html; charset=utf-8`; `svg`/`math`/`feed`/`urlset` → XML
@@ -88,9 +88,9 @@ section at the bottom.
 
 ### The `skruvText` root edge case
 
-The table above covers `skruv*` as *children* — children are always filtered out of
+The table above covers `skruv*` as _children_ — children are always filtered out of
 the client tree. A `skruvText` vnode that is the **root** of a `render()` call takes
-a different path on the client: `render` executes its first child *into* the
+a different path on the client: `render` executes its first child _into_ the
 container (`render(current.c[0], currentNode)`), so the container element is
 **replaced** by the rendered content (e.g. a bare text node). Use this for raw
 documents (robots.txt-style SSG output, where the server serializes the same root to
@@ -115,7 +115,7 @@ document root.
 
 ## Long-lived servers: fresh realm per request
 
-`skruv-ssr` (utils/ssr.js) re-imports the *bundle* per request, so the app's
+`skruv-ssr` (utils/ssr.js) re-imports the _bundle_ per request, so the app's
 module-scope state is fresh — but skruv's own modules (`syncify`'s
 `hydrationPromise`, waiting generators, result cache) resolve to the same
 cached instance, so they are **shared across concurrent requests**. And a

@@ -3,18 +3,22 @@
  * @param {T} stateObj
  * @returns {import("../utilityTypes.js").State<T>}
  */
-export const createState = stateObj => {
+export const createState = (stateObj) => {
   const Handler = class Handler {
-    constructor () {
-      this._skruv_promise = new Promise(resolve => { this._skruv_resolve = resolve })
+    constructor() {
+      this._skruv_promise = new Promise((resolve) => {
+        this._skruv_resolve = resolve
+      })
     }
 
-    _resolve () {
+    _resolve() {
       if (this._skruv_parent && this._skruv_parent._resolve) {
         this._skruv_parent._resolve()
       }
-      this._skruv_resolve('')
-      this._skruv_promise = new Promise(resolve => { this._skruv_resolve = resolve })
+      this._skruv_resolve("")
+      this._skruv_promise = new Promise((resolve) => {
+        this._skruv_resolve = resolve
+      })
     }
 
     /**
@@ -23,8 +27,8 @@ export const createState = stateObj => {
      * @param {any} value
      * @returns {boolean}
      */
-    set (target, key, value) {
-      if (key === '_skruv_parent') {
+    set(target, key, value) {
+      if (key === "_skruv_parent") {
         this._skruv_parent = value
         return true
       }
@@ -40,10 +44,10 @@ export const createState = stateObj => {
      * @param {any} proxy
      * @returns {any}
      */
-    get (target, key, proxy) {
-      if (key === 'getGenerator') {
+    get(target, key, proxy) {
+      if (key === "getGenerator") {
         /** @param {any} key */
-        return key => ({
+        return (key) => ({
           key: [key, target],
           [Symbol.asyncIterator]: () => {
             // If this is the first loop for this sub we should return directly for first value
@@ -56,20 +60,23 @@ export const createState = stateObj => {
                   booted = true
                 }
                 return { done: false, value: proxy[key] }
-              }
+              },
             }
-          }
+          },
         })
       }
-      if (key === 'toJSON') {
+      if (key === "toJSON") {
         if (target.constructor === Object) {
-          return Object.getOwnPropertyNames(target).reduce((/** @type {Record<string, any>} */ acc, curr) => {
-            acc[curr] = target[curr]?.toJSON || target[curr]
-            return acc
-          }, {})
+          return Object.getOwnPropertyNames(target).reduce(
+            (/** @type {Record<string, any>} */ acc, curr) => {
+              acc[curr] = target[curr]?.toJSON || target[curr]
+              return acc
+            },
+            {},
+          )
         }
         if (target.constructor === Array) {
-          return target.map(curr => curr?.toJSON || curr)
+          return target.map((curr) => curr?.toJSON || curr)
         }
         return target
       }
@@ -85,7 +92,7 @@ export const createState = stateObj => {
                 booted = true
               }
               return { done: false, value: proxy }
-            }
+            },
           }
         }
       }
@@ -97,7 +104,7 @@ export const createState = stateObj => {
      * @param {any} key
      * @returns {boolean}
      */
-    deleteProperty (target, key) {
+    deleteProperty(target, key) {
       const res = delete target[key]
       this._resolve()
       return res
@@ -109,18 +116,21 @@ export const createState = stateObj => {
      * @param {any?} target
      * @returns {any}
      */
-    recurse (path, value, target = undefined) {
+    recurse(path, value, target = undefined) {
       // check for falsy values
       if (value && value.constructor) {
-        if (value.constructor === Object && target?.[path]?.constructor === Object) {
+        if (
+          value.constructor === Object &&
+          target?.[path]?.constructor === Object
+        ) {
           for (const key of Object.getOwnPropertyNames(value)) {
             if (target[path][key] !== value[key]) {
               target[path][key] = value[key]
             }
           }
-          for (const key of Object.getOwnPropertyNames(target[path])
-            .filter(item => !Object.getOwnPropertyNames(value).includes(item))
-          ) {
+          for (const key of Object.getOwnPropertyNames(target[path]).filter(
+            (item) => !Object.getOwnPropertyNames(value).includes(item),
+          )) {
             delete target[path][key]
             this._resolve()
           }
@@ -128,11 +138,16 @@ export const createState = stateObj => {
         } else if (value.constructor === Object) {
           const subProxy = new Handler()
           // check object properties for other objects or arrays
-          value = Object.keys(value).reduce((/** @type {Record<string, any>} */ acc, key) => {
-            acc[key] = this.recurse(`${path}.${key}`, value[key])
-            if (typeof acc[key] === 'object' && acc[key] !== null) { acc[key]._skruv_parent = subProxy }
-            return acc
-          }, {})
+          value = Object.keys(value).reduce(
+            (/** @type {Record<string, any>} */ acc, key) => {
+              acc[key] = this.recurse(`${path}.${key}`, value[key])
+              if (typeof acc[key] === "object" && acc[key] !== null) {
+                acc[key]._skruv_parent = subProxy
+              }
+              return acc
+            },
+            {},
+          )
           value = new Proxy(value, subProxy)
           value._skruv_parent = this
           this._resolve()
@@ -141,7 +156,9 @@ export const createState = stateObj => {
           // check arrays for objects or arrays
           value = value.map((child, key) => {
             const newValue = this.recurse(`${path}[${key}]`, child)
-            if (typeof newValue === 'object' && newValue !== null) { newValue._skruv_parent = subProxy }
+            if (typeof newValue === "object" && newValue !== null) {
+              newValue._skruv_parent = subProxy
+            }
             return newValue
           })
           value = new Proxy(value, subProxy)
@@ -160,7 +177,7 @@ export const createState = stateObj => {
   // create root proxy
   const rootProxy = new Proxy(
     /** @type {any} */ (stateObj).constructor === Array ? [] : {},
-    new Handler()
+    new Handler(),
   )
   Object.assign(rootProxy, stateObj)
   // the proxy is the state, but its type is only known at runtime

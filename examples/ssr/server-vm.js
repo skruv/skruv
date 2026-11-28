@@ -30,33 +30,39 @@
  * Node only (deno has no node:vm). Compression, asset caching and database
  * layers of a production server plug *around* this file, not into it.
  */
-import { readFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import vm from 'node:vm'
+import { readFile } from "node:fs/promises"
+import { createServer } from "node:http"
+import vm from "node:vm"
 
-import { getContext, Location, toHTML } from '../../utils/minidom.js'
+import { getContext, Location, toHTML } from "../../utils/minidom.js"
 
 const input = process.argv[2]
 if (!input) {
-  console.error('usage: node --experimental-vm-modules server-vm.js <bundle.js>  (port: $PORT, default 8000)')
+  console.error(
+    "usage: node --experimental-vm-modules server-vm.js <bundle.js>  (port: $PORT, default 8000)",
+  )
   process.exit(1)
 }
 
 // Read and compile once at startup. Per-request modules reuse the compiled
 // code via cachedData, so the per-request cost is context setup + execution,
 // not recompilation.
-const script = await readFile(input, 'utf8')
-const cachedData = /** @type {any} */ (new vm.SourceTextModule(script)).createCachedData()
+const script = await readFile(input, "utf8")
+const cachedData = /** @type {any} */ (
+  new vm.SourceTextModule(script)
+).createCachedData()
 
 const server = createServer()
-server.on('request', async (req, res) => {
+server.on("request", async (req, res) => {
   let location
   try {
     const url = /** @type {string} */ (req.url)
-    location = new Location(new URL(url, `http://${req.headers.host || 'localhost'}`))
+    location = new Location(
+      new URL(url, `http://${req.headers.host || "localhost"}`),
+    )
   } catch {
     res.statusCode = 400
-    res.end('Invalid URL')
+    res.end("Invalid URL")
     return
   }
   try {
@@ -67,26 +73,37 @@ server.on('request', async (req, res) => {
       location,
       skruvSSRScript: script,
       console,
-      fetch
+      fetch,
     }
     const vmContext = vm.createContext(context)
     /** @type {{ context: any, cachedData?: any }} */
     const moduleOptions = { context: vmContext }
-    if (cachedData) { moduleOptions.cachedData = cachedData }
+    if (cachedData) {
+      moduleOptions.cachedData = cachedData
+    }
     const runningVm = new vm.SourceTextModule(script, moduleOptions)
     // The bundle must be self-contained: any import is a contract violation
-    await runningVm.link(specifier => {
-      throw new Error(`bundle must be self-contained (no imports), got: ${specifier}`)
+    await runningVm.link((specifier) => {
+      throw new Error(
+        `bundle must be self-contained (no imports), got: ${specifier}`,
+      )
     })
     await runningVm.evaluate()
     // Same completion contract as utils/ssr.js. typeof/then checks, not
     // instanceof — realm-crossing values fail host instanceof checks.
     const done = /** @type {any} */ (runningVm.namespace).default
-    if (typeof done === 'function') { await done() } else if (done && typeof done.then === 'function') { await done }
+    if (typeof done === "function") {
+      await done()
+    } else if (done && typeof done.then === "function") {
+      await done
+    }
     /** @type {Record<string, string>} */
     const headers = {}
-    const documentElement = /** @type {import('../../utils/minidom.js').HTMLElement} */ (context.document.documentElement)
-    const body = toHTML(documentElement, '', headers)
+    const documentElement =
+      /** @type {import('../../utils/minidom.js').HTMLElement} */ (
+        context.document.documentElement
+      )
+    const body = toHTML(documentElement, "", headers)
     res.statusCode = parseInt(headers.status) || 200
     for (const key in headers) {
       res.setHeader(key, headers[key])
@@ -95,10 +112,12 @@ server.on('request', async (req, res) => {
   } catch (e) {
     console.error(e)
     res.statusCode = 500
-    res.end('SSR internal error')
+    res.end("SSR internal error")
   }
 })
 
 const port = process.env.PORT || 8000
 server.listen(port)
-console.log(`vm-ssr listening on http://127.0.0.1:${port} — one fresh node:vm context per request (bundle: ${input})`)
+console.log(
+  `vm-ssr listening on http://127.0.0.1:${port} — one fresh node:vm context per request (bundle: ${input})`,
+)
