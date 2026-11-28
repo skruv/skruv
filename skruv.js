@@ -78,8 +78,8 @@ export const render = (
     throw new Error("No parent to render to")
   }
   if (typeof current === "boolean" || !current) {
-    // @ts-expect-error: minidom elements are not DOM Nodes
     if (currentNode) {
+      // @ts-expect-error: minidom elements are not DOM Nodes
       parentNode.removeChild(currentNode)
     }
     return
@@ -131,9 +131,11 @@ export const render = (
         ns = prefixNs
       }
       // Keyed by (namespace, tag): the same local name is a different element across namespaces (a, script, style, …)
+      const cachedNode =
+        domCache[`${ns}:${current.t}`] || document.createElementNS(ns, tag)
+      domCache[`${ns}:${current.t}`] = cachedNode
       // @ts-expect-error: the nodes are actually elements, since the domCache only contains elements
-      currentNode = (domCache[`${ns}:${current.t}`] ||=
-        document.createElementNS(ns, tag)).cloneNode(false)
+      currentNode = cachedNode.cloneNode(false)
     }
     if (_currentNode) {
       // @ts-expect-error: minidom elements are not DOM Nodes
@@ -222,8 +224,8 @@ export const render = (
         currentNode.nodeName.includes("-") // Support complex data passing for custom elements
       ) {
         // setting the property directly for checked/selected/value or custom elements
-        /** @type {any} */
-        currentNode[key] = value
+        const anyCurrentNode = /** @type {any} */ (currentNode)
+        anyCurrentNode[key] = value
       }
       if (value !== undefined) {
         currentNode.setAttribute(key, `${value}`)
@@ -320,10 +322,10 @@ export const render = (
         forceFull = keyed.has(currentNode.childNodes[i])
       }
     }
-    // @ts-expect-error: the child nodes are minidom elements, not DOM Nodes
     render(
       children[i],
       currentNode.childNodes[i] || false,
+      // @ts-expect-error: the child nodes are minidom elements, not DOM Nodes
       currentNode,
       ns,
       forceFull,

@@ -30,7 +30,9 @@ const SSEPlugin = {
   setup(build) {
     build.onEnd((result) => {
       console.log(`build ended with ${result.errors.length} errors`)
-      listeners.forEach((l) => l())
+      listeners.forEach((l) => {
+        l()
+      })
     })
   },
 }
@@ -74,8 +76,8 @@ server.on("request", async (req, res) => {
       }
     }, 1000)
   } else {
-    // @ts-expect-error
     globalThis.location = new Location(
+      // @ts-expect-error: minidom's Location takes a URL argument, the DOM one does not
       new URL(req.url, `http://${req.headers.host}`),
     )
     globalThis.skruvSSRScript = await readFile(output, "utf8")
