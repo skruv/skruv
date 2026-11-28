@@ -23,7 +23,7 @@ import { readFile, writeFile } from "node:fs/promises"
   // @ts-expect-error
   globalThis.location = new Location(location)
   globalThis.skruvSSRScript = await readFile(input, "utf8")
-  const frontend = await import(process.cwd() + "/" + input)
+  const frontend = await import(`${process.cwd()}/${input}`)
   if (frontend.default instanceof Function) {
     await frontend.default()
   }

@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     headers["content-type"] = "text/html"
   }
   return new Response(responseBody, {
-    status: parseInt(headers.status) || 200,
+    status: parseInt(headers.status, 10) || 200,
     headers: Object.fromEntries(
       Object.entries(headers)
         .filter(([key]) => key !== "status")

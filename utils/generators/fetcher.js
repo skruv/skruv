@@ -72,8 +72,8 @@ const objToPgUrl = (pg) =>
           )
           .join(",")}`
       : "",
-    pg?.limit ? `&limit=${parseInt(pg.limit)}` : "",
-    pg?.offset ? `&offset=${parseInt(pg.offset)}` : "",
+    pg?.limit ? `&limit=${parseInt(pg.limit, 10)}` : "",
+    pg?.offset ? `&offset=${parseInt(pg.offset, 10)}` : "",
     ...Object.keys(pg?.where || {}).map(
       (k) =>
         `&${encodeURIComponent(k)}=${encodeURIComponent(pg?.where?.[k] ?? "")}`,
@@ -156,11 +156,7 @@ const fetchAndParse = async (req, opt = {}) => {
     )
   }
   const contentType = res.headers.get("content-type")
-  if (
-    contentType &&
-    contentType.includes("application/") &&
-    contentType.includes("json")
-  ) {
+  if (contentType?.includes("application/") && contentType.includes("json")) {
     const body = await res.json()
     if (
       !opt.allowEmpty &&

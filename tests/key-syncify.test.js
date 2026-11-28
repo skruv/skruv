@@ -33,7 +33,7 @@ test("syncify keeps stable skruvKey objects by reference so keyed nodes are reus
     body(
       ol(async function* () {
         for await (const s of state) {
-          yield s.values.map((v, i) => li({ skruvKey: keys[i] }, keys[i].id))
+          yield s.values.map((_v, i) => li({ skruvKey: keys[i] }, keys[i].id))
         }
       }),
     ),

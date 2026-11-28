@@ -10,7 +10,7 @@ const minifyCssLiteral = {
       for (const tag of ["css", "/*css*/", "/* css */"]) {
         let searchStart = 0
         while (true) {
-          const index = contents.indexOf(tag + "`", searchStart)
+          const index = contents.indexOf(`${tag}\``, searchStart)
           if (index === -1) {
             break
           }

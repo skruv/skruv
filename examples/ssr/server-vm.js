@@ -104,7 +104,7 @@ server.on("request", async (req, res) => {
         context.document.documentElement
       )
     const body = toHTML(documentElement, "", headers)
-    res.statusCode = parseInt(headers.status) || 200
+    res.statusCode = parseInt(headers.status, 10) || 200
     for (const key in headers) {
       res.setHeader(key, headers[key])
     }

@@ -14,7 +14,7 @@ const assertKey = (key) => {
   }
   if (typeof key !== "object") {
     throw new TypeError(
-      `skruvKey must be an object or array, got ${typeof key}: ${"" + key}`,
+      `skruvKey must be an object or array, got ${typeof key}: ${`${key}`}`,
     )
   }
   return key
@@ -112,7 +112,7 @@ export const render = (
     const _currentNode = currentNode
     if (txtNode) {
       // @ts-expect-error: text nodes are not elements
-      currentNode = document.createTextNode("" + current)
+      currentNode = document.createTextNode(`${current}`)
     } else {
       if (current.t === "svg") {
         ns = "http://www.w3.org/2000/svg"
@@ -132,7 +132,7 @@ export const render = (
       }
       // Keyed by (namespace, tag): the same local name is a different element across namespaces (a, script, style, …)
       // @ts-expect-error: the nodes are actually elements, since the domCache only contains elements
-      currentNode = (domCache[ns + ":" + current.t] ||=
+      currentNode = (domCache[`${ns}:${current.t}`] ||=
         document.createElementNS(ns, tag)).cloneNode(false)
     }
     if (_currentNode) {
@@ -149,7 +149,7 @@ export const render = (
   if (txtNode) {
     // biome-ignore lint: We do a loose comparison to allow for numbers
     if (currentNode.textContent != current) {
-      currentNode.textContent = "" + current
+      currentNode.textContent = `${current}`
     }
     return
   }
@@ -187,7 +187,7 @@ export const render = (
       const same =
         typeof value === "function" || typeof oldAttributes[key] === "function"
           ? oldAttributes[key] === value
-          : "" + oldAttributes[key] === "" + value
+          : `${oldAttributes[key]}` === `${value}`
       if (same) {
         continue
       }
@@ -226,7 +226,7 @@ export const render = (
         currentNode[key] = value
       }
       if (value !== undefined) {
-        currentNode.setAttribute(key, "" + value)
+        currentNode.setAttribute(key, `${value}`)
       } else {
         currentNode.removeAttribute(key)
       }
