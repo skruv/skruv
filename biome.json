@@ -6,7 +6,8 @@
       "!**/*.min.js",
       "!**/*.ts",
       "!**/cssom.js",
-      "!**/cssom.test.js"
+      "!**/cssom.test.js",
+      "!**/*.html"
     ]
   },
   "formatter": {
