@@ -85,7 +85,6 @@ const dom = syncify(
         name: 'x-test',
         value: 'test'
       }),
-      // @ts-expect-error: the SSR script is injected at runtime, not part of the type system
       !!globalThis.skruvSSRScript && script({ type: 'module' }, globalThis.skruvSSRScript)
     )
   )

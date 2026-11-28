@@ -6,14 +6,12 @@ import { createServer } from 'node:http'
 
 import { reset, toHTML } from './minidom.js'
 
-// @ts-expect-error
 const input = globalThis?.process?.argv?.[2] || globalThis?.Deno?.args?.[0]
 
 const server = createServer()
 server.on('request', async (req, res) => {
   // @ts-expect-error
   globalThis.location = new Location(new URL(req.url, `http://${req.headers.host}`))
-  // @ts-expect-error
   globalThis.skruvSSRScript = await readFile(input, 'utf8')
   // Force reexecution for each run by appending a query-string
   const frontend = await import(process.cwd() + '/' + input + '?' + randomBytes(32).toString('hex'))

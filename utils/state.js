@@ -18,8 +18,8 @@ export const createState = stateObj => {
     }
 
     /**
-     * @param {Record<string,any>|Array<any>} target
-     * @param {string|number} key
+     * @param {any} target
+     * @param {any} key
      * @param {any} value
      * @returns {boolean}
      */
@@ -28,23 +28,21 @@ export const createState = stateObj => {
         this._skruv_parent = value
         return true
       }
-      // @ts-expect-error
       if (target[key] !== value) {
-        // @ts-expect-error
         target[key] = this.recurse(key, value, target)
       }
       return true
     }
 
     /**
-     * @param {Record<string,any>|Array<any>} target
-     * @param {string|number|Symbol} key
-     * @param {typeof Proxy} proxy
+     * @param {any} target
+     * @param {any} key
+     * @param {any} proxy
      * @returns {any}
      */
     get (target, key, proxy) {
       if (key === 'getGenerator') {
-        // @ts-expect-error
+        /** @param {any} key */
         return key => ({
           key: [key, target],
           [Symbol.asyncIterator]: () => {
@@ -57,7 +55,6 @@ export const createState = stateObj => {
                 } else {
                   booted = true
                 }
-                // @ts-expect-error
                 return { done: false, value: proxy[key] }
               }
             }
@@ -66,8 +63,7 @@ export const createState = stateObj => {
       }
       if (key === 'toJSON') {
         if (target.constructor === Object) {
-          return Object.getOwnPropertyNames(target).reduce((acc, curr) => {
-            // @ts-expect-error
+          return Object.getOwnPropertyNames(target).reduce((/** @type {Record<string, any>} */ acc, curr) => {
             acc[curr] = target[curr]?.toJSON || target[curr]
             return acc
           }, {})
@@ -93,61 +89,50 @@ export const createState = stateObj => {
           }
         }
       }
-      // @ts-expect-error
       return target[key]
     }
 
     /**
-     * @param {Record<string,any>|Array<any>} target
-     * @param {string|number} key
+     * @param {any} target
+     * @param {any} key
      * @returns {boolean}
      */
     deleteProperty (target, key) {
-      // @ts-expect-error
       const res = delete target[key]
       this._resolve()
       return res
     }
 
     /**
-     * @param {string} path
+     * @param {string|number} path
      * @param {any} value
-     * @param {Record<string,any>|Array<any>} target
+     * @param {any?} target
      * @returns {any}
      */
-    recurse (path, value, target) {
+    recurse (path, value, target = undefined) {
       // check for falsy values
       if (value && value.constructor) {
-        // @ts-expect-error
         if (value.constructor === Object && target?.[path]?.constructor === Object) {
           for (const key of Object.getOwnPropertyNames(value)) {
-            // @ts-expect-error
             if (target[path][key] !== value[key]) {
-              // @ts-expect-error
               target[path][key] = value[key]
             }
           }
-          // @ts-expect-error
           for (const key of Object.getOwnPropertyNames(target[path])
             .filter(item => !Object.getOwnPropertyNames(value).includes(item))
           ) {
-            // @ts-expect-error
             delete target[path][key]
             this._resolve()
           }
-          // @ts-expect-error
           return target[path]
         } else if (value.constructor === Object) {
           const subProxy = new Handler()
           // check object properties for other objects or arrays
-          value = Object.keys(value).reduce((acc, key) => {
-            // @ts-expect-error
+          value = Object.keys(value).reduce((/** @type {Record<string, any>} */ acc, key) => {
             acc[key] = this.recurse(`${path}.${key}`, value[key])
-            // @ts-expect-error
             if (typeof acc[key] === 'object' && acc[key] !== null) { acc[key]._skruv_parent = subProxy }
             return acc
           }, {})
-          // @ts-expect-error
           value = new Proxy(value, subProxy)
           value._skruv_parent = this
           this._resolve()
@@ -155,12 +140,10 @@ export const createState = stateObj => {
           const subProxy = new Handler()
           // check arrays for objects or arrays
           value = value.map((child, key) => {
-            // @ts-expect-error
             const newValue = this.recurse(`${path}[${key}]`, child)
             if (typeof newValue === 'object' && newValue !== null) { newValue._skruv_parent = subProxy }
             return newValue
           })
-          // @ts-expect-error
           value = new Proxy(value, subProxy)
           value._skruv_parent = this
           this._resolve()
@@ -175,9 +158,11 @@ export const createState = stateObj => {
   }
 
   // create root proxy
-  // @ts-expect-error
-  const rootProxy = new Proxy(stateObj.constructor === Array ? [] : {}, new Handler('root'))
+  const rootProxy = new Proxy(
+    /** @type {any} */ (stateObj).constructor === Array ? [] : {},
+    new Handler()
+  )
   Object.assign(rootProxy, stateObj)
-  // @ts-expect-error: the proxy is the state, but its type is only known at runtime
-  return rootProxy
+  // the proxy is the state, but its type is only known at runtime
+  return /** @type {import("../utilityTypes.js").State<T>} */ (rootProxy)
 }

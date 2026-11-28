@@ -23,8 +23,8 @@ const assertKey = key => {
  */
 const getKey = key => {
   if (key === undefined) { return undefined }
-  // @ts-expect-error: assertKey guarantees an object, but the map also accepts elements
-  return keyed.get(assertKey(key))
+  // assertKey guarantees an object, but the map also accepts elements
+  return keyed.get(/** @type {object} */ (assertKey(key)))
 }
 /** @type {import("./utilityTypes.js").oldKeysMap} */
 const oldKeys = new WeakMap()
@@ -50,7 +50,11 @@ const prefixed = {
   atomSource: ['source', 'http://www.w3.org/2005/Atom']
 }
 /**
- * @param {import("./utilityTypes.js").Vnode} current
+ * The current value may be a vnode, a string/number text node, or a boolean.
+ * It is handled dynamically (its `t`, `c`, `r` properties are read at
+ * runtime), so it is typed as `any` rather than the `Vnode` union, which
+ * would make the type of `current.c` too deep to instantiate.
+ * @param {any} current
  * @param {import("./utilityTypes.js").AnyRealElement} currentNode
  * @param {ParentNode?} parentNode
  * @param {string} ns
@@ -79,7 +83,6 @@ export const render = (
       render(current, currentNode, parentNode, ns)
       return true
     }
-    // @ts-expect-error: the first child may be the attributes object, not a vnode
     render(current?.c?.[0], currentNode)
     return
   }
@@ -132,16 +135,13 @@ export const render = (
   }
   // This needs to come after the .r callback is registered since it should apply to child nodes, not the current node.
   if (current.t === 'foreignObject') { ns = htmlNS }
-  /** @type {import("./utilityTypes.js").Vnode[]} */
-  // @ts-expect-error: the first element of c is the attributes object, not a vnode
+  /** @type {any[]} */
   let children = current.c.flat(Infinity)
   if (!globalThis?.isSkruvSSR) { children = children.filter(c => !c?.t?.startsWith('skruv')) }
-  /** @type {import("./utilityTypes.js").attributes} */
-  // @ts-expect-error: the attributes object is not known to be a valid attributes type yet
+  /** @type {any} */
   let attributes = {}
   let oldAttributes = attributesMap.get(currentNode)
   if (children[0]?.constructor === Object && !children[0]?.isSkruvDom) {
-    // @ts-expect-error: the first element of c is the attributes object, not a vnode
     attributes = children[0]
     children = children.slice(1)
     if (!oldAttributes) {
@@ -176,8 +176,8 @@ export const render = (
         (key === 'checked' || key === 'selected' || key === 'value') ||
         currentNode.nodeName.includes('-') // Support complex data passing for custom elements
       ) {
-        // @ts-expect-error: setting the property directly for checked/selected/value or custom elements
-        currentNode[key] = value
+        // setting the property directly for checked/selected/value or custom elements
+        /** @type {any} */ (currentNode)[key] = value
       }
       if (value !== undefined) {
         currentNode.setAttribute(key, '' + value)
@@ -220,7 +220,7 @@ export const render = (
     /** @type {Element} */
     let keyedNode
     if (children[i]?.c) {
-      // @ts-expect-error
+      // @ts-expect-error: the result is a minidom element at runtime, not a DOM Element
       keyedNode = getKey(children[i].c[0]?.skruvKey)
       if (keyedNode) {
         // @ts-expect-error: the child nodes are minidom elements, not DOM elements
@@ -228,7 +228,6 @@ export const render = (
           // @ts-expect-error: the child nodes are minidom elements, not DOM elements
           if (keyedNode === currentNode.childNodes[i + 1]) {
             currentNode.removeChild(currentNode.childNodes[i])
-          // @ts-expect-error: c[0] is the attributes object
           } else if (currentNode.childNodes[i] && getKey(children[i + 1]?.c?.[0]?.skruvKey) === currentNode.childNodes[i]) {
             // @ts-expect-error: keyedNode is a DOM element, minidom expects minidom elements
             currentNode.insertBefore(keyedNode, currentNode.childNodes[i])
@@ -240,20 +239,20 @@ export const render = (
             currentNode.appendChild(keyedNode)
           }
         }
-        // @ts-expect-error: c[0] is the attributes object
+        // c[0] is the attributes object
         forceFull = children[i].c[0].skruvKey !== oldKeys.get(currentNode.childNodes[i])
         if (!forceFull) {
           const lastKeyCopy = keyed.get(currentNode.childNodes[i])
           if (lastKeyCopy) {
             let noChange = true
-            // @ts-expect-error: c[0] is the attributes object
+            // c[0] is the attributes object
             for (const k in children[i].c[0].skruvKey) {
-              // @ts-expect-error: c[0] is the attributes object
-              if (children[i].c[0].skruvKey[k] !== lastKeyCopy[k]) {
+              // c[0] is the attributes object
+              if (children[i].c[0].skruvKey[k] !== /** @type {any} */ (lastKeyCopy)[k]) {
                 noChange = false
               }
             }
-            // @ts-expect-error: c[0] is the attributes object
+            // c[0] is the attributes object
             if (noChange && !children[i].c[0].skruvKeyForce) { continue }
           }
         }
@@ -265,12 +264,19 @@ export const render = (
     render(children[i], currentNode.childNodes[i] || false, currentNode, ns, forceFull)
   }
   if (attributes.skruvKey) {
-    // @ts-expect-error: assertKey guarantees an object, but the map also accepts elements
-    keyed.set(assertKey(attributes.skruvKey), currentNode)
+    // assertKey guarantees an object, but the map also accepts elements
+    keyed.set(/** @type {object} */ (assertKey(attributes.skruvKey)), currentNode)
     oldKeys.set(currentNode, attributes.skruvKey)
     keyed.set(currentNode, { ...attributes.skruvKey })
   }
 }
 
-/** @type {import("./utilityTypes.js").ElementMap} */ // @ts-expect-error
-export const elementFactory = new Proxy({}, { get: (_, t) => (...c) => ({ isSkruvDom: true, t, c }) })
+export const elementFactory = new Proxy(
+  /** @type {import("./utilityTypes.js").ElementMap} */ ({}),
+  {
+    get: (_, t) => {
+      /** @param {any[]} c */
+      return (...c) => ({ isSkruvDom: true, t, c })
+    }
+  }
+)
