@@ -43,7 +43,7 @@
     "deno-ssr": "npm run build-ssr && (cd ./examples/ssr && deno run --allow-net --allow-read ./deno-ssr.js)",
     "lint": "biome ci",
     "lint-fix": "biome check --write",
-    "pre-release": "npm run cleanup && npm run build && npm run test && npm run lint -- --fix && npm run typecheck && gzip -9kf skruv.min.js && brotli -Zkf skruv.min.js && du --apparent-size --bytes skruv.min.j* skruv.js && rm -f skruv.min.js.{gz,br}",
+    "pre-release": "npm run cleanup && npm run build && npm run test && npm run lint-fix && npm run typecheck && gzip -9kf skruv.min.js && brotli -Zkf skruv.min.js && du --apparent-size --bytes skruv.min.j* skruv.js && rm -f skruv.min.js.{gz,br}",
     "ssr": "npm run build-ssr && (cd ./examples/ssr && node ../../utils/ssr.js index.min.js)",
     "test": "node --test --experimental-test-coverage --test-reporter=spec",
     "typecheck": "tsc"
