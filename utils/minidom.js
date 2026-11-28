@@ -187,7 +187,7 @@ export class Element {
 
   /**
    * @param {string | number} name
-   * @param {Function} value
+   * @param {Function} _value
    */
   removeEventListener(name, _value) {
     delete this.eventListeners[name]
@@ -207,20 +207,20 @@ export class Element {
   /** @param {Event} event */
   dispatchEvent(event) {
     if (this.eventListeners[event.type]) {
-      this.eventListeners[event.type].forEach((listener) =>
+      this.eventListeners[event.type].forEach((listener) => {
         listener({
           ...event,
           currentTarget: this,
           preventDefault: () => {},
-        }),
-      )
+        })
+      })
     }
     if (this.parentNode) {
       this.parentNode.dispatchEvent(event)
     }
   }
 
-  /** @param {Element} node */
+  /** @param {Element} _node */
   contains(_node) {
     return true
   }

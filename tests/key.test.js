@@ -52,7 +52,9 @@ test("key", async () => {
   await wait(0)
   const initialElements = [...document.documentElement.childNodes[0].childNodes]
   const arrayKeyedElem = document.documentElement.childNodes[1]
-  testKeys.forEach((k) => k.i++)
+  testKeys.forEach((k) => {
+    k.i++
+  })
 
   render(
     html(
@@ -130,8 +132,8 @@ test("key", async () => {
     ),
   )
   assert(document.documentElement.childNodes[2] === arrayKeyedElem)
-  // @ts-expect-error: TS thinks the node is "never", if so the test will fail
   assert(
+    // @ts-expect-error: TS thinks the node is "never", if so the test will fail
     document.documentElement.childNodes[2].textContent === "arrayKey-update",
   )
 

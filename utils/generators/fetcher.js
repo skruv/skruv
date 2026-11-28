@@ -280,13 +280,11 @@ export const fetchGenerator = async function* (_req, opt = {}) {
           cacheKey,
           [
             /** @type {any} */ (res.body)?.id,
-            ...(Array.isArray(res.body)
-              ? res.body?.map?.((obj) => obj.id)
-              : []),
+            ...(Array.isArray(res.body) ? res.body.map((obj) => obj.id) : []),
             ...(Array.isArray(res.body)
               ? res.body
-                  ?.filter?.((val) => Array.isArray(val))
-                  ?.map?.((val) => val.map((obj) => obj?.id))
+                  .filter((val) => Array.isArray(val))
+                  .map((val) => val.map((obj) => obj?.id))
               : []),
           ].filter((id) => !!id),
         )

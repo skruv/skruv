@@ -10,8 +10,8 @@ const input = globalThis?.process?.argv?.[2] || globalThis?.Deno?.args?.[0]
 
 const server = createServer()
 server.on("request", async (req, res) => {
-  // @ts-expect-error
   globalThis.location = new Location(
+    // @ts-expect-error: minidom's Location takes a URL argument, the DOM one does not
     new URL(req.url, `http://${req.headers.host}`),
   )
   globalThis.skruvSSRScript = await readFile(input, "utf8")
