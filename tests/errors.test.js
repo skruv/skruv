@@ -28,7 +28,7 @@ test("errors", async () => {
             })()
           } catch (e) {
             if (e instanceof Error) {
-              yield div({ class: "error" }, e?.message + "!")
+              yield div({ class: "error" }, `${e?.message}!`)
             }
           }
         }),

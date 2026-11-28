@@ -17,7 +17,7 @@ server.on("request", async (req, res) => {
   globalThis.skruvSSRScript = await readFile(input, "utf8")
   // Force reexecution for each run by appending a query-string
   const frontend = await import(
-    process.cwd() + "/" + input + "?" + randomBytes(32).toString("hex")
+    `${process.cwd()}/${input}?${randomBytes(32).toString("hex")}`
   )
   // TODO: Should not be needed when top-level-await is properly supported
   if (frontend.default instanceof Function) {
@@ -28,7 +28,7 @@ server.on("request", async (req, res) => {
   // @ts-expect-error
   const responseBody = toHTML(document.documentElement, "", headers)
   reset()
-  res.statusCode = parseInt(headers.status) || 200
+  res.statusCode = parseInt(headers.status, 10) || 200
   for (const key in headers) {
     res.setHeader(key, headers[key])
   }

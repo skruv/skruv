@@ -33,7 +33,7 @@ test("listener rebind: same-source new capture, changed source, and removal", ()
   const makeTree = () => {
     const aSnap = snap // snapshot at render time: same source, different capture
     return div(
-      button({ id: "a", onclick: () => fired.push("A:" + aSnap) }, "A"),
+      button({ id: "a", onclick: () => fired.push(`A:${aSnap}`) }, "A"),
       step === 1
         ? button({ id: "b", onclick: () => fired.push("B1") }, "B")
         : button({ id: "b", onclick: () => fired.push("B2") }, "B"),

@@ -208,7 +208,7 @@ export const css = (strings, ...keys) => {
       "http://www.w3.org/1999/xhtml",
       "style",
     )
-    styleElem.innerText = stylesheet
+    styleElem.textContent = stylesheet
     styleDoc.body.append(styleElem)
     sheet = /** @type {HTMLStyleElement} */ (styleElem).sheet
     styleDoc.body.removeChild(styleElem)

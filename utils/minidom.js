@@ -48,7 +48,7 @@ const document = {
     if (ns === sitemapNS) {
       return new SitemapElement(nodeName)
     }
-    throw new Error("Unkown namespace: " + ns)
+    throw new Error(`Unkown namespace: ${ns}`)
   },
   querySelector: () => null,
   querySelectorAll: () => [],
@@ -189,7 +189,7 @@ export class Element {
    * @param {string | number} name
    * @param {Function} value
    */
-  removeEventListener(name, value) {
+  removeEventListener(name, _value) {
     delete this.eventListeners[name]
   }
 
@@ -221,7 +221,7 @@ export class Element {
   }
 
   /** @param {Element} node */
-  contains(node) {
+  contains(_node) {
     return true
   }
 
@@ -580,13 +580,13 @@ const htmlTag = (vDom, headers) => {
     return `<${quoteattr(vDom.nodeName.toLowerCase())}${
       !Object.entries(vDom.attributes).length
         ? ""
-        : " " + Object.entries(vDom.attributes).map(htmlAttr).join(" ")
+        : ` ${Object.entries(vDom.attributes).map(htmlAttr).join(" ")}`
     }/>`
   }
   return `<${quoteattr(vDom.nodeName)}${
     !Object.entries(vDom.attributes).length
       ? ""
-      : " " + Object.entries(vDom.attributes).map(htmlAttr).join(" ")
+      : ` ${Object.entries(vDom.attributes).map(htmlAttr).join(" ")}`
   }>${vDom.childNodes
     .map((e) => toHTML(e, vDom.nodeName, headers))
     .join("")}</${quoteattr(vDom.nodeName)}>`

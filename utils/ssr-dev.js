@@ -61,7 +61,7 @@ server.on("request", async (req, res) => {
     const listener = () => {
       try {
         res.write("retry: 1000\nevent: reload\ndata: reload\n\n\n")
-      } catch (e) {
+      } catch (_e) {
         listeners.splice(listeners.indexOf(listener), 1)
       }
     }
@@ -69,7 +69,7 @@ server.on("request", async (req, res) => {
     setTimeout(() => {
       try {
         res.write("retry: 1000\nevent: ping\n\n\n")
-      } catch (e) {
+      } catch (_e) {
         listeners.splice(listeners.indexOf(listener), 1)
       }
     }, 1000)
@@ -81,7 +81,7 @@ server.on("request", async (req, res) => {
     globalThis.skruvSSRScript = await readFile(output, "utf8")
     // Force reexecution for each run by appending a query-string
     const frontend = await import(
-      process.cwd() + "/" + output + "?" + randomBytes(32).toString("hex")
+      `${process.cwd()}/${output}?${randomBytes(32).toString("hex")}`
     )
     // TODO: Should not be needed when top-level-await is properly supported
     if (frontend.default instanceof Function) {
@@ -92,7 +92,7 @@ server.on("request", async (req, res) => {
     // @ts-expect-error
     const responseBody = toHTML(document.documentElement, "", headers)
     reset()
-    res.statusCode = parseInt(headers.status) || 200
+    res.statusCode = parseInt(headers.status, 10) || 200
     for (const key in headers) {
       res.setHeader(key, headers[key])
     }

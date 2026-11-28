@@ -12,7 +12,7 @@ export const createState = (stateObj) => {
     }
 
     _resolve() {
-      if (this._skruv_parent && this._skruv_parent._resolve) {
+      if (this._skruv_parent?._resolve) {
         this._skruv_parent._resolve()
       }
       this._skruv_resolve("")
@@ -118,7 +118,7 @@ export const createState = (stateObj) => {
      */
     recurse(path, value, target = undefined) {
       // check for falsy values
-      if (value && value.constructor) {
+      if (value?.constructor) {
         if (
           value.constructor === Object &&
           target?.[path]?.constructor === Object
