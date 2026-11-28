@@ -25,12 +25,11 @@ export const reset = () => {
 }
 
 /**
- * @template T
- * @param {AsyncGenerator<T>|AsyncIterator<T>|Promise<T>|(()=>T|(()=>Promise<T>))} value
- * @param {string|number} key
- * @param {Array<any>|Object} parent
- * @param {{r:() => boolean}} cbparent
- * @param {Object|string|number|boolean|{c:[{'skruvFinished':boolean}]}} result
+ * @param {any} value
+ * @param {any} key
+ * @param {any} parent
+ * @param {any} cbparent
+ * @param {any} result
  * @returns {boolean}
  */
 const process = (value, key, parent, cbparent, result) => {
@@ -41,7 +40,6 @@ const process = (value, key, parent, cbparent, result) => {
     }
   }
   generatorResults.set(value, result)
-  // @ts-expect-error: This complains, but we should always get either array and number key or object and string key
   parent[key] = result
   if (cbparent.r) {
     return cbparent.r()
@@ -52,34 +50,30 @@ const process = (value, key, parent, cbparent, result) => {
 
 /**
  * @template T
- * @param {AsyncGenerator<T>|AsyncIterator<T>|Promise<T>|(()=>T)|string|number|boolean|T} value
- * @param {(string|number)?} key
- * @param {(Array<any>|Object)?} parent
- * @param {{r:() => boolean}?} cbparent
+ * @param {T} value
+ * @param {any} key
+ * @param {any} parent
+ * @param {any} cbparent
  * @returns {T}
  */
 export const syncify = (value, key = null, parent = null, cbparent = null, root = true) => {
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null) {
-    // @ts-expect-error
-    return value
+    return /** @type {any} */ (value)
   }
-  // @ts-expect-error
-  if (generatorResults.has(value)) {
-    // @ts-expect-error
-    return generatorResults.get(value)
+  if (generatorResults.has(/** @type {any} */ (value))) {
+    return generatorResults.get(/** @type {any} */ (value))
   }
   if (key && parent && cbparent) {
     if (
-      (typeof value === 'object' && Symbol.asyncIterator in value) ||
-      (typeof value === 'function' && value.constructor.name === 'AsyncGeneratorFunction')
+      (typeof value === 'object' && Symbol.asyncIterator in /** @type {any} */ (value)) ||
+      (typeof value === 'function' && /** @type {any} */ (value).constructor.name === 'AsyncGeneratorFunction')
     ) {
       if (hydrating) { waitingGens.add(value) }
-      generatorResults.set(value, null);
-      (async () => {
-        // @ts-expect-error
-        for await (const result of (typeof value === 'function' ? value() : value)) {
+      generatorResults.set(/** @type {any} */ (value), null)
+      const hydrate = async () => {
+        const iterable = /** @type {any} */ (typeof value === 'function' ? /** @type {any} */ (value)() : value)
+        for await (const result of iterable) {
           if (!process(
-            // @ts-expect-error
             value,
             key,
             parent,
@@ -89,59 +83,53 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
             break
           }
         }
-      })()
-      // @ts-expect-error
-      return null
+      }
+      hydrate()
+      return /** @type {any} */ (null)
     }
     if (
-      (typeof value === 'object' && 'then' in value && typeof value.then === 'function') ||
-      (typeof value === 'function' && value.constructor.name === 'AsyncFunction')
+      (typeof value === 'object' && 'then' in /** @type {any} */ (value) && typeof /** @type {any} */ (value).then === 'function') ||
+      (typeof value === 'function' && /** @type {any} */ (value).constructor.name === 'AsyncFunction')
     ) {
       if (hydrating) { waitingGens.add(value) }
-      generatorResults.set(value, null);
-      (async () => {
+      generatorResults.set(/** @type {any} */ (value), null)
+      const hydrate = async () => {
         process(
-          // @ts-expect-error
           value,
           key,
           parent,
           cbparent,
           syncify(
-            // @ts-expect-error
-            await (typeof value === 'function' ? value() : value),
+            await /** @type {any} */ (typeof value === 'function' ? /** @type {any} */ (value)() : value),
             key,
             parent,
             cbparent,
             false
           )
         )
-      })()
-      // @ts-expect-error
-      return null
+      }
+      hydrate()
+      return /** @type {any} */ (null)
     }
     if (typeof value === 'function') {
       // check for eventlisteners or internal functions
       // TODO: Have some sort of way to pass functions to web components, check for - in parent tag name
       if (
-        // @ts-expect-error: TODO: Fix better types for Vnodes (and how to typeguard for them)
         (key[0] === 'o' && key[1] === 'n') || (key === 'r' && parent?.isSkruvDom === true) ||
         key === 'skruvAfterCreate'
       ) {
-        // @ts-expect-error
         return value
       }
-      // @ts-expect-error
-      const newValue = syncify(value(), key, parent, cbparent, false)
-      generatorResults.set(value, newValue)
+      const newValue = syncify(/** @type {any} */ (value)(), key, parent, cbparent, false)
+      generatorResults.set(/** @type {any} */ (value), newValue)
       return newValue
     }
   }
   if (typeof value === 'object') {
-    /** @type {{r?:() => boolean}|Array<any>} */
+    /** @type {any} */
     let newVal = {}
     let cb = newVal
-    // @ts-expect-error: TODO: Fix better types for Vnodes
-    if (value.isSkruvDom === true) {
+    if (/** @type {any} */ (value).isSkruvDom === true) {
       newVal.r = () => {
         if ((hydrating && !waitingGens.size) || !hydrating) {
           hydrationResolve()
@@ -160,18 +148,13 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
       // reconciliation can match nodes across yields (deep copying them
       // would create a new key object on every pass). Key objects must
       // only contain plain identity data (no promises/generators).
-      // @ts-expect-error
-      const skruvKeyValue = /** @type {any} */ value[key]
+      const skruvKeyValue = /** @type {any} */ (value)[key]
       if (key === 'skruvKey' && typeof skruvKeyValue === 'object' && skruvKeyValue !== null) {
-        // @ts-expect-error
         newVal[key] = skruvKeyValue
         continue
       }
-      // @ts-expect-error: TODO: Have a stricter check than typeof value === 'object' above
-      const partialNewVal = syncify(value[key], key, newVal, cb, false)
-      // @ts-expect-error
-      if (partialNewVal !== null || value[key] === null) {
-        // @ts-expect-error: This complains, but we will always get either array and number key or object and string key
+      const partialNewVal = syncify(/** @type {any} */ (value)[key], key, newVal, cb, false)
+      if (partialNewVal !== null || /** @type {any} */ (value)[key] === null) {
         newVal[key] = partialNewVal
       }
     }
@@ -179,9 +162,7 @@ export const syncify = (value, key = null, parent = null, cbparent = null, root 
     if (root && hydrating && !waitingGens.size) {
       hydrationResolve()
     }
-    // @ts-expect-error
     return newVal
   }
-  // @ts-expect-error
   return value
 }

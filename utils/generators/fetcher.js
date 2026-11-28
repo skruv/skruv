@@ -66,8 +66,8 @@ const objToPgUrl = pg =>
     pg?.limit ? `&limit=${parseInt(pg.limit)}` : '',
     pg?.offset ? `&offset=${parseInt(pg.offset)}` : '',
     ...Object.keys(pg?.where || {})
-      .map(k => // @ts-expect-error: Won't happened, but fix anyway
-        `&${encodeURIComponent(k)}=${encodeURIComponent(pg?.where[k])}`)
+      .map(k =>
+        `&${encodeURIComponent(k)}=${encodeURIComponent(pg?.where?.[k] ?? '')}`)
   ].join('')
 
 export class HTTPError extends Error {
@@ -179,9 +179,8 @@ const fetchAndParse = async (req, opt = {}) => {
     }
   }
 }
-/** @param {string | Request | AsyncGenerator<string> | AsyncGenerator<pgReq>} obj */
+/** @param {any} obj */
 const toGenerator = async function * (obj) {
-  // @ts-expect-error: TODO: Check how to properly check for this
   if (obj?.[Symbol.asyncIterator]) { yield * obj }
   yield obj
 }
@@ -276,8 +275,7 @@ export const fetchGenerator = async function * (_req, opt = {}) {
         idMap.set(
           cacheKey,
           [
-            // @ts-expect-error: TODO: Properly check for object
-            res.body?.id,
+            /** @type {any} */ (res.body)?.id,
             ...(Array.isArray(res.body) ? res.body?.map?.(obj => obj.id) : []),
             ...(Array.isArray(res.body)
               ? res.body?.filter?.(val => Array.isArray(val))?.map?.(val =>

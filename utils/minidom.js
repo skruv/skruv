@@ -191,8 +191,8 @@ export class Element {
   cloneNode () {
     if (this.nodeName === 'skruvComment') { return new Comment(this.data) }
     if (this.nodeName === '#text') { return new Text(this.data) }
-    // @ts-expect-error: We need to clone this element
-    return new this.constructor(this.nodeName)
+    // We need to clone this element
+    return new (/** @type {typeof Element} */ (this.constructor))(this.nodeName)
   }
 
   get children () {
