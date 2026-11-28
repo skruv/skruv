@@ -14,23 +14,12 @@
     "jsx": "react-jsx",
     "jsxImportSource": "@skruv/jsx",
     "paths": {
-      "@skruv/jsx/jsx-runtime": [
-        "./node_modules/@skruv/jsx/jsx-runtime.ts"
-      ],
-      "skruv/utilityTypes": [
-        "./utilityTypes.ts"
-      ]
+      "@skruv/jsx/jsx-runtime": ["./node_modules/@skruv/jsx/jsx-runtime.ts"],
+      "skruv/utilityTypes": ["./utilityTypes.ts"]
     },
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
-  "include": [
-    "types/global.d.ts",
-    "utilityTypes.ts",
-    "*",
-    "**/*"
-  ],
+  "include": ["types/global.d.ts", "utilityTypes.ts", "*", "**/*"],
   "exclude": [
     "examples/jsx/index.min.js",
     "tests/jsx.test.js",

@@ -1,13 +1,13 @@
-import { render } from 'skruv'
+import { render } from "skruv"
 
-const styles = /* css */`
+const styles = /* css */ `
   :root {
     color: white;
     background: #0f0f0f;
   }
 `
-// @ts-ignore
-const Component = props => (<div label={props.a}>{props.children}</div>)
+// @ts-expect-error
+const Component = (props) => <div label={props.a}>{props.children}</div>
 
 render(
   <html lang="en-US">
@@ -27,5 +27,5 @@ render(
         <p>Hello world</p>
       </div>
     </body>
-  </html>
+  </html>,
 )
