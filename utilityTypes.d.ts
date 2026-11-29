@@ -1,12 +1,4 @@
-export type innerKey = any;
-export type State<T> = T & AsyncGenerator<T> & {
-    [key in keyof T]: State<T[key]> | T[key];
-} & {
-    getGenerator: (innerKey: string | number) => State<T[innerKey]>;
-    toJSON: () => T;
-} & {
-    [key: string]: any;
-};
+export type { State, StateGenerator, StateMethods } from './utils/stateTypes.js';
 type NotAUnion<T> = [T] extends [infer U] ? _NotAUnion<U, U> : never;
 type _NotAUnion<T, U> = U extends any ? [T] extends [U] ? unknown : never : never;
 type NotBuiltinEvent = string & NotAUnion<keyof HTMLElementEventMap | keyof SVGElementEventMap | keyof MathMLElementEventMap>;
@@ -438,7 +430,9 @@ export type attributes = HTMLAttributes<Record<string, string | number | boolean
 export type Vnode = AnyElement;
 export type children = Vnode['c'];
 /** A custom element (any tag name containing a dash), e.g. <my-element>. Custom elements are flow and phrasing content and accept any HTML content as children. */
-export type SkruvCustomHTMLAttributes = AsyncContent<HTMLAttributes<HTMLElement, {}>>;
+export type SkruvCustomHTMLAttributes = AsyncContent<HTMLAttributes<HTMLElement, {
+    [attribute: string]: unknown;
+}>>;
 export interface SkruvCustomHTMLElement extends HTMLVnode<`${string}-${string}`, SkruvCustomHTMLAttributes, AsyncContent<AnyHTMLContent>> {
 }
 export type CustomElements = {
@@ -5561,4 +5555,3 @@ export type Syncified<T> = T extends string | number | boolean | bigint | symbol
     [K in keyof T]: K extends SyncifyKeptKey ? T[K] : Syncified<T[K]>;
 } : T;
 type SyncifiedResult<R> = R extends AsyncIterable<infer U> | PromiseLike<infer U> ? Syncified<U> | null : Syncified<R>;
-export {};

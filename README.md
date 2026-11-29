@@ -4,7 +4,7 @@
 
 No-dependency, no-build, small JS view-library/framework-ish-thing.
 
-[Features](#features) • [Examples](#examples) • [Docs](#docs)
+[Features](#features) • [Examples](#examples) • [Docs](#docs) • [Contributing](#contributing)
 
 [Github](https://github.com/skruv/skruv) • [NPM](https://npmjs.com/skruv)
 
@@ -13,20 +13,21 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
 - No dependencies
 - Small:
   - [Smallest framework in krausest benchmarks](https://krausest.github.io/js-framework-benchmark/index.html)
-  - ~200 LOC
-  - ~1kb minified and compressed (4kb uncompressed)
+  - One ~350-line file (including comments)
+  - ~1.5 kB minified and brotli-compressed (~3.8 kB minified)
 - Usable without bundling/compilation/transpilation
-- Supports HTML, SVG, MathML, Atom feeds and sitemaps.
-  - Types to validate attributes and children
+- Supports HTML, SVG, MathML, Atom feeds and sitemaps
+  - Types that validate attributes and children for every element, custom elements included
 - [Plenty fast enough: faster than react and angular, comparable to svelte or preact](https://krausest.github.io/js-framework-benchmark/index.html)
 - [Works with web components](https://github.com/webcomponents/custom-elements-everywhere/pull/2231)
 - Optional helper utilities for
-  - State management (state.js)
-  - Async generators or promises as components (syncify.js)
-  - SSR/SSG without jsdom/puppeteer (minidom.js)
-  - CSS scoping (css.js) (will be replaced with the native <https://caniuse.com/css-cascade-scope> when browsers support it)
-  - Optionally supports JSX (via `@skruv/jsx` or `@skruv/jsx-react`)
-  - Bundling/minification (bundle.js, requires esbuild)
+  - State management (`state.js`)
+  - Async generators or promises as components (`syncify.js`)
+  - SSR/SSG without jsdom/puppeteer (`minidom.js`)
+  - CSS scoping (`css.js`) (will be replaced with the native <https://caniuse.com/css-cascade-scope> when browsers support it)
+  - Small async-generator helpers: loaders, combining, timers (`utils/generators/`)
+  - JSX (via `@skruv/jsx` or `@skruv/jsx-react`)
+  - Bundling/minification (`bundle.js`, requires esbuild)
 
 ## Examples
 
@@ -41,7 +42,7 @@ run in Node (where the package's `exports` map resolves the same specifiers).
 A bundled `index.min.js` can be regenerated with `npm run build-todo` (esbuild),
 but the page does not need it. A JSX version of this example lives in
 [examples/jsx](./examples/jsx) — it requires a one-time esbuild compile, see
-the JSX section below.
+the [JSX](#jsx) section.
 
 ```js
 import { elementFactory, render } from "skruv"
@@ -155,14 +156,15 @@ render(
 
 The trailing-slash entry maps every `skruv/utils/...` subpath (`state`, `syncify`, `css`, `minidom`, `ssr`, `ssg`, …) in one line, and both paths are real files in the published package. In Node the same specifiers resolve through the package's `exports` map — so one source file works in both, with no build step.
 
-Same example using just the core library, with plain relative imports. It does
-mostly the same thing, with the differences being:
+### The same app with just the core library
 
-- Uses a plain object as state and manually calls `doRender` after each state
-  change, instead of the reactive `createState` proxy
+It does mostly the same thing, with these differences:
+
+- Uses a plain object as state and calls `doRender` after each state change, instead of the reactive `createState` proxy
 - Sets the css directly in a style element instead of getting a scoped class
 - Uses a plain `map` for the list instead of `syncify` with an async generator
-  {% include_relative examples/todo-core/index.md %}
+
+{% include_relative examples/todo-core/index.md %}
 
 ```js
 import { elementFactory, render } from "../../skruv.js"
@@ -265,83 +267,367 @@ doRender()
 
 ## Docs
 
-The core of skruv is the render function. It takes a structure created by elementFactory and optionally which DOM node to write to. It has built in support and typings for HTML, SVG, MathML, Atom feeds ([why not RSS?](https://nullprogram.com/blog/2013/09/23/)) and sitemaps.
+### Rendering
 
-**Container semantics:** the second argument is the DOM node the tree is written to; the tree's root element is that node (updated in place, so its tag and attributes must match the container's). The container must be **connected** to the document — rendering to a detached element throws `No parent to render to` (the reconciler anchors on the container's parent node). When the argument is omitted the default is `document.documentElement` — a **full-document render** where the tree is the single source of truth for the whole live document: on first render, any pre-existing node that is not in the tree is removed, including the `<script>` tag that loaded the app (harmless — it already executed) but also deferred scripts, third-party snippets, or anything a host page injected. If you embed skruv into a page with content it does not own, pass a container explicitly (`render(tree, document.getElementById('app'))`) — a container-scoped render only reconciles inside that element and leaves the rest of the document untouched. Since some elements exist in multiple namespaces these elements are prefixed with their type: `svgA` `svgScript` `svgStyle` `svgTitle` `atomTitle` `atomLink` `atomSummary` `atomSource`. For usage in SSR you can also create comments using the element name `skruvComment` and raw output with `skruvText` (useful if you want to output stuff like a robots.txt or JSON at the root node or as a root node when the root node is unknown). On the server the `skruv*` elements are transformed rather than emitted (`skruvText` → raw output, `skruvComment` → an HTML comment, `skruvHeader` → an HTTP response header); as _children_ they are skipped in client-side rendering and pruned from the hydrated DOM — the one exception is a `skruvText` node that is the _root_ of a `render()` call, whose content the client renders into (replacing) the container — see the full flow in [examples/ssr/README.md](./examples/ssr/README.md). Headers can be set using the `skruvHeader` element using the attributes name and value with the special header `status` being used to set http status.
+`render(tree, container?)` is the core of skruv. It writes a tree built with
+`elementFactory` into the DOM, and on every later call patches the existing DOM
+in place (keyed children are moved, unchanged keyed children are skipped).
 
-Besides the normal attributes there are the following for skruv-specific use:
+- **The tree's root element _is_ the container.** It is updated in place, so its
+  tag must match the container's (otherwise the container is replaced).
+- **The container must be connected to a parent:** rendering into a detached
+  element throws `No parent to render to` (the reconciler anchors on the
+  container's parent node).
+- **Default container is `document.documentElement`** — a full-document render
+  where the tree is the single source of truth for the whole document. On
+  first render any pre-existing node that is not in the tree is removed:
+  the `<script>` that loaded the app (harmless, it already ran), but also
+  deferred scripts, third-party snippets or anything a host page injected.
+  To embed skruv in a page it doesn't own, pass a container:
+  `render(div(...), document.getElementById("app"))` only reconciles inside
+  that element.
 
-- `skruvWaitForNotEmpty`: If you swap one generator for another or similar async work you might want to keep the old children until new ones are ready to prevent flicker. Tag the parent element with `skruvWaitForNotEmpty: true` and skruv will not clear the dom children until there are new children to render. Use only when you know an element should never be without children.
-- `skruvKey`: an object or array that identifies an element across renders (a primitive key throws a clear error: `skruvKey must be an object or array, got <type>: <value>`). It has two effects:
-  - **Matching:** on re-render, a child whose key matches a previous key patches that node in place — the same DOM node is moved, not recreated — so a key that changes slots moves with its node.
-  - **Skipping:** if the key is the same object as in the previous render and all of its fields are unchanged, the node is skipped entirely (not even re-diffed). Consequence: any rendered content that can change must be a field of the key — otherwise the skip leaves stale content. Set `skruvKeyForce: true` to re-render the node in place even when the key is unchanged.
-  - **External libraries:** a skipped node is untouched — to keep children that other libraries inject into the node, keep the key reference stable and its fields unchanged across re-renders (any change re-renders the node in place, pruning children that are not in the tree).
-  - **With syncify:** object keys work unchanged — the deep copy preserves each `skruvKey` reference, so the matching/skipping semantics above apply to generator-yielded subtrees.
-- `skruvFinished`: If you want to mark the result of a async task as incomplete (like for example a loader icon) you can give it the attribute `skruvFinished: false` and it will not be considered complete until we get a new element without that attribute.
-- `skruvAfterCreate`: A function called with the element after it is created, with the element as its argument. Useful for attaching other libraries to the dom node. If you want the same thing but for removal you can set a timer in the callback and check `document.documentElement.contains()`.
+### Elements
 
-**Event handlers (`on*`):** skruv diffs `on*` attributes by function identity, not by source text. The same function object keeps its listener across re-renders; a different function object rebinds the element (the old listener is removed and the new one is added); dropping the attribute detaches the listener. Two consequences: a handler defined inline in your render tree is a fresh closure on every render, so it always captures the freshest values — at the cost of being rebound on every render; a handler defined once (stable identity) keeps its listener for the life of the node, so it must capture state that is stable in identity and live in value (e.g. a `createState` proxy) — never a value frozen at definition time.
+`elementFactory` hands out an element function for any property name:
+`const { div, p, "my-widget": myWidget } = elementFactory`. Calling one returns
+a plain vnode. The first argument is the attributes when it is a plain object;
+everything else is children:
 
-**`checked` / `selected` / `value`:** these three set the DOM property _and_ the attribute (the attribute holds the string form of the value). Omitting the key removes the attribute but leaves the property at its current value — a checkbox the user toggled or text the user typed survives a re-render that doesn't mention the key; re-adding the key re-applies it (both property and attribute). One trap: passing an explicit `undefined` also assigns the property — harmless for `checked`/`selected` (it coerces to `false`), but `value: undefined` sets the input's value to the literal string `"undefined"`. To clear a value, pass `''` or omit the key.
+- strings and numbers become text, `true`/`false`/`null`/`undefined` render
+  nothing, arrays are flattened
+- async generators, async generator functions, promises and functions are
+  supported as children/attribute values when the tree goes through
+  [`syncify`](#syncifyjs)
 
-Utilities:
+Built-in support (and typings) for HTML, SVG, MathML, Atom feeds
+([why not RSS?](https://nullprogram.com/blog/2013/09/23/)) and sitemaps.
+`svg`, `math`, `feed`, `urlset` and `sitemapindex` switch the namespace of
+their subtree; `foreignObject` switches back to HTML. Elements that exist in
+several namespaces are prefixed with their type: `svgA` `svgScript`
+`svgStyle` `svgTitle` `atomTitle` `atomLink` `atomSummary` `atomSource`.
 
-- css.js: If you want to use scoped css you can import the css [tagged template function](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals#tagged_templates) and it's corresponding cssTextGenerator. The result of the `css`\`` call is a classname and cssTextGenerator will resolve with the full css for the application, prefixed with the classname for each scope. The styles are deduplicated so you can use it in components that you might use in multiple places.
-  - The scope class name is `skruv-css-scope-<hash>` where `<hash>` is a signed 32-bit hash of the stylesheet text — stylesheets that hash negative produce a class with a double dash (e.g. `skruv-css-scope--123456`). Use the classname the `css`` call returns; don't try to predict it.
-  - implementation is adapted from <https://github.com/samthor/scoped>
-- syncify.js: If you want to use async components you pull in the syncify function that takes care of scheduling render updates. It will only schedule a render on the specific part of the DOM that was affected by the async component, making it quite efficient.
-  - `syncify(tree)` returns a **deep copy** of the tree; async results are written into the copy and the copy is what you pass to `render`. Your original tree is not mutated (async slots in it stay the raw generators/promises/functions).
-  - **One hydration lifecycle per module instance:** the pending-generator tracking and the exported `hydrationPromise` are module-level state. `hydrationPromise` resolves when the first batch of async work finishes, and after that the lifecycle stays “hydrated” for the life of the page. A tree syncified _after_ hydration still works — its results apply and re-render as they arrive — but it is not gated behind a first paint. `syncify.js` also exports `reset()`, which restores the initial pre-hydration state (fresh `hydrationPromise`, empty result cache); call it if you tear the app down and rebuild it (e.g. HMR) and want the gating back. Caveat: async work started _before_ the `reset()` is still in flight within the same module instance — its late yields keep calling the module's processor, so they can resolve the new `hydrationPromise` early (and, if the old tree is still mounted, the late results are applied to it). A true module re-instantiation (HMR swap) is not affected: the old module's closures never touch the new module's state.
-  - **Async sources are executed once:** results are cached per source value (the generator/promise/function you passed in). A second `syncify` pass over the same tree does not re-run the async work — it reuses the last cached result. To refresh, pass a new source (a fresh function that makes a new generator) or call `reset()`.
-- state.js: If you want an easy to use state management you pull in the createState function which takes in an object and gives you a recursive generator that will listen to any changes to the state object.
-  - createState takes in a object and returns a [proxy](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy) which is also an [async generator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/AsyncGenerator).
-  - You modify the state by using normal methods (including things like [`delete`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/delete), [`splice`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/splice), etc.).
-  - Where you want to subscribe to state changes you use [for-await-of](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for-await...of).
-  - You can subscribe to sub-objects with `for await (const bar of state.foo.bar)`.
-  - As a shortcut you can call `state.getGenerator`(key) to subscribe to and output a single value.
-    - `getGenerator(key)` is a **factory**: every call returns a new generator (a fresh object with its own iteration state). That generator yields the current value immediately on the first `next()`, then again on every wake of the proxy it was called on (see Waking) — and, like the async iterator, it never yields `done`; stop using it from your code when you are done.
-    - This is useful to output primitive values (like strings/numbers etc.) in for example text or attributes without requiring a whole generator function
-  - **Identity model:** objects keep a stable identity — reassigning `state.foo = { ... }` merges the new fields into the existing object (fields missing from the new value are deleted), and `state.foo` stays the same reference. Arrays do not merge: reassigning `state.foo = [ ... ]` creates a **new** proxy, so `state.foo` becomes a new reference.
-  - **Array item identity is per-slot, not per-item:** after a `splice` (or any in-place reorder), `state.todos[1]` is the _same proxy object_ it was before the mutation — but it now reports the data of the item that moved into that slot. Never hold a reference to an item across a splice; read it through `state.todos[i]` (or via `getGenerator`/`for await` on each wake) instead.
-  - **Waking:** a mutation resolves its own proxy and all ancestors (upward only). A root subscription (`for await (const s of state)`) therefore wakes on every mutation anywhere in the tree, while a subscription to a sub-object (`for await (const t of state.todos)`) wakes only on mutations inside that subtree. Both the async iterator and `getGenerator(key)` yield their value immediately once, then wait for the next wake — the generator never yields `done` (there is no unsubscribe); stop the `for await` loop from your code when you are done with it.
-  - **Tearing down a subscription:** there is no framework-side end (no `done`, no unsubscribe API) — the entire cost of a subscription lives in _your_ loop. A running (or parked) loop holds the state strongly: the iterator's closure captures the proxy and its handler, so the state graph cannot be garbage-collected while the loop is alive. To release it, stop the loop from your code (`break` when you are done — the iterator has no `return()`, so breaking simply stops further wakes; there is no listener registry for the framework to clean up). In long-lived processes (e.g. an SSR server that builds a tree per request), do not start fire-and-forget subscriptions per request: scope the loop to the work's lifetime, or skip reactive state entirely when the tree only renders once.
-  - **Symbol keys are dropped from sub-objects and arrays** (the proxies copy own _string_ properties); use string keys for state that must survive proxification.
-  - **The root state cannot be replaced** (the proxy binding is fixed); to reset it, reassign its top-level keys.
-  - `JSON.stringify(state)` works: proxies serialize through their `toJSON`.
-- minidom.js: SSR/SSG examples are bundled in this repo, they use the minidom utility to polyfill what is needed to use skruv in node and serialize the DOM to HTML.
-  - uses cssom.js (ported from <https://github.com/NV/CSSOM>) to polyfill the CSS object model to work with css.js
-  - **Importing minidom.js is a global side effect:** it installs the DOM/CSSOM/Location/EventSource/FormData polyfills on `globalThis` and sets `globalThis.isSkruvSSR = true`. skruv.js reads that flag to keep the `skruv*` helper nodes (text/comment/header) in the rendered tree for client-side hydration and to skip the client-only render pass. Only import it in node (SSR or tests), never in browser code.
-  - The polyfilled `document.querySelector`/`querySelectorAll` always return `null`/`[]` — in tests, walk `childNodes`/`children` to find nodes.
-  - The polyfilled `FormData` understands minidom form elements (it reads the `name`/`value` of descendant input/textarea/select nodes) and delegates to the native `FormData` for any other argument; form elements also support `reset()` (controls go back to their attribute values).
-  - **Headless testing recipe** (what `tests/` uses): import `minidom.js` _first_ (it installs the polyfills); build the tree and `render(syncify(tree))`; `await hydrationPromise`, then drain pending work (`await new Promise(r => setTimeout(r, 1))`); drive the UI with `dispatchEvent(new Event('click'))` — minidom elements have no `.click()`, but `Event`/`CustomEvent` are polyfilled globals; assert by walking `childNodes`/`children` or by serializing with `toHTML()`/`textContent`. A complete example is `tests/generator.test.js`.
+#### Custom elements
 
-Other packages:
+Any tag name containing a dash is a custom element:
 
-- [@skruv/jsx](https://www.npmjs.com/package/@skruv/jsx): The default jsx runtime
-- [@skruv/jsx-react](https://www.npmjs.com/package/@skruv/jsx-react): The default jsx runtime, but with compatability for react-style attributes like className, onClick, etc.
+```js
+const { body, "user-card": userCard } = elementFactory
+
+render(
+  body(
+    userCard(
+      { name: "Ada", "data-id": "42", user: { id: 42, roles: ["admin"] } },
+      "child content",
+    ),
+  ),
+)
+```
+
+- Every attribute except `on*` handlers is set **both as a property and as an
+  attribute** on custom elements (the attribute holds the string form), so rich
+  data such as the `user` object above reaches the element's property setter
+  intact.
+- Types: custom elements accept any attribute (the standard HTML ones are still
+  checked), events and any HTML content as children, and can be used anywhere
+  flow or phrasing content is allowed.
+
+#### SSR helper elements
+
+`skruvComment` (an HTML comment), `skruvText` (raw output) and
+`skruvHeader({ name, value })` (an HTTP response header; the special name
+`status` sets the HTTP status) are transformed on the server rather than
+emitted as tags. `skruvText` is useful for raw output at the root, like a
+`robots.txt` or JSON. As _children_ they are skipped in client-side rendering
+and pruned from the hydrated DOM — the exception is a `skruvText` that is the
+_root_ of a `render()` call, whose content the client renders into the
+container. The full flow is in [examples/ssr/README.md](./examples/ssr/README.md).
+
+### Attributes
+
+**Event handlers (`on*`)** are diffed by function identity, not by source text.
+The same function object keeps its listener across re-renders; a different
+function object rebinds (the old listener is removed and the new one added);
+dropping the attribute detaches the listener. So a handler defined inline in
+the tree is a fresh closure on every render — it always sees the freshest
+values, at the cost of being rebound each time — while a handler defined once
+keeps its listener for the life of the node and must therefore read state that
+is stable in identity and live in value (e.g. a `createState` proxy), never a
+value frozen at definition time.
+
+**`checked` / `selected` / `value`** set the DOM property _and_ the attribute
+(the attribute holds the string form). Omitting the key removes the attribute
+but leaves the property alone — a checkbox the user toggled or text the user
+typed survives a re-render that doesn't mention the key; re-adding the key
+re-applies both. Passing an explicit `undefined` also assigns the property:
+harmless for `checked`/`selected` (it becomes `false`), but `value: undefined`
+sets the literal string `"undefined"`. To clear a value pass `''` or omit the key.
+
+**skruv-specific attributes:**
+
+- `skruvKey`, `skruvKeyForce`: see [Keys](#keys).
+- `skruvWaitForNotEmpty: true`: keep the old children until there are new
+  children to render (prevents flicker when swapping one async source for
+  another). Only use it on elements that should never be empty.
+- `skruvFinished: false`: marks the result of an async task as incomplete (a
+  loader, for example). Hydration does not count it as finished until a
+  result without the attribute arrives. See `addLoader` under
+  [Generator helpers](#generator-helpers).
+- `skruvAfterCreate: (el) => {}`: called with the DOM element after it is
+  created (scheduled with `setTimeout`, so after its attributes and children
+  are in place). Useful for attaching other libraries. For removal, check
+  `el.isConnected` (or `document.contains(el)`) later, e.g. from a timer.
+
+### Keys
+
+`skruvKey` is an object or array that identifies an element across renders. A
+primitive key throws: `skruvKey must be an object or array, got <type>: <value>`.
+
+- **Matching:** on re-render, a child whose key matches a previous key reuses
+  that DOM node — it is moved, not recreated — so focus, scroll position and
+  third-party state survive reorders.
+- **Skipping:** if the key is the _same object_ as in the previous render and
+  all of its fields are unchanged, the node is skipped entirely (not even
+  re-diffed). So any rendered content that can change must be a field of the
+  key, or the skip leaves stale content. `skruvKeyForce: true` re-renders the
+  node in place even when the key is unchanged.
+- **External libraries:** a skipped node is untouched. To keep children that
+  another library injects into a node, keep its key reference stable and its
+  fields unchanged (any change re-renders the node and prunes children that are
+  not in the tree).
+- **With syncify:** `syncify` keeps `skruvKey` objects by reference through its
+  deep copy, so matching and skipping work the same for generator-yielded
+  subtrees. Key objects must only contain plain identity data.
+
+For lists that reorder or filter, put an object `skruvKey` on each item.
+
+### Types
+
+skruv is written in JS with JSDoc types and ships `.d.ts` files, so editors and
+`tsc --checkJs` validate your code without a build step.
+
+- **Elements:** every element function validates its attributes (per-element
+  attribute names and values, `data-*`, events) and which children it allows
+  (e.g. `ul` only takes `li`, `script` and `template`).
+- **State:** reads are typed as `State<T>` — your shape plus `getGenerator`,
+  `[Symbol.asyncIterator]` and `toJSON` on every level; `getGenerator(key)`
+  yields the type of that key. TypeScript cannot type a property that reads
+  as `State<X>` but accepts a plain `X` on write, so for object- or
+  array-valued keys use `setState` (identical to `=` at runtime):
+
+  ```js
+  import { createState, setState } from "skruv/utils/state.js"
+
+  /** @type {{ user: { name: string }, tags: string[], count: number, extra?: { a: number } }} */
+  const initial = { user: { name: "Ada" }, tags: [], count: 0 }
+  const state = createState(initial)
+
+  state.count = 1 // primitive keys: plain assignment
+  state.tags.push("new") // array writers accept plain values
+  setState(state, "user", { name: "Grace" }) // object/array keys: setState
+  setState(state, "extra", { a: 1 }) // keys added later: declare them optional
+  ```
+
+- **syncify:** `syncify(tree)` returns `Syncified<T>`: promises, generators
+  and called functions become their result type `| null` (null until
+  resolved); vnodes stay vnodes.
+- `State`, `Syncified` and the element types can be imported from
+  `skruv/utilityTypes`.
+
+### state.js
+
+`createState(object)` returns a reactive proxy of the object. Mutate it with
+ordinary code (assignment, `delete`, `push`, `splice`, …) and subscribe with
+`for await`:
+
+```js
+const state = createState({ todos: ["Write todos"], filter: "" })
+
+// a component that re-renders on every change in state.todos
+async function* todoList() {
+  for await (const todos of state.todos) {
+    yield ol(todos.map((todo) => li(todo)))
+  }
+}
+
+// a single primitive value as a child or attribute
+h1(state.todos.getGenerator(0))
+
+state.todos.unshift("Another one") // wakes todoList and the h1
+```
+
+- **Subscribing:** `for await (const s of state)` (the root) or
+  `for await (const t of state.some.path)` (a sub-object/array) yields the
+  current value right away, then again after every change. `getGenerator(key)`
+  does the same for a single key and returns a new subscription on every call.
+- **Waking:** a mutation wakes its own level and all its ancestors (upward
+  only). A root subscription wakes on every mutation anywhere; a sub-object
+  subscription only on mutations inside that subtree. A synchronous burst of
+  mutations is delivered as one update with the latest value, and a change that
+  happens while your loop body is busy (e.g. awaiting) is never lost.
+- **Ending a subscription:** subscriptions never end on their own. `break` out
+  of the `for await` (or call `return()` on the iterator) to close it — this also
+  releases a pending wait, so nothing keeps waiting for the next change. A
+  running loop keeps the state reachable, so in long-lived processes (e.g. an
+  SSR server building a tree per request) scope loops to the work's lifetime,
+  or skip reactive state when a tree only renders once.
+- **Objects keep their identity:** `state.user = { name: "Grace" }` merges into
+  the existing object (missing fields are deleted), so `state.user` stays the
+  same proxy and subscriptions on it stay live.
+- **Arrays keep their identity too:** `state.todos = [...]` updates the
+  existing array in place, so loops over `state.todos` stay live and
+  `state.todos = state.todos.filter(...)` keeps the surviving items.
+- **Array items follow their data:** `splice`, `sort`, `reverse`, `shift` and
+  `unshift` move the item proxies. A reference to `state.todos[1]` taken
+  before a `splice` still points at the same item afterwards. Assigning a plain
+  object to an index creates a new item; assigning a proxy from another part of
+  the state **copies** it (state values are never aliased).
+- **What is reactive:** only plain objects and arrays are wrapped. Dates, Maps,
+  Sets, class instances, URLs, … are stored as-is, and changes inside them do
+  not notify; assign a new value instead. Storing a Map, Set, class instance or
+  null-prototype object logs a one-time console warning.
+- **Snapshots:** `state.toJSON` (a property, not a method) is a detached, fully
+  plain copy — no proxies, Dates kept as Dates — and `JSON.stringify(state)`
+  works.
+- **Limits:**
+  - `getGenerator` and `toJSON` are reserved; a state key with one of those
+    names cannot be read back (a console warning tells you).
+  - Symbol keys are dropped from nested objects.
+  - The root state cannot be replaced; reassign its keys instead.
+  - A key that changes type (array → `null` → array) gets a new proxy, and loops
+    on the old one go silent. Subscribe to the parent (or use `getGenerator`)
+    for values that can change type.
+  - An async generator component parked inside `for await (… of state)` can
+    only be ended (`return()`) after the next state change.
+
+### syncify.js
+
+`syncify(tree)` makes async components work: it returns a **deep copy** of the
+tree where every async part (async generators, async generator functions,
+promises, async functions and other functions) is replaced by its latest result,
+and schedules a re-render of only the affected part of the DOM when a new result
+arrives. Your original tree is not mutated.
+
+- Functions are called and replaced by their result, except event handlers
+  (`on*`), `r` and `skruvAfterCreate`.
+- Async parts are `null` until their first result arrives.
+- **Async sources run once:** results are cached per source value. A second
+  `syncify` pass over the same tree reuses the cached results; to refresh, pass
+  a new source (e.g. a fresh function) or call `reset()`.
+- **`hydrationPromise`** resolves when the first batch of async work has
+  produced results (results marked `skruvFinished: false` don't count). Await
+  it before the first `render` to get a complete first paint — and on the
+  server, a complete document.
+- **One hydration lifecycle per module instance:** after `hydrationPromise`
+  resolves the module stays "hydrated"; trees syncified later still update,
+  just without the gated first paint. `reset()` restores the initial state
+  (fresh `hydrationPromise`, empty cache), e.g. for HMR. Async work started
+  before `reset()` is still in flight and can resolve the new promise early.
+
+### css.js
+
+`` css`...` `` (a [tagged template](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals#tagged_templates))
+returns a class name; `cssTextGenerator` yields the full CSS of the app with each
+stylesheet scoped to its class (`:scope` refers to the element with the class).
+Styles are deduplicated, so components used in several places can declare their
+styles inline. Use the returned class name rather than predicting it
+(`skruv-css-scope-<hash>`, where a negative hash gives a double dash). Adapted
+from <https://github.com/samthor/scoped>. See [Scoped CSS](#scoped-css).
+
+### Generator helpers
+
+Small async-generator utilities in `skruv/utils/generators/*.js` (default exports):
+
+| Helper                                   | What it does                                                                                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `addLoader(component, loader, ms = 300)` | Yields `loader` if `component()` hasn't yielded within `ms`, then `component`'s results. Give the loader `skruvFinished: false` so hydration waits for the real content. |
+| `combineGens(...gens)`                   | Yields `[a, b, …]` with the latest value of each generator whenever any of them yields (not-yet-yielded positions are `undefined`).                                      |
+| `combineGensSettled(...gens)`            | Like `combineGens`, but only yields once every value is truthy.                                                                                                          |
+| `waitPromise(ms, value?)`                | A promise that resolves with `value` after `ms`.                                                                                                                         |
+| `waitGen(ms, value)`                     | Yields `value` once after `ms`.                                                                                                                                          |
+| `interval(ms, value)`                    | Yields `value` every `ms`.                                                                                                                                               |
+| `fromCallback(setup)`                    | Turns a callback source into an async generator: `setup` is called once with a callback, and every value passed to it is yielded.                                        |
+| `channel(url, type)`                     | Yields the JSON-parsed data of every `type` event from an `EventSource` at `url`.                                                                                        |
+| `fetcher`, `router`                      | Experimental and tied to a PostgREST backend; not yet documented.                                                                                                        |
+
+```js
+import addLoader from "skruv/utils/generators/addLoader.js"
+
+body(
+  addLoader(
+    async function* () {
+      yield div(await loadContent())
+    },
+    div({ skruvFinished: false }, "Loading content"),
+  ),
+)
+```
+
+### minidom.js
+
+A minimal DOM for Node, used for SSR/SSG and tests. It polyfills what skruv
+needs (DOM, the CSS object model for `css.js` via cssom.js, ported from
+<https://github.com/NV/CSSOM>, `Location`, `EventSource`, a minimal `FormData`
+and form `reset()`) and serializes the DOM to HTML.
+
+- **Importing it is a global side effect:** it installs the polyfills on
+  `globalThis` and sets `globalThis.isSkruvSSR = true`, which makes skruv keep
+  the `skruv*` helper nodes for serialization. Only import it in Node, never in
+  browser code.
+- Exports: the DOM classes (including a constructible `Location`:
+  `globalThis.location = new Location(url)`), `toHTML(element, "", headers)`
+  (serializes and collects `skruvHeader`s and the content-type into
+  `headers`), `getDocumentElement()` (the root element, typed as a minidom
+  element for `toHTML`), `reset()` (a fresh document) and `getContext()`
+  (globals for a `node:vm` context).
+- `document.querySelector`/`querySelectorAll` always return `null`/`[]`; walk
+  `childNodes`/`children` instead.
+- `FormData` reads the `name`/`value` of descendant input/textarea/select nodes
+  of a minidom form and delegates to Node's native `FormData` for any other
+  argument.
+- **Headless testing recipe** (what `tests/` uses): import `minidom.js` _first_;
+  build the tree and `render(syncify(tree))`; `await hydrationPromise`, then
+  drain pending work (`await new Promise((r) => setTimeout(r, 1))`); drive the
+  UI with `el.dispatchEvent(new Event("click"))` (minidom elements have no
+  `.click()`); assert on `document.documentElement.innerHTML`, by walking
+  `childNodes`, or with `textContent`. A complete example is
+  `tests/generator.test.js`.
+
+### Other packages
+
+- [@skruv/jsx](https://www.npmjs.com/package/@skruv/jsx): the default JSX runtime
+- [@skruv/jsx-react](https://www.npmjs.com/package/@skruv/jsx-react): the same, with React-style attribute names (`className`, `onClick`, …)
 
 ## Reactive apps
 
 The flagship pattern (what the `todo` and `ssr` examples use), step by step:
 
-1. **Create the state:** `const state = createState({ todos: [...] })`. The state is a recursive async generator: any mutation wakes the subscriptions that cover it (upward only — see the `state.js` notes).
-2. **Subscribe in the tree:** make the live part of the tree an _async-generator child_: `async function* () { for await (const s of state) { yield ol(s.todos.map(todoItem)) } }` — or use `state.getGenerator(key)` directly as a child for a single primitive value.
-3. **Syncify once:** `const dom = syncify(tree)`. `syncify` deep-copies the tree (your original tree is not mutated; the copy is what renders), runs every async source exactly once (results are cached per source), and registers a re-render callback on each async child.
-4. **Gate the first paint:** `await hydrationPromise` — it resolves after the first batch of async work settles, so the first render is a complete document (this is also how the SSR bin works).
+1. **Create the state:** `const state = createState({ todos: [...] })`.
+2. **Subscribe in the tree:** make the live parts of the tree async-generator
+   children — `async function* () { for await (const s of state) { yield ol(s.todos.map(todoItem)) } }`
+   — or use `state.getGenerator(key)` directly as a child for a single value.
+3. **Syncify once:** `const dom = syncify(tree)`. It deep-copies the tree, runs
+   every async source once and registers a re-render callback on each async child.
+4. **Gate the first paint:** `await hydrationPromise`, so the first render is a
+   complete document (this is also how the SSR bins work).
 5. **Render once:** `render(dom)`.
-6. **Then mutate freely:** every state mutation re-renders _only the affected subtrees, in place_ — the reconciler patches the existing DOM (keyed children move, unchanged children are skipped), so focus and scroll position survive.
+6. **Then mutate freely:** every state mutation re-renders _only the affected
+   subtrees, in place_ — the reconciler patches the existing DOM (keyed children
+   move, unchanged keyed children are skipped), so focus and scroll position
+   survive.
 
-Caveats: the hydration state is module-global (one gated first paint per page; a tree syncified _after_ hydration still updates, just ungated — `syncify.reset()` restores the pre-hydration state). Subscriptions never end on their own — see the `state.js` teardown notes. The complete code is in `examples/ssr/index.js` (also `examples/todo/index.js`).
+Caveats: the hydration state is module-global (see [syncify.js](#syncifyjs)),
+and subscriptions only end when you `break` out of them (see
+[state.js](#statejs)). The complete code is in `examples/ssr/index.js` (also
+`examples/todo/index.js`).
 
 **Pattern matrix** (what works with what):
 
-| Pattern                            | Keys                                                                                                                                                                                                                                                     | Listener capture                                                                                          | Re-render trigger                                                                            |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Direct `render` (manual)           | ✓ — keyed children are **moved** (same DOM node, so focus/scroll survive a reorder); a node is _skipped_ when its key fields are unchanged (any rendered field that can change must be a key field; `skruvKeyForce: true` re-renders it in place anyway) | any handler: the same function object keeps its listener, a new function object rebinds (see `on*` above) | you call `render(tree, container)`                                                           |
-| Reactive `createState` + `syncify` | ✓ — `syncify` keeps `skruvKey` objects _by reference_ across its deep copy, so keyed children are matched and moved across yields (key objects must contain only plain identity data)                                                                    | as direct `render`                                                                                        | automatic, per async subtree, on state mutation                                              |
-| SSR → client hydration             | as reactive                                                                                                                                                                                                                                              | as reactive                                                                                               | the server emits the complete document; the client patches in place after `hydrationPromise` |
-
-Guidance: for lists that reorder or filter, put an object `skruvKey` on the list items in _any_ of the patterns — the reconciler moves the existing nodes instead of recreating them, and it behaves the same way under `syncify`.
+| Pattern                            | Keys                                                                                  | Listener capture                                                                             | Re-render trigger                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Direct `render` (manual)           | keyed children are moved; a node with an unchanged key is skipped (see [Keys](#keys)) | the same function keeps its listener, a new function rebinds (see [Attributes](#attributes)) | you call `render(tree, container)`                                                              |
+| Reactive `createState` + `syncify` | same — `syncify` keeps `skruvKey` objects by reference                                | same                                                                                         | automatic, per async subtree, on state mutation                                                 |
+| SSR → client hydration             | same                                                                                  | same                                                                                         | the server emits the complete document; the client patches it in place after `hydrationPromise` |
 
 ## Scoped CSS
 
@@ -387,12 +673,17 @@ render(
 ## JSX
 
 {% include_relative examples/jsx/index.md %}
-Compiled with esbuild:
-`esbuild --sourcemap --bundle --minify --format=esm --jsx-import-source=@skruv/jsx --jsx=automatic index.jsx --outfile=index.js` or with the included bundler script to allow for http imports and css template minification.
 
-By default skruv JSX mimics normal HTML. If you want to use react-style attribute names (like onClick, className, etc.) you can install skruv-react and set the `--jsx-import-source` to it.
+Compile with the included bundler, which also handles http imports and css
+template minification: `skruv-bundle index.tsx index.min.js` (this repo:
+`npm run build-jsx`). With plain esbuild:
+`esbuild --sourcemap --bundle --minify --format=esm --jsx-import-source=@skruv/jsx --jsx=automatic index.tsx --outfile=index.min.js`.
 
-```jsx
+By default skruv JSX mimics plain HTML attribute names. For React-style names
+(`onClick`, `className`, …) install `@skruv/jsx-react` and use it as the
+`--jsx-import-source` (or use `skruv-bundle-react`).
+
+```tsx
 import { render } from "skruv"
 
 const styles = /* css */ `
@@ -401,18 +692,18 @@ const styles = /* css */ `
     background: #0f0f0f;
   }
 `
-const Component = (props) => <div label={props.a}>{props.children}</div>
+const Component = (props: Record<string, string>) => (
+  <div data-label={props.a}>{props.children}</div>
+)
 
 render(
   <html lang="en-US">
     {/* Fragments work too, but are usually not needed. */}
-    <>
-      <head>
-        <title>jsx</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <style>{styles}</style>
-      </head>
-    </>
+    <head>
+      <title>jsx</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <style>{styles}</style>
+    </head>
     <body>
       <Component a="A component attribute">
         <p>A component child</p>
@@ -427,19 +718,33 @@ render(
 
 ## SSG/SSR
 
-The example folder ssr contains SSR examples for node. It uses the minidom util to polyfill a "browser-ish" environment. Primarily it mimics the DOM, the CSS object model, the Location interface, EventSource, and a minimal FormData (plus form `reset()`). It also has utils to stringify the html and reset the DOM. Note the import is a global side effect (it sets `globalThis.isSkruvSSR` and the polyfill classes) — see the minidom.js notes above.
+The `examples/ssr` folder contains the SSR example for Node. It uses
+[minidom](#minidomjs) to provide a "browser-ish" environment and to serialize
+the result. Note that importing minidom is a global side effect.
 
-Since most resulting apps will be very small (this one is under 4kb after compression) we inline it into the html here, but there would be no problem to link the script normally. Weigh the pros and cons for your use-case.
+Since most apps are very small (this one is under 4 kB compressed) the example
+inlines its script into the HTML, but linking it normally works just as well.
+Weigh the pros and cons for your use case.
 
-For a step-by-step walkthrough of the complete flow — what the server puts on the wire, what the browser does with it, and how each `skruv*` element behaves on both sides — see [examples/ssr/README.md](./examples/ssr/README.md).
+For a step-by-step walkthrough of the complete flow — what the server puts on
+the wire, what the browser does with it, and how each `skruv*` element behaves
+on both sides — see [examples/ssr/README.md](./examples/ssr/README.md).
 
-This is the node ssr server is started with `skruv-ssr ./index.min.js`, look in [utils/ssr.js](utils/ssr.js) to see how it works. It should be easily adaptable to any nodejs server. `skruv-ssr-dev` is a dev server that behaves similarly to skruv-ssr, but with automatic rebuilding of the source files and live reload run it with `skruv-ssr-dev ./index.ts index.min.js`.
+- `skruv-ssr ./index.min.js` starts a Node SSR server (see
+  [utils/ssr.js](utils/ssr.js); it should be easy to adapt to any Node server).
+- `skruv-ssr-dev ./index.ts index.min.js` does the same with automatic
+  rebuilding and live reload.
+- `skruv-ssg 'https://skruv.io/' index.min.js index.html` renders once to a
+  file (arguments: the location to render, the app file and the output path).
+- For a **long-lived server** that SSRs a _reactive_ app,
+  [examples/ssr/server-vm.js](./examples/ssr/server-vm.js) runs each request in
+  a fresh `node:vm` context (`node --experimental-vm-modules`), so app state,
+  syncify's hydration state and the minidom document are fresh per request and
+  garbage-collected after the response. The bundle must be self-contained (no
+  imports). Static pages don't need this — `skruv-ssr` is already leak-free for
+  them.
 
-For a **long-lived server** that SSRs a _reactive_ app, [examples/ssr/server-vm.js](./examples/ssr/server-vm.js) runs each request in a fresh `node:vm` context (`node --experimental-vm-modules`), so the entire module graph — app state, syncify's hydration state, the minidom document — is fresh per request and garbage-collected after the response: no manual teardown, no cross-request bleed. The bundle must be self-contained (no imports; the server's linker fails loudly on any import). Static pages don't need this — `skruv-ssr` is already leak-free for them.
-
-Or to just render it to a file with `skruv-ssg 'https://skruv.io/' index.min.js index.html` where the arguments are the location to render, the app file and the output path.
-
-The index.js used here looks like this:
+The `index.js` used here looks like this:
 
 ```js
 import { elementFactory, render } from "../../skruv.js"
@@ -579,87 +884,22 @@ doRender()
 export default doRender
 ```
 
-The important parts are
+The important parts are:
 
-- the doRender function which waits for the hydrationPromise from syncify. This makes sure that all async work has finished before rendering, so that we both get a complete document on the server, but also that we don't overwrite any existing parts of the document with incomplete parts on the client.
-- the script which contains globalThis.skruvSSRScript, which injects the js for the application
+- `doRender` waits for syncify's `hydrationPromise` before rendering. All
+  async work has finished, so the server outputs a complete document, and the
+  client doesn't overwrite the server's document with an incomplete one.
+- The `script` containing `globalThis.skruvSSRScript`, which inlines the app's
+  JS. It is only set on the server.
 
-The result can be seen [here](./examples/ssr/) and a non-built version is [here](./examples/ssr/index-nobuild.html) for comparison. In mobile lighthouse testing the SSR:ed version gets a 100 and the nobuild version gets a 90.
+The result can be seen [here](./examples/ssr/) and a non-built version is
+[here](./examples/ssr/index-nobuild.html) for comparison. In mobile lighthouse
+testing the SSR:ed version gets a 100 and the nobuild version a 90.
 
-## Open issues
+## Contributing
 
-- [ ] SKRUV_1: Handle state typing better after <https://github.com/microsoft/TypeScript/issues/43826> is resolved
-
-## TODO
-
-- [ ] Add template repo
-  - [ ] One basic
-  - [ ] One with postgrest backend, nginx frontend and SSR
-- [ ] SSR/SSG fetcher cache example
-- [ ] Automated tests with all MDN examples
-- [ ] Docs:
-  - [ ] Loader
-  - [ ] generator utils
-  - [ ] Using alternate DOM implementations (jsDOM, etc.)
-- [ ] Testing:
-  - [ ] Proper HTTP testing of the SSR stuff, including performance
-- [ ] Generalize and finish:
-  - [ ] Channel (SSE helper)
-  - [ ] Router
-    - Local (via regex) (see example repo)
-    - Remote (via postgrest)
-  - [ ] Fetcher
-- [ ] Loader example:
-
-```css
-.loader {
-  width: 100%;
-  object-fit: contain;
-}
-```
-
-```js
-canvas(
-  {
-    class: "loader",
-    width: "1080",
-    height: "1080",
-    oncreate: (c) => {
-      const x = c?.getContext?.("2d")
-      if (!x) return
-      const S = Math.sin
-      const C = Math.cos
-      const T = Math.tan
-      const R = (r, g, b, a = 1) => `rgba(${r}, ${g}, ${b}, ${a})`
-      const start = Date.now()
-      let t = 0
-      const color = getComputedStyle(c).getPropertyValue("color")
-      const loopFunc = () => {
-        t = (Date.now() - start) / 1000
-        let f
-        // Other options:
-        // https://www.dwitter.net/d/2108
-        // https://www.dwitter.net/d/17835
-        // https://www.dwitter.net/d/26739
-
-        // code from dwitter https://www.dwitter.net/d/17835
-        c.width |= f = (X, Y, w) =>
-          X * X + Y * Y <= 2e6 * S(t / 9) ** 2
-            ? w > 9 &&
-              f(X, Y, (w /= 2)) |
-                f(X + w, Y, w) |
-                f(X, Y + w, w) |
-                f(X + w, Y + w, w)
-            : (() => {
-                x.strokeStyle = color
-                x.strokeRect(X, Y, w, w)
-              })()
-        f((x.lineWidth = 4), 4, 1072)
-        if (document.contains(c)) requestAnimationFrame(loopFunc)
-      }
-      const loop = requestAnimationFrame(loopFunc)
-    },
-  },
-  "Loading content",
-)
-```
+`npm run pre-release` is the gate: it cleans, builds the examples, runs the
+tests, lint-fixes, typechecks and prints the bundle sizes. CI runs it and fails
+if it changed any files, so commit the regenerated `*.d.ts`, `*.min.js`,
+`*.map` and `examples/ssr/index.html` together with your change. Open issues,
+plans and ideas are in [CONTRIBUTING.md](./CONTRIBUTING.md).
