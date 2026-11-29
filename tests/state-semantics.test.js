@@ -6,16 +6,19 @@ import { createState } from "../utils/state.js"
 const sleep = /** @param {number} ms */ (ms) =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
-test("splice: array item identity is per-slot — a held reference migrates with the slot", () => {
+test("splice: array item identity follows the element — a held reference keeps its data", () => {
   const state = createState({ todos: [{ id: 1 }, { id: 2 }, { id: 3 }] })
   const held = state.todos[1]
+  const third = state.todos[2]
   assert.strictEqual(held.id, 2)
   state.todos.splice(1, 1)
-  assert.strictEqual(held, state.todos[1])
-  assert.strictEqual(held.id, 3)
+  assert.notStrictEqual(held, state.todos[1])
+  assert.strictEqual(held.id, 2)
+  assert.strictEqual(state.todos[1], third)
+  assert.strictEqual(third.id, 3)
 })
 
-test("object reassignment merges (identity preserved); array reassignment creates a new proxy", () => {
+test("object reassignment merges (identity preserved); array reassignment updates in place", () => {
   /** @type {{ obj: { x: number, y?: number, w?: number }, arr: number[] }} */
   const state = createState({ obj: { x: 1, y: 2 }, arr: [1, 2] })
   const objBefore = state.obj
@@ -26,7 +29,8 @@ test("object reassignment merges (identity preserved); array reassignment create
   assert.ok(!("y" in state.obj))
   const arrBefore = state.arr
   state.arr = [9]
-  assert.notStrictEqual(state.arr, arrBefore)
+  assert.strictEqual(state.arr, arrBefore)
+  assert.deepStrictEqual([...state.arr], [9])
 })
 
 test("symbol keys are dropped from sub-objects", () => {
