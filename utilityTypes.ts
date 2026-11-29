@@ -333,7 +333,7 @@ interface HTMLGlobalAttributes extends AriaAttributes {
   'headingreset'?: boolean | undefined
   'inputmode'?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search' | undefined
   // "is" is special, see the spec
-  '// is'?: string
+  // 'is'?: string
   'itemid'?: URL | undefined
   'itemprop'?: string | undefined
   'itemref'?: string | undefined // this needs to be a space separated list of valid ID's in the document
@@ -3311,7 +3311,7 @@ export type SkruvCircleSVGAttributes = AsyncContent<SVGAttributes<SVGCircleEleme
    * Value type: <number> ; Default value: none; Animatable: yes
    */
   'pathLength'?: string | number | boolean | false
-} & SVGAnimationAttributes>>
+} & SVGPresentationAttributes & SVGAnimationAttributes>>
 
 export interface SkruvCircleSVGElement extends SVGVnode<'circle', SkruvCircleSVGAttributes, AsyncContent<SkruvSVGAnimationElementsGroup | SkruvSVGDescriptiveElementsGroup>> { }
 

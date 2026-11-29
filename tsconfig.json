@@ -12,9 +12,10 @@
     "moduleResolution": "nodenext",
     "module": "nodenext",
     "jsx": "react-jsx",
-    "jsxImportSource": "@skruv/jsx",
+    "jsxImportSource": "skruv",
     "paths": {
-      "@skruv/jsx/jsx-runtime": ["./node_modules/@skruv/jsx/jsx-runtime.ts"],
+      "skruv/jsx-runtime": ["./utils/jsx-runtime.ts"],
+      "skruv/react/jsx-runtime": ["./utils/jsx-react-runtime.ts"],
       "skruv/utilityTypes": ["./utilityTypes.ts"]
     },
     "types": ["node"]
@@ -25,6 +26,7 @@
     "tests/jsx.test.js",
     "tests/prefixed.test.js",
     "node_modules",
+    "sub-packages",
     "examples/todo/*"
   ]
 }

@@ -222,7 +222,6 @@ interface HTMLGlobalAttributes extends AriaAttributes {
     'customelementregistry'?: boolean | undefined;
     'headingreset'?: boolean | undefined;
     'inputmode'?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search' | undefined;
-    '// is'?: string;
     'itemid'?: URL | undefined;
     'itemprop'?: string | undefined;
     'itemref'?: string | undefined;
@@ -3064,7 +3063,7 @@ export type SkruvCircleSVGAttributes = AsyncContent<SVGAttributes<SVGCircleEleme
      * Value type: <number> ; Default value: none; Animatable: yes
      */
     'pathLength'?: string | number | boolean | false;
-} & SVGAnimationAttributes>>;
+} & SVGPresentationAttributes & SVGAnimationAttributes>>;
 export interface SkruvCircleSVGElement extends SVGVnode<'circle', SkruvCircleSVGAttributes, AsyncContent<SkruvSVGAnimationElementsGroup | SkruvSVGDescriptiveElementsGroup>> {
 }
 /** The <clipPath> SVG element defines a clipping path, to be used by the clip-path property. */
