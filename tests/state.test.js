@@ -1,0 +1,435 @@
+// @ts-nocheck -- runtime tests: uses node:test, and writes raw values into State<T>
+import assert from "node:assert/strict"
+import { mock, test } from "node:test"
+import { createState, setState } from "../utils/state.js"
+
+const tick = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Resolve with the iterator's next value, or "TIMEOUT" if it never wakes. */
+const nextOrTimeout = async (/** @type {AsyncIterator<any>} */ it, ms = 100) =>
+  Promise.race([it.next().then((r) => r.value), tick(ms).then(() => "TIMEOUT")])
+
+test("no lost update when a change lands between two next() calls", async () => {
+  const s = createState({ count: 0 })
+  const it = s.getGenerator("count")[Symbol.asyncIterator]()
+  assert.equal((await it.next()).value, 0)
+  s.count = 5 // consumer is "busy" and not awaiting next() right now
+  assert.equal(await nextOrTimeout(it), 5)
+})
+
+test("no lost update while the consumer awaits inside its loop body", async () => {
+  const s = createState({ count: 0 })
+  const seen = []
+  const done = (async () => {
+    for await (const v of s.getGenerator("count")) {
+      seen.push(v)
+      await tick(20) // async render
+      if (v === 3) break
+    }
+  })()
+  await tick(5)
+  s.count = 1
+  await tick(2)
+  s.count = 2
+  await tick(2)
+  s.count = 3
+  await Promise.race([done, tick(500)])
+  assert.equal(seen.at(-1), 3) // ended on the latest value, never stuck on stale state
+})
+
+test("a waiting consumer is woken by a change", async () => {
+  const s = createState({ count: 0 })
+  const it = s.getGenerator("count")[Symbol.asyncIterator]()
+  await it.next()
+  const p = nextOrTimeout(it)
+  s.count = 1
+  assert.equal(await p, 1)
+})
+
+test("a synchronous burst of changes is delivered as one latest state", async () => {
+  const s = createState({ count: 0 })
+  const it = s.getGenerator("count")[Symbol.asyncIterator]()
+  await it.next()
+  const p = nextOrTimeout(it)
+  s.count = 1
+  s.count = 2
+  s.count = 3
+  assert.equal(await p, 3)
+  assert.equal(await nextOrTimeout(it, 30), "TIMEOUT") // nothing pending afterwards
+})
+
+test("deep changes wake generators on every ancestor", async () => {
+  const s = createState({ o: { a: { b: 1 } } })
+  const root = s[Symbol.asyncIterator]()
+  const mid = s.o[Symbol.asyncIterator]()
+  await root.next()
+  await mid.next()
+  const pr = nextOrTimeout(root)
+  const pm = nextOrTimeout(mid)
+  s.o.a.b = 2
+  assert.notEqual(await pr, "TIMEOUT")
+  assert.notEqual(await pm, "TIMEOUT")
+})
+
+test("reverse keeps every element intact and preserves identity", () => {
+  const s = createState({ list: [{ id: 1 }, { id: 2 }, { id: 3 }] })
+  const [a, b, c] = s.list
+  s.list.reverse()
+  assert.deepEqual(JSON.parse(JSON.stringify(s.list)), [
+    { id: 3 },
+    { id: 2 },
+    { id: 1 },
+  ])
+  assert.ok(s.list[0] === c && s.list[1] === b && s.list[2] === a)
+})
+
+test("sort keeps every element intact and preserves identity", () => {
+  const s = createState({ list: [{ id: 3 }, { id: 1 }, { id: 2 }] })
+  const [three, one, two] = s.list
+  s.list.sort((x, y) => x.id - y.id)
+  assert.deepEqual(JSON.parse(JSON.stringify(s.list)), [
+    { id: 1 },
+    { id: 2 },
+    { id: 3 },
+  ])
+  assert.ok(s.list[0] === one && s.list[1] === two && s.list[2] === three)
+})
+
+test("splice, shift, unshift and push still behave", () => {
+  const s = createState({ list: [{ id: 1 }, { id: 2 }, { id: 3 }] })
+  const json = () => JSON.parse(JSON.stringify(s.list))
+  s.list.splice(0, 1)
+  assert.deepEqual(json(), [{ id: 2 }, { id: 3 }])
+  s.list.unshift({ id: 0 })
+  assert.deepEqual(json(), [{ id: 0 }, { id: 2 }, { id: 3 }])
+  s.list.push({ id: 4 })
+  assert.deepEqual(json(), [{ id: 0 }, { id: 2 }, { id: 3 }, { id: 4 }])
+  s.list.shift()
+  assert.deepEqual(json(), [{ id: 2 }, { id: 3 }, { id: 4 }])
+  s.list.splice(1, 1, { id: 9 }, { id: 8 })
+  assert.deepEqual(json(), [{ id: 2 }, { id: 9 }, { id: 8 }, { id: 4 }])
+})
+
+test("reordered array notifies and elements still bubble to the array", async () => {
+  const s = createState({ list: [{ id: 2 }, { id: 1 }] })
+  const it = s.list[Symbol.asyncIterator]()
+  await it.next()
+  const p1 = nextOrTimeout(it)
+  s.list.sort((x, y) => x.id - y.id)
+  assert.notEqual(await p1, "TIMEOUT")
+  const p2 = nextOrTimeout(it)
+  s.list[0].id = 42 // moved element must still notify its (same) container
+  assert.notEqual(await p2, "TIMEOUT")
+})
+
+test("assigning a same-shaped object merges in place and keeps identity", () => {
+  const s = createState({ o: { a: 1, b: 2 } })
+  const before = s.o
+  s.o = { a: 10 }
+  assert.ok(s.o === before)
+  assert.deepEqual(JSON.parse(JSON.stringify(s.o)), { a: 10 })
+})
+
+test("assigning a proxy from another container copies, it does not alias", () => {
+  const s = createState({ a: { x: 1 }, b: { x: 2 }, list: [{ x: 3 }] })
+  s.a = s.b
+  assert.ok(s.a !== s.b)
+  s.a.x = 99
+  assert.equal(s.b.x, 2)
+  s.list.push(s.b)
+  assert.ok(s.list[1] !== s.b)
+  s.list[1].x = 7
+  assert.equal(s.b.x, 2)
+})
+
+test("array elements have reference semantics, object keys have value semantics", () => {
+  const s = createState({ list: [{ id: 1 }, { id: 2 }], o: { x: { n: 1 } } })
+  // a raw object assigned to an array slot becomes a new element...
+  const first = s.list[0]
+  s.list[0] = { id: 10 }
+  assert.ok(s.list[0] !== first)
+  assert.equal(first.id, 1) // ...and the displaced element is untouched
+  // an element moved within its array is the same object
+  s.list[1] = s.list[0]
+  assert.ok(s.list[1] === s.list[0])
+  // an object key keeps its object and merges new data into it
+  const x = s.o.x
+  s.o.x = { n: 2 }
+  assert.ok(s.o.x === x)
+  assert.equal(x.n, 2)
+})
+
+test("setState assigns like plain assignment and notifies", async () => {
+  const s = createState({ o: { a: 1 }, list: [{ id: 1 }], n: 1 })
+  const it = s[Symbol.asyncIterator]()
+  await it.next()
+  const p = nextOrTimeout(it)
+  const o = s.o
+  setState(s, "o", { a: 2 })
+  assert.notEqual(await p, "TIMEOUT")
+  assert.ok(s.o === o) // same merge-in-place semantics as `s.o = {...}`
+  assert.equal(s.o.a, 2)
+  setState(s.list, 0, { id: 7 })
+  assert.equal(s.list[0].id, 7)
+  setState(s, "n", 5)
+  assert.equal(s.n, 5)
+})
+
+test("return() settles a parked next() and ends the iterator", async () => {
+  const s = createState({ n: 0 })
+  const it = s[Symbol.asyncIterator]()
+  await it.next()
+  const parked = it.next()
+  assert.deepEqual(await it.return(), { done: true, value: undefined })
+  assert.equal((await parked).done, true) // did not wait for a change
+  assert.equal((await it.next()).done, true) // stays closed
+  s.n = 1 // a change after close is harmless
+  assert.equal((await it.next()).done, true)
+})
+
+test("return() works on getGenerator iterators and with several parked next() calls", async () => {
+  const s = createState({ n: 0 })
+  const it = s.getGenerator("n")[Symbol.asyncIterator]()
+  await it.next()
+  const a = it.next()
+  const b = it.next()
+  await it.return()
+  assert.equal((await a).done, true)
+  assert.equal((await b).done, true)
+})
+
+test("return() without a parked next() is fine, and does not affect other iterators", async () => {
+  const s = createState({ n: 0 })
+  const closed = s[Symbol.asyncIterator]()
+  const open = s[Symbol.asyncIterator]()
+  await closed.next()
+  await open.next()
+  await closed.return()
+  const p = nextOrTimeout(open)
+  s.n = 1
+  assert.notEqual(await p, "TIMEOUT") // the other iterator still wakes
+})
+
+test("break in for await closes the iterator and later changes are harmless", async () => {
+  const s = createState({ n: 0 })
+  const seen = []
+  const done = (async () => {
+    for await (const v of s.getGenerator("n")) {
+      seen.push(v)
+      if (v === 1) break
+    }
+  })()
+  await tick(5)
+  s.n = 1
+  await done
+  s.n = 2
+  s.n = 3
+  assert.deepEqual(seen, [0, 1])
+})
+
+test("a parked iterator that is never closed still wakes on the next change", async () => {
+  const s = createState({ n: 0 })
+  const it = s[Symbol.asyncIterator]()
+  await it.next()
+  const abandoned = it.next()
+  s.n = 1
+  assert.equal((await abandoned).done, false) // released by the change, as before
+})
+
+test("known limitation: a generator parked in a plain for await ends only after the next change", async () => {
+  const s = createState({ n: 0 })
+  let cleaned = false
+  async function* Component() {
+    try {
+      for await (const _ of s) yield 1
+    } finally {
+      cleaned = true
+    }
+  }
+  const g = Component()
+  await g.next()
+  g.next()
+  const ret = g.return() // "unmount": queued behind the loop's pending next()
+  assert.equal(
+    await Promise.race([
+      ret.then(() => "settled"),
+      tick(50).then(() => "pending"),
+    ]),
+    "pending",
+  )
+  s.n = 1
+  await ret
+  assert.equal(cleaned, true)
+})
+
+test("toJSON is a detached, fully plain snapshot (no proxies, Dates kept as Dates)", () => {
+  const s = createState({
+    o: { a: 1, deep: { b: [1, { c: 2 }] } },
+    list: [{ id: 1 }],
+    when: new Date(0),
+  })
+  const snap = s.toJSON
+  // structuredClone throws on Proxy objects, so this proves nothing in the snapshot is one
+  const cloned = structuredClone(snap)
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(cloned)),
+    JSON.parse(JSON.stringify(s)),
+  )
+  assert.ok(snap.when instanceof Date) // not Date.prototype.toJSON the function
+  // detached: editing the snapshot does not touch the state
+  snap.o.a = 99
+  snap.list[0].id = 99
+  assert.equal(s.o.a, 1)
+  assert.equal(s.list[0].id, 1)
+})
+
+test("assigning an array to a key updates the existing array in place", () => {
+  const s = createState({ list: [1, 2] })
+  const list = s.list
+  s.list = [7, 8, 9]
+  assert.ok(s.list === list)
+  assert.deepEqual(JSON.parse(JSON.stringify(list)), [7, 8, 9])
+  s.list = [5]
+  assert.ok(s.list === list)
+  assert.equal(list.length, 1)
+  s.list = []
+  assert.ok(s.list === list)
+  assert.equal(list.length, 0)
+  s.list = [{ id: 1 }, { id: 2 }]
+  assert.deepEqual(JSON.parse(JSON.stringify(list)), [{ id: 1 }, { id: 2 }])
+})
+
+test("a loop over state.list stays live after the array is replaced by assignment", async () => {
+  const s = createState({ list: [1] })
+  const it = s.list[Symbol.asyncIterator]()
+  await it.next()
+  const p1 = nextOrTimeout(it)
+  s.list = [1, 2, 3] // e.g. assigning fetched data
+  assert.notEqual(await p1, "TIMEOUT")
+  const p2 = nextOrTimeout(it)
+  s.list.push(4) // and later mutations are still seen
+  assert.notEqual(await p2, "TIMEOUT")
+})
+
+test("state.list = state.list.filter(...) keeps the array and the surviving elements", () => {
+  const s = createState({ list: [{ id: 1 }, { id: 2 }, { id: 3 }] })
+  const list = s.list
+  const [a, , c] = s.list
+  s.list = s.list.filter((x) => x.id !== 2)
+  assert.ok(s.list === list)
+  assert.ok(s.list[0] === a && s.list[1] === c)
+  assert.deepEqual(JSON.parse(JSON.stringify(s.list)), [{ id: 1 }, { id: 3 }])
+})
+
+test("assigning an array from another container copies its elements", () => {
+  const s = createState({ a: [{ x: 1 }], b: [{ x: 2 }] })
+  const b = s.b
+  s.b = s.a
+  assert.ok(s.b === b) // b updated in place...
+  assert.ok(s.b !== s.a) // ...but not aliased to a
+  assert.ok(s.b[0] !== s.a[0])
+  s.b[0].x = 9
+  assert.equal(s.a[0].x, 1)
+})
+
+test("known limitation: a type change (array -> null -> array) detaches loops on the old array", async () => {
+  const s = createState({ list: [1] })
+  const it = s.list[Symbol.asyncIterator]()
+  await it.next()
+  s.list = null
+  s.list = [1, 2]
+  assert.equal(await nextOrTimeout(it, 50), "TIMEOUT") // iterate the parent (or use getGenerator) when a value can change type
+})
+
+/** Run `fn` and return the console.warn messages it produced. */
+const warningsFrom = (/** @type {() => void} */ fn) => {
+  const calls = /** @type {string[]} */ ([])
+  const spy = mock.method(
+    console,
+    "warn",
+    (/** @type {string[]} */ ...args) => {
+      calls.push(args.join(" "))
+    },
+  )
+  try {
+    fn()
+  } finally {
+    spy.mock.restore()
+  }
+  return calls
+}
+
+test("warns once when a Map or Set is stored, and still stores it", () => {
+  const map = new Map()
+  const calls = warningsFrom(() => {
+    const s = createState({ m: map, deep: { s: new Set() } })
+    s.m = map // same value again
+    s.deep.s = new Set() // another Set
+    assert.ok(s.m === map)
+  })
+  assert.equal(calls.filter((c) => c.includes("A Map")).length, 1)
+  assert.equal(calls.filter((c) => c.includes("A Set")).length, 1)
+  assert.match(calls[0], /\[skruv\/state\]/)
+})
+
+test("warns for user-defined classes and null-prototype objects, not for native values", () => {
+  class Counter {
+    n = 0
+  }
+  const dict = Object.create(null)
+  const calls = warningsFrom(() => {
+    createState({ c: new Counter(), dict })
+  })
+  assert.ok(calls.some((c) => c.includes("A Counter")))
+  assert.ok(calls.some((c) => c.includes("null-prototype object")))
+
+  const quiet = warningsFrom(() => {
+    createState({
+      d: new Date(),
+      r: /x/,
+      n: null,
+      u: undefined,
+      f: () => 1,
+      p: Promise.resolve(),
+      t: "x",
+      k: 1,
+      o: { a: [1, { b: 2 }] },
+    })
+  })
+  assert.deepEqual(quiet, [])
+})
+
+test("stored raw values are not modified", () => {
+  class Box {
+    v = 1
+  }
+  const box = new Box()
+  const when = new Date(0)
+  warningsFrom(() => createState({ box, when }))
+  assert.deepEqual(Object.getOwnPropertyNames(box), ["v"])
+  assert.deepEqual(Object.getOwnPropertyNames(when), [])
+})
+
+test("warns once per reserved key, at any depth and on later assignment", () => {
+  const calls = warningsFrom(() => {
+    const s = createState({ toJSON: 1, o: { getGenerator: 2 } })
+    s.toJSON = 3
+    s.o.getGenerator = 4
+    s.o.fine = 5
+  })
+  assert.equal(calls.filter((c) => c.includes('"toJSON"')).length, 1)
+  assert.equal(calls.filter((c) => c.includes('"getGenerator"')).length, 1)
+  assert.equal(calls.length, 2)
+})
+
+test("a user value under _skruv_parent is ordinary data, not a re-parenting", () => {
+  const s = createState({ o: { a: 1 } })
+  s.o._skruv_parent = "mine"
+  assert.equal(s.o._skruv_parent, "mine")
+})
+
+test("toJSON snapshots and JSON.stringify work for objects and arrays", () => {
+  const s = createState({ o: { a: [1, { b: 2 }] } })
+  assert.deepEqual(JSON.parse(JSON.stringify(s)), { o: { a: [1, { b: 2 }] } })
+  assert.ok(Array.isArray(s.o.a.toJSON))
+})

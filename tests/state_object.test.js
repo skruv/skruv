@@ -5,13 +5,13 @@ import test from "node:test"
 
 import { elementFactory, render } from "../skruv.js"
 import wait from "../utils/generators/waitPromise.js"
-import { createState } from "../utils/state.js"
+import { createState, setState } from "../utils/state.js"
 import { hydrationPromise, syncify } from "../utils/syncify.js"
 
 const { body, div, html } = elementFactory
 
 test("update on object modify", async () => {
-  /** @type {{obj: Record<string, string>}} */
+  /** @type {{obj: Record<string, string>, obj2?: Record<string, string>}} */
   const state = { obj: {} }
   const sub = createState(state)
   render(
@@ -33,8 +33,8 @@ test("update on object modify", async () => {
     document.documentElement.innerHTML,
     "<!DOCTYPE html><html><body><div>testvalue</div><div>testvalue2</div></body></html>",
   )
-  sub.obj = { test3: "testvalue3" }
-  sub.obj2 = { test3: "testvalue3" }
+  setState(sub, "obj", { test3: "testvalue3" })
+  setState(sub, "obj2", { test3: "testvalue3" })
   assert.deepEqual(sub.toJSON, {
     obj: { test3: "testvalue3" },
     obj2: { test3: "testvalue3" },

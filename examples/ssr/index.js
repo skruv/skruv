@@ -54,11 +54,7 @@ const dom = syncify(
   html(
     { lang: "en-US", class: styles },
     head(
-      title(
-        /** @type {import('../../utilityTypes.js').State<string[]>} */ (
-          state.todos
-        ).getGenerator(0),
-      ),
+      title(state.todos.getGenerator(0)),
       meta({
         name: "viewport",
         content: "width=device-width, initial-scale=1",
@@ -74,11 +70,7 @@ const dom = syncify(
     ),
     body(
       main(
-        h1(
-          /** @type {import('../../utilityTypes.js').State<string[]>} */ (
-            state.todos
-          ).getGenerator(0),
-        ),
+        h1(state.todos.getGenerator(0)),
         form(
           {
             /** @param {any} e */

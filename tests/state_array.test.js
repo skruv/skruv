@@ -5,16 +5,15 @@ import test from "node:test"
 
 import { elementFactory, render } from "../skruv.js"
 import wait from "../utils/generators/waitPromise.js"
-import { createState } from "../utils/state.js"
+import { createState, setState } from "../utils/state.js"
 import { hydrationPromise, syncify } from "../utils/syncify.js"
 
 const { body, div, html } = elementFactory
 
 test("update on array push", async () => {
-  const sub = createState({
-    /** @type {string[] | undefined} */
-    arr: ["test", "test2"],
-  })
+  /** @type {{ arr?: string[], newValue?: URL }} */
+  const initial = { arr: ["test", "test2"] }
+  const sub = createState(initial)
   render(
     syncify(
       html(
@@ -43,17 +42,17 @@ test("update on array push", async () => {
     document.documentElement.innerHTML,
     "<!DOCTYPE html><html><body><div>test</div><div>test2</div><div>test3</div></body></html>",
   )
-  sub.arr = ["test4"]
+  setState(sub, "arr", ["test4"])
   await wait(1)
   let i = 0
   ;(async () => {
-    for await (const value of /** @type {import('../utilityTypes.js').State<string[]>} */ (
+    for await (const value of /** @type {NonNullable<typeof sub.arr>} */ (
       sub.arr
     ).getGenerator(0)) {
       if (i === 0) {
         assert.strictEqual(value, "test4")
       }
-      sub.arr = ["test5"]
+      setState(sub, "arr", ["test5"])
       if (i === 1) {
         assert.strictEqual(value, "test5")
         break
@@ -68,16 +67,18 @@ test("update on array push", async () => {
   assert.deepEqual(sub.toJSON, { arr: ["test4"] })
   delete sub.arr
   assert.deepEqual(sub.toJSON, {})
-  sub.newValue = new URL("https://skruv.io")
+  setState(sub, "newValue", new URL("https://skruv.io"))
   i = 0
   ;(async () => {
     for await (const value of sub.getGenerator("newValue")) {
       if (i === 0) {
-        assert.strictEqual(value.href, "https://skruv.io/")
+        assert.strictEqual(value?.href, "https://skruv.io/")
       }
-      value.pathname = "/test"
+      if (value) {
+        value.pathname = "/test"
+      }
       if (i === 1) {
-        assert.strictEqual(value.href, "https://skruv.io/test")
+        assert.strictEqual(value?.href, "https://skruv.io/test")
         break
       }
       i++
