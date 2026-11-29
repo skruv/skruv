@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- **Scoped CSS (`utils/css.js`)** uses native CSS `@scope` instead of
+  rewriting selectors, so it no longer parses CSS and the bundled CSSOM
+  parser (`utils/cssom.js`) is removed. Requires Chrome/Edge 118, Safari 17.4
+  or Firefox 146. Class names are unchanged. Differences from the rewritten
+  selectors: selectors other than `:scope` no longer get the class's
+  specificity (`p` was `.skruv-css-scope-… p`), so a more specific global
+  rule now wins over them; between equally specific rules the closer scope
+  wins; and at-rules that cannot be nested (`@keyframes`,
+  `@font-face`, `@import`) are ignored inside a scoped stylesheet; put them in
+  a plain `style` element.
+
 ## 0.8.0 (2026-11-29)
 
 `@skruv/jsx`, `@skruv/jsx-react` and `@skruv/liten` were released as 0.8.0 at the

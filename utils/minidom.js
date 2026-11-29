@@ -1,19 +1,8 @@
-import cssom from "./cssom.js"
-
 const htmlNS = "http://www.w3.org/1999/xhtml"
 const svgNS = "http://www.w3.org/2000/svg"
 const mathmlNS = "http://www.w3.org/1998/Math/MathML"
 const atomNS = "http://www.w3.org/2005/Atom"
 const sitemapNS = "https://www.sitemaps.org/schemas/sitemap/0.9"
-
-// CSSOM polyfill. Like the other globals below, these are installed with
-// Object.assign: minidom deliberately replaces the browser globals with its own,
-// structurally different, implementations.
-Object.assign(globalThis, {
-  CSSOM: cssom,
-  CSSMediaRule: cssom.CSSMediaRule,
-  CSSStyleRule: cssom.CSSStyleRule,
-})
 
 // Minimal, naive DOM implementation. Enough for skruv
 const document = {
@@ -673,9 +662,6 @@ export const getContext = () => {
     MathMLElement,
     Text,
     Comment,
-    CSSOM: cssom,
-    CSSMediaRule: cssom.CSSMediaRule,
-    CSSStyleRule: cssom.CSSStyleRule,
     isSkruvSSR: true,
     setTimeout: setTimeout,
     addEventListener: () => {},
