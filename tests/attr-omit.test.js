@@ -35,11 +35,11 @@ test("checked/selected/value: omit-then-re-add with the same value restores the 
           select({ id: "sel" }, option({ value: "1" }), option({ value: "2" })),
         )
       : div(
-          input({ id: "cb", type: "checkbox", checked: "true" }),
+          input({ id: "cb", type: "checkbox", checked: true }),
           input({ id: "tx", type: "text", value: "x" }),
           select(
             { id: "sel" },
-            option({ value: "1", selected: "true" }),
+            option({ value: "1", selected: true }),
             option({ value: "2" }),
           ),
         )
@@ -47,9 +47,9 @@ test("checked/selected/value: omit-then-re-add with the same value restores the 
   const cb = $$("input")[0]
   const tx = $$("input")[1]
   const opt1 = $$("option")[0]
-  assert.strictEqual(cb.getAttribute("checked"), "true")
+  assert.strictEqual(cb.getAttribute("checked"), "")
   assert.strictEqual(tx.getAttribute("value"), "x")
-  assert.strictEqual(opt1.getAttribute("selected"), "true")
+  assert.strictEqual(opt1.getAttribute("selected"), "")
   // omit all three (minidom's getAttribute returns undefined for missing attributes)
   step = 2
   render(makeTree())
@@ -60,7 +60,7 @@ test("checked/selected/value: omit-then-re-add with the same value restores the 
   step = 3
   render(makeTree())
   assert.strictEqual(cb, $$("input")[0])
-  assert.strictEqual(cb.getAttribute("checked"), "true")
+  assert.strictEqual(cb.getAttribute("checked"), "")
   assert.strictEqual(tx.getAttribute("value"), "x")
-  assert.strictEqual(opt1.getAttribute("selected"), "true")
+  assert.strictEqual(opt1.getAttribute("selected"), "")
 })

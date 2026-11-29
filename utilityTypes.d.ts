@@ -219,6 +219,8 @@ interface HTMLGlobalAttributes extends AriaAttributes {
     'enterkeyhint'?: 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send' | undefined;
     'hidden'?: 'until-found' | 'hidden' | '' | undefined;
     'inert'?: boolean | undefined;
+    'customelementregistry'?: boolean | undefined;
+    'headingreset'?: boolean | undefined;
     'inputmode'?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search' | undefined;
     '// is'?: string;
     'itemid'?: URL | undefined;
@@ -1041,7 +1043,7 @@ export type SkruvDdHTMLAttributes = AsyncContent<HTMLAttributes<HTMLElement, {
     /**
      * If the value of this attribute is set to yes, the definition text will not wrap. The default value is no.
      */
-    'nowrap'?: string | number | boolean | false;
+    'nowrap'?: boolean | undefined;
 }>>;
 export interface SkruvDdHTMLElement extends HTMLVnode<'dd', SkruvDdHTMLAttributes, AsyncContent<SkruvHTMLFlowContentGroup>> {
 }
@@ -1078,7 +1080,7 @@ export type SkruvHrHTMLAttributes = AsyncContent<HTMLAttributes<HTMLHRElement, {
     /**
      * Sets the rule to have no shading.
      */
-    'noshade'?: string | number | boolean | false;
+    'noshade'?: boolean | undefined;
     /**
      * Sets the height, in pixels, of the rule.
      */
@@ -1513,11 +1515,11 @@ export type SkruvAudioHTMLAttributes = AsyncContent<HTMLAttributes<HTMLAudioElem
      *
      * Note: In Safari, you can use x-webkit-airplay="deny" as a fallback.
      */
-    'disableremoteplayback'?: string | number | boolean | false;
+    'disableremoteplayback'?: boolean | undefined;
     /**
      * A Boolean attribute: if specified, the audio player will automatically seek back to the start upon reaching the end of the audio.
      */
-    'loop'?: number | boolean | false;
+    'loop'?: boolean | undefined;
     /**
      * A Boolean attribute that indicates whether the audio will be initially silenced. Its default value is false.
      */
@@ -1823,13 +1825,13 @@ export type SkruvVideoHTMLAttributes = AsyncContent<HTMLAttributes<HTMLVideoElem
     /**
      * Prevents the browser from suggesting a Picture-in-Picture context menu or to request Picture-in-Picture automatically in some cases.
      */
-    'disablepictureinpicture'?: string | number | boolean | false;
+    'disablepictureinpicture'?: boolean | undefined;
     /**
      * A Boolean attribute used to disable the capability of remote playback in devices that are attached using wired (HDMI, DVI, etc.) and wireless technologies (Miracast, Chromecast, DLNA, AirPlay, etc.).
      *
      * In Safari, you can use x-webkit-airplay="deny" as a fallback.
      */
-    'disableremoteplayback'?: string | number | boolean | false;
+    'disableremoteplayback'?: boolean | undefined;
     /**
      * The height of the video's display area, in CSS pixels (absolute values only; no percentages).
      */
@@ -1837,7 +1839,7 @@ export type SkruvVideoHTMLAttributes = AsyncContent<HTMLAttributes<HTMLVideoElem
     /**
      * A Boolean attribute; if specified, the browser will automatically seek back to the start upon reaching the end of the video.
      */
-    'loop'?: number | boolean | false;
+    'loop'?: boolean | undefined;
     /**
      * A Boolean attribute that indicates the default setting of the audio contained in the video. If set, the audio will be initially silenced. Its default value is false, meaning that the audio will be played when the video is played.
      */
@@ -1905,6 +1907,10 @@ export interface SkruvEmbedHTMLElement extends HTMLVnode<'embed', SkruvEmbedHTML
 /** The <iframe> HTML element represents a nested browsing context, embedding another HTML page into the current one. */
 export type SkruvIframeHTMLAttributes = AsyncContent<HTMLAttributes<HTMLIFrameElement, {
     /**
+     * Allows the iframe's content to use requestFullscreen()
+     */
+    'allowfullscreen'?: boolean | undefined;
+    /**
      * Specifies a Permissions Policy for the <iframe>. The policy defines what features are available to the <iframe> (for example, access to the microphone, camera, battery, web-share, etc.) based on the origin of the request.
      *
      * Note: A Permissions Policy specified by the allow attribute implements a further restriction on top of the policy specified in the Permissions-Policy header. It doesn't replace it.
@@ -1913,7 +1919,7 @@ export type SkruvIframeHTMLAttributes = AsyncContent<HTMLAttributes<HTMLIFrameEl
     /**
      * Set to true to make the <iframe> credentialless, meaning that its content will be loaded in a new, ephemeral context. It doesn't have access to the network, cookies, and storage data associated with its origin. It uses a new context local to the top-level document lifetime. In return, the Cross-Origin-Embedder-Policy (COEP) embedding rules can be lifted, so documents with COEP set can embed third-party documents that do not. See IFrame credentialless for more details.
      */
-    'credentialless'?: string | number | boolean | false;
+    'credentialless'?: boolean | undefined;
     /**
      * A Content Security Policy enforced for the embedded resource. See HTMLIFrameElement.csp for details.
      */
@@ -2046,7 +2052,7 @@ export type SkruvObjectHTMLAttributes = AsyncContent<HTMLAttributes<HTMLObjectEl
     /**
      * The presence of this Boolean attribute makes this element a declaration only. The object must be instantiated by a subsequent <object> element. Repeat the <object> element completely each time the resource is reused.
      */
-    'declare'?: boolean | false;
+    'declare'?: boolean | undefined;
     /**
      * The form element, if any, that the object element is associated with (its form owner). The value of the attribute must be an ID of a <form> element in the same document.
      */
@@ -2413,7 +2419,7 @@ export type SkruvOptionHTMLAttributes = AsyncContent<HTMLAttributes<HTMLOptionEl
     /**
      * If present, this Boolean attribute indicates that the option is initially selected. If the <option> element is the descendant of a <select> element whose multiple attribute is not set, only one single <option> of this <select> element may have the selected attribute.
      */
-    'selected'?: string | boolean | false;
+    'selected'?: boolean | undefined;
     /**
      * The content of this attribute represents the value to be submitted with the form, should this option be selected. If this attribute is omitted, the value is taken from the text content of the option element.
      */
@@ -2438,7 +2444,7 @@ export type SkruvFieldsetHTMLAttributes = AsyncContent<HTMLAttributes<HTMLFieldS
      */
     'name'?: string | false;
 }>>;
-export interface SkruvFieldsetHTMLElement extends HTMLVnode<'fieldset', SkruvFieldsetHTMLAttributes, AsyncContent<SkruvLegendHTMLElement>> {
+export interface SkruvFieldsetHTMLElement extends HTMLVnode<'fieldset', SkruvFieldsetHTMLAttributes, AsyncContent<SkruvLegendHTMLElement | SkruvHTMLFlowContentGroup>> {
 }
 /** The <label> HTML element represents a caption for an item in a user interface. */
 export type SkruvLabelHTMLAttributes = AsyncContent<HTMLAttributes<HTMLLabelElement, {
@@ -2459,6 +2465,10 @@ export interface SkruvLabelHTMLElement extends HTMLVnode<'label', SkruvLabelHTML
 }
 /** The <form> HTML element represents a document section containing interactive controls for submitting information. */
 export type SkruvFormHTMLAttributes = AsyncContent<HTMLAttributes<HTMLFormElement, {
+    /**
+     * Skips form validation when the form is submitted
+     */
+    'novalidate'?: boolean | undefined;
     /**
      * Space-separated character encodings the server accepts. The browser uses them in the order in which they are listed. The default value means the same encoding as the page.
      *
@@ -2499,6 +2509,14 @@ export interface SkruvFormHTMLElement extends HTMLVnode<'form', SkruvFormHTMLAtt
 /** The <input> HTML element is used to create interactive controls for web-based forms in order to accept data from the user; a wide variety of types of input data and control widgets are available, depending on the device and user agent. The <input> element is one of the most powerful and complex in all of HTML due to the sheer number of combinations of input types and attributes. */
 export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<HTMLInputElement, {
     /**
+     * For type="color": allows choosing a color with an alpha (transparency) component
+     */
+    'alpha'?: boolean | undefined;
+    /**
+     * For type="checkbox": shows the checkbox as a switch control
+     */
+    'switch'?: boolean | undefined;
+    /**
      * Hint for expected file type in file upload controls
      */
     'accept'?: string | false;
@@ -2517,7 +2535,7 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<HTMLInputElem
     /**
      * Whether the command or control is checked
      */
-    'checked'?: string | boolean | false;
+    'checked'?: boolean | undefined;
     /**
      * Name of form field to use for sending the element's directionality in form submission
      */
@@ -2724,7 +2742,7 @@ export type SkruvSelectHTMLAttributes = AsyncContent<HTMLAttributes<HTMLSelectEl
      */
     'size'?: string | false;
 }>>;
-export interface SkruvSelectHTMLElement extends HTMLVnode<'select', SkruvSelectHTMLAttributes, AsyncContent<SkruvOptionHTMLElement | HTMLOptGroupElement>> {
+export interface SkruvSelectHTMLElement extends HTMLVnode<'select', SkruvSelectHTMLAttributes, AsyncContent<SkruvOptionHTMLElement | SkruvOptgroupHTMLElement>> {
 }
 /** The <output> HTML element is a container element into which a site or app can inject the results of a calculation or the outcome of a user action. */
 export type SkruvOutputHTMLAttributes = AsyncContent<HTMLAttributes<HTMLOutputElement, {
@@ -2901,7 +2919,28 @@ export type SkruvSlotHTMLAttributes = AsyncContent<HTMLAttributes<HTMLSlotElemen
 export interface SkruvSlotHTMLElement extends HTMLVnode<'slot', SkruvSlotHTMLAttributes, AsyncContent<AnyHTMLContent>> {
 }
 /** The <template> HTML element is a mechanism for holding HTML that is not to be rendered immediately when a page is loaded but may be instantiated subsequently during runtime using JavaScript. */
-export type SkruvTemplateHTMLAttributes = AsyncContent<HTMLAttributes<HTMLTemplateElement, {}>>;
+export type SkruvTemplateHTMLAttributes = AsyncContent<HTMLAttributes<HTMLTemplateElement, {
+    /**
+     * Makes the template a declarative shadow root of its parent element, with this mode (only applied when the HTML is parsed, e.g. in SSR output)
+     */
+    'shadowrootmode'?: 'open' | 'closed' | undefined;
+    /**
+     * Sets clonable on the declarative shadow root
+     */
+    'shadowrootclonable'?: boolean | undefined;
+    /**
+     * Gives the declarative shadow root its own scoped custom element registry
+     */
+    'shadowrootcustomelementregistry'?: boolean | undefined;
+    /**
+     * Sets delegatesFocus on the declarative shadow root
+     */
+    'shadowrootdelegatesfocus'?: boolean | undefined;
+    /**
+     * Sets serializable on the declarative shadow root
+     */
+    'shadowrootserializable'?: boolean | undefined;
+}>>;
 export interface SkruvTemplateHTMLElement extends HTMLVnode<'template', SkruvTemplateHTMLAttributes, AsyncContent<AnyHTMLContent>> {
 }
 export type SkruvHTMLTransparentContentGroup = SkruvAHTMLElement | SkruvInsHTMLElement | SkruvDelHTMLElement | SkruvObjectHTMLElement | SkruvVideoHTMLElement | SkruvAudioHTMLElement | SkruvMapHTMLElement | SkruvNoscriptHTMLElement | SkruvSlotHTMLElement | SkruvCanvasHTMLElement | SkruvCommentElement | SkruvTextElement | SkruvHeaderElement | StringChild;

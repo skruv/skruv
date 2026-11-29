@@ -79,6 +79,18 @@ const stillRendered = (node, parent) =>
     ? () => node.isConnected
     : () => parent.contains(node)
 /**
+ * Boolean attributes: present means on, whatever the value, so `true` is
+ * written as `""` and `false` removes the attribute. The HTML standard's list
+ * ("List of attributes", value "Boolean attribute"), plus credentialless,
+ * disablepictureinpicture and disableremoteplayback from other specs and the
+ * obsolete declare, noshade and nowrap. Keep in sync with utilityTypes.ts.
+ */
+const booleanAttributes = new Set(
+  "allowfullscreen alpha async autofocus autoplay checked controls credentialless customelementregistry declare default defer disabled disablepictureinpicture disableremoteplayback formnovalidate headingreset inert ismap itemscope loop multiple muted nomodule noshade novalidate nowrap open playsinline readonly required reversed selected shadowrootclonable shadowrootcustomelementregistry shadowrootdelegatesfocus shadowrootserializable switch".split(
+    " ",
+  ),
+)
+/**
  * Event listeners are stored as plain attribute values; any function is one.
  * @param {unknown} v
  * @returns {v is EventListener}
@@ -248,16 +260,19 @@ export const render = (
         key === "checked" ||
         key === "selected" ||
         key === "value" ||
+        key === "muted" ||
         el.nodeName.includes("-") // Support complex data passing for custom elements
       ) {
-        // setting the property directly for checked/selected/value or custom elements
+        // These attributes only hold the default; the live state is the property
+        // (defaultChecked/checked, …). Custom elements get every value as a property.
         const anyEl = /** @type {any} */ (el)
         anyEl[key] = value
       }
-      if (value !== undefined) {
-        el.setAttribute(key, `${value}`)
-      } else {
+      const isBoolean = booleanAttributes.has(key)
+      if (value === undefined || (isBoolean && value === false)) {
         el.removeAttribute(key)
+      } else {
+        el.setAttribute(key, isBoolean ? "" : `${value}`)
       }
       oldAttributes[key] = value
     }
