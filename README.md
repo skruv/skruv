@@ -84,6 +84,13 @@ A plain object as state and a `doRender()` call after each change, instead of
 
 {% include_relative examples/jsx/index.md %}
 
+### Loader — [source](./examples/loader/index.js)
+
+`addLoader` with deliberately slow content: a canvas animation is shown until
+the content arrives.
+
+{% include_relative examples/loader/index.md %}
+
 ### Server-side rendering — [source](./examples/ssr/index.js)
 
 The [SSR walkthrough](./examples/ssr/README.md) explains what the server sends
@@ -229,16 +236,16 @@ element. Based on <https://github.com/samthor/scoped>.
 
 ## Generator helpers (`utils/generators/`)
 
-| Helper                                      | Description                                                                                       |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `addLoader(component, loader, ms = 300)`    | Shows `loader` if `component` has not yielded after `ms`. Give the loader `skruvFinished: false`. |
-| `combineGens(...gens)`                      | Yields the latest value of every generator whenever one of them yields.                           |
-| `combineGensSettled(...gens)`               | Like `combineGens`, but only once every value is truthy.                                          |
-| `waitPromise(ms, value?)`                   | A promise that resolves with `value` after `ms`.                                                  |
-| `waitGen(ms, value)`, `interval(ms, value)` | Yield `value` once after `ms`, or every `ms`.                                                     |
-| `fromCallback(setup)`                       | Turns a callback-based source into an async generator.                                            |
-| `channel(url, type)`                        | Yields the parsed JSON of each `type` event from an `EventSource`.                                |
-| `fetcher`, `router`                         | Experimental, for a PostgREST backend.                                                            |
+| Helper                                      | Description                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addLoader(component, loader, ms = 300)`    | Shows `loader` if `component` has not yielded after `ms`. Give the loader `skruvFinished: false`. See the [loader example](./examples/loader/index.js). |
+| `combineGens(...gens)`                      | Yields the latest value of every generator whenever one of them yields.                                                                                 |
+| `combineGensSettled(...gens)`               | Like `combineGens`, but only once every value is truthy.                                                                                                |
+| `waitPromise(ms, value?)`                   | A promise that resolves with `value` after `ms`.                                                                                                        |
+| `waitGen(ms, value)`, `interval(ms, value)` | Yield `value` once after `ms`, or every `ms`.                                                                                                           |
+| `fromCallback(setup)`                       | Turns a callback-based source into an async generator.                                                                                                  |
+| `channel(url, type)`                        | Yields the parsed JSON of each `type` event from an `EventSource`.                                                                                      |
+| `fetcher`, `router`                         | Experimental, for a PostgREST backend.                                                                                                                  |
 
 ## JSX
 
