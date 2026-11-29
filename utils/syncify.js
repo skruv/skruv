@@ -1,4 +1,15 @@
+/**
+ * Anything with an optional re-render callback: a syncified vnode, or the
+ * nearest one above a plain object/array.
+ * @typedef {{ r?: () => boolean }} Rerenderable
+ */
+/**
+ * A syncified object or array that async results are written into by key.
+ * @typedef {Record<string, unknown>} Container
+ */
+
 let hydrating = true
+/** Async source -> its latest syncified result (`null` until it resolves). @type {WeakMap<object, unknown>} */
 let generatorResults = new WeakMap()
 let hydrationResolve = () => {}
 export let hydrationPromise = new Promise((resolve) => {
@@ -8,6 +19,7 @@ export let hydrationPromise = new Promise((resolve) => {
     resolve("")
   }
 })
+/** Async sources that have not produced their first result during hydration. @type {Set<object>} */
 let waitingGens = new Set()
 
 export const reset = () => {
@@ -25,22 +37,52 @@ export const reset = () => {
 }
 
 /**
- * @param {any} value
- * @param {any} key
- * @param {any} parent
- * @param {any} cbparent
- * @param {any} result
- * @returns {boolean}
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+const isRecord = (value) => typeof value === "object" && value !== null
+
+/**
+ * An async iterable, or an async generator function that returns one.
+ * @param {unknown} value
+ * @returns {value is AsyncIterable<unknown> | (() => AsyncIterable<unknown>)}
+ */
+const isAsyncIterableSource = (value) =>
+  (isRecord(value) && Symbol.asyncIterator in value) ||
+  (typeof value === "function" &&
+    value.constructor.name === "AsyncGeneratorFunction")
+
+/**
+ * A promise (any thenable), or an async function that returns one.
+ * @param {unknown} value
+ * @returns {value is PromiseLike<unknown> | (() => PromiseLike<unknown>)}
+ */
+const isPromiseSource = (value) =>
+  (isRecord(value) && typeof value.then === "function") ||
+  (typeof value === "function" && value.constructor.name === "AsyncFunction")
+
+/**
+ * A vnode whose content is not finished yet (`skruvFinished: false`), so it
+ * still counts as waiting during hydration.
+ * @param {unknown} result
+ */
+const isUnfinished = (result) =>
+  isRecord(result) &&
+  Array.isArray(result.c) &&
+  isRecord(result.c[0]) &&
+  result.c[0].skruvFinished === false
+
+/**
+ * Store a new result for an async source and re-render through `cbparent`.
+ * @param {object} value the async source
+ * @param {string} key
+ * @param {Container} parent
+ * @param {Rerenderable} cbparent
+ * @param {unknown} result
+ * @returns {boolean} false once the target is gone, to stop the source
  */
 const process = (value, key, parent, cbparent, result) => {
-  if (
-    hydrating &&
-    !(
-      typeof result === "object" &&
-      "c" in result &&
-      result?.c?.[0]?.skruvFinished === false
-    )
-  ) {
+  if (hydrating && !isUnfinished(result)) {
     waitingGens.delete(value)
     if (!waitingGens.size) {
       hydrationResolve()
@@ -56,50 +98,37 @@ const process = (value, key, parent, cbparent, result) => {
 }
 
 /**
- * Resolve every async part of `value` (promises, async iterables, functions)
- * into a plain copy. Async parts are `null` until they resolve, then the copy is
- * updated in place and the nearest `r` callback re-renders.
- * @template T
- * @param {T} value
- * @param {any} key
- * @param {any} parent
- * @param {any} cbparent
- * @returns {import("../utilityTypes.js").Syncified<T>}
+ * The untyped core of `syncify`.
+ * @param {unknown} value
+ * @param {string | null} key
+ * @param {Container | null} parent
+ * @param {Rerenderable | null} cbparent
+ * @param {boolean} root
+ * @returns {unknown}
  */
-export const syncify = (
-  value,
-  key = null,
-  parent = null,
-  cbparent = null,
-  root = true,
-) => {
+const walk = (value, key, parent, cbparent, root) => {
   if (
     typeof value === "string" ||
     typeof value === "number" ||
     typeof value === "boolean" ||
     value === null
   ) {
-    return /** @type {any} */ (value)
+    return value
   }
-  if (generatorResults.has(/** @type {any} */ (value))) {
-    return generatorResults.get(/** @type {any} */ (value))
+  if (
+    (typeof value === "object" || typeof value === "function") &&
+    generatorResults.has(value)
+  ) {
+    return generatorResults.get(value)
   }
   if (key && parent && cbparent) {
-    if (
-      (typeof value === "object" &&
-        Symbol.asyncIterator in /** @type {any} */ (value)) ||
-      (typeof value === "function" &&
-        /** @type {any} */ (value).constructor.name ===
-          "AsyncGeneratorFunction")
-    ) {
+    if (isAsyncIterableSource(value)) {
       if (hydrating) {
         waitingGens.add(value)
       }
-      generatorResults.set(/** @type {any} */ (value), null)
+      generatorResults.set(value, null)
       const hydrate = async () => {
-        const iterable = /** @type {any} */ (
-          typeof value === "function" ? /** @type {any} */ (value)() : value
-        )
+        const iterable = typeof value === "function" ? value() : value
         for await (const result of iterable) {
           if (
             !process(
@@ -107,7 +136,7 @@ export const syncify = (
               key,
               parent,
               cbparent,
-              syncify(result, key, parent, cbparent, false),
+              walk(result, key, parent, cbparent, false),
             )
           ) {
             break
@@ -115,29 +144,21 @@ export const syncify = (
         }
       }
       hydrate()
-      return /** @type {any} */ (null)
+      return null
     }
-    if (
-      (typeof value === "object" &&
-        "then" in /** @type {any} */ (value) &&
-        typeof (/** @type {any} */ (value).then) === "function") ||
-      (typeof value === "function" &&
-        /** @type {any} */ (value).constructor.name === "AsyncFunction")
-    ) {
+    if (isPromiseSource(value)) {
       if (hydrating) {
         waitingGens.add(value)
       }
-      generatorResults.set(/** @type {any} */ (value), null)
+      generatorResults.set(value, null)
       const hydrate = async () => {
         process(
           value,
           key,
           parent,
           cbparent,
-          syncify(
-            await /** @type {any} */ (
-              typeof value === "function" ? /** @type {any} */ (value)() : value
-            ),
+          walk(
+            await (typeof value === "function" ? value() : value),
             key,
             parent,
             cbparent,
@@ -146,35 +167,30 @@ export const syncify = (
         )
       }
       hydrate()
-      return /** @type {any} */ (null)
+      return null
     }
     if (typeof value === "function") {
       // check for eventlisteners or internal functions
       // TODO: Have some sort of way to pass functions to web components, check for - in parent tag name
       if (
         (key[0] === "o" && key[1] === "n") ||
-        (key === "r" && parent?.isSkruvDom === true) ||
+        (key === "r" && parent.isSkruvDom === true) ||
         key === "skruvAfterCreate"
       ) {
         // Kept as-is; Syncified<T> maps these keys to their original type
-        return /** @type {any} */ (value)
+        return value
       }
-      const newValue = syncify(
-        /** @type {any} */ (value)(),
-        key,
-        parent,
-        cbparent,
-        false,
-      )
-      generatorResults.set(/** @type {any} */ (value), newValue)
+      const newValue = walk(value(), key, parent, cbparent, false)
+      generatorResults.set(value, newValue)
       return newValue
     }
   }
-  if (typeof value === "object") {
-    /** @type {any} */
+  if (isRecord(value)) {
+    /** @type {Container} */
     let newVal = {}
+    /** @type {Rerenderable | null} */
     let cb = newVal
-    if (/** @type {any} */ (value).isSkruvDom === true) {
+    if (value.isSkruvDom === true) {
       newVal.r = () => {
         if ((hydrating && !waitingGens.size) || !hydrating) {
           hydrationResolve()
@@ -185,7 +201,8 @@ export const syncify = (
       cb = cbparent
     }
     if (Array.isArray(value)) {
-      newVal = []
+      // Written into by index like any other container
+      newVal = /** @type {Container} */ (/** @type {unknown} */ ([]))
     }
     // Object with dummy default rerender callback
     for (const key in value) {
@@ -193,23 +210,13 @@ export const syncify = (
       // reconciliation can match nodes across yields (deep copying them
       // would create a new key object on every pass). Key objects must
       // only contain plain identity data (no promises/generators).
-      const skruvKeyValue = /** @type {any} */ (value)[key]
-      if (
-        key === "skruvKey" &&
-        typeof skruvKeyValue === "object" &&
-        skruvKeyValue !== null
-      ) {
-        newVal[key] = skruvKeyValue
+      const child = value[key]
+      if (key === "skruvKey" && isRecord(child)) {
+        newVal[key] = child
         continue
       }
-      const partialNewVal = syncify(
-        /** @type {any} */ (value)[key],
-        key,
-        newVal,
-        cb,
-        false,
-      )
-      if (partialNewVal !== null || /** @type {any} */ (value)[key] === null) {
+      const partialNewVal = walk(child, key, newVal, cb, false)
+      if (partialNewVal !== null || child === null) {
         newVal[key] = partialNewVal
       }
     }
@@ -220,5 +227,29 @@ export const syncify = (
     return newVal
   }
   // Remaining values (undefined, bigint, symbol, root-level functions) are kept
-  return /** @type {any} */ (value)
+  return value
 }
+
+/**
+ * Resolve every async part of `value` (promises, async iterables, functions)
+ * into a plain copy. Async parts are `null` until they resolve, then the copy is
+ * updated in place and the nearest `r` callback re-renders.
+ * @template T
+ * @param {T} value
+ * @param {string | null} [key] internal: the key `value` is stored under
+ * @param {Container | null} [parent] internal: the copy `value` is written into
+ * @param {Rerenderable | null} [cbparent] internal: what re-renders on updates
+ * @param {boolean} [root] internal: false for nested calls
+ * @returns {import("../utilityTypes.js").Syncified<T>}
+ */
+export const syncify = (
+  value,
+  key = null,
+  parent = null,
+  cbparent = null,
+  root = true,
+) =>
+  // walk mirrors Syncified<T> at runtime; TS cannot follow it through `unknown`
+  /** @type {import("../utilityTypes.js").Syncified<T>} */ (
+    walk(value, key, parent, cbparent, root)
+  )

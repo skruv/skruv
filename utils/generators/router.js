@@ -1,4 +1,10 @@
 import { fetchGenerator } from "./fetcher.js"
+
+/**
+ * A matched route, as returned by `rpc/route_match` (`{ data }` rows), plus
+ * the path arguments and query parameters of the current URL.
+ * @typedef {{ path: string, arguments?: Record<string, string>, query?: Record<string, string> }} RouteState
+ */
 /**
  * @param {{url: string, getGenerator: (arg: string) => string}} state
  */
@@ -22,7 +28,10 @@ export default async function* router(state) {
     }
     const queryUrl = new URL(res.request.url, state.url)
     const url = new URL(queryUrl.searchParams.get("q") || "")
-    const routeState = res.body[0].data
+    // Rows from the route table: trusted to have the RouteState shape
+    const routeState = /** @type {RouteState} */ (
+      /** @type {{ data: unknown }} */ (res.body[0]).data
+    )
 
     // Handle routing arguments in path
     const pathsplit = url.pathname.split("/")
@@ -44,10 +53,12 @@ export default async function* router(state) {
       {},
     )
 
-    routeState.query = {}
+    /** @type {Record<string, string>} */
+    const query = {}
     url.searchParams.forEach((value, key) => {
-      routeState.query[key] = value
+      query[key] = value
     })
+    routeState.query = query
 
     yield routeState
   }

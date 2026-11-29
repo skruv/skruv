@@ -76,7 +76,7 @@ const prefixed = {
  * direct parent cannot see an ancestor being removed: the detached subtree is
  * still internally consistent, so its async components would keep re-rendering
  * into it forever. Where that does not apply (a container that is not in a
- * document, minidom/SSR without `isConnected`) the direct-parent check stays.
+ * document) the direct-parent check stays.
  * @param {Node | null} node
  * @param {Node} parent
  * @returns {() => boolean}

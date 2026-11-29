@@ -34,3 +34,27 @@ export const rejected = [
   // @ts-expect-error: event types apply
   <div onclick={(e) => e.nope} />,
 ]
+
+export const children = [
+  <div>
+    {"text"} {1} {false && <p />} {null} {undefined}
+    {[<p>a</p>, ["nested", <span />]]}
+    {async () => <p>later</p>}
+    {Promise.resolve("later")}
+    {Clock}
+  </div>,
+  <p>
+    {[1, 2].map((n) => (
+      <span>{n}</span>
+    ))}
+  </p>,
+]
+
+export const childErrors = [
+  // @ts-expect-error: plain objects are not renderable children
+  <div>{{ a: 1 }}</div>,
+  // @ts-expect-error: symbols are not renderable children
+  <div>{Symbol("s")}</div>,
+  // @ts-expect-error: nor are objects nested in lists
+  <div>{[<p />, new Date()]}</div>,
+]

@@ -116,8 +116,13 @@ export declare class Element {
      * @param {Event} event
      */
     dispatchEvent(event: Event): void;
-    /** @param {Element} _node */
-    contains(_node: Element): boolean;
+    /**
+     * Inclusive, like the DOM: a node contains itself and its descendants.
+     * @param {Element | null} node
+     */
+    contains(node: Element | null): boolean;
+    /** Whether the node is inside a document (its root is a minidom document node). */
+    get isConnected(): boolean;
     /** @returns {Element} */
     cloneNode(): Element;
     get children(): Element[];

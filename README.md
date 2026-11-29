@@ -259,8 +259,11 @@ Set `jsxImportSource` in `tsconfig.json`:
   React names (`className`, `htmlFor`, `onClick`, `strokeWidth`) and converts
   them. With `skruv/react`, `onChange` listens for `input`, as in React.
 - Attributes, event handlers and component props are type-checked, and JSX
-  expressions are typed as skruv content (`JSX.Element`). The children of HTML
-  elements are not checked in JSX yet.
+  expressions are typed as skruv content (`JSX.Element`). Children are checked
+  to be renderable (no plain objects or symbols), but not against the element's
+  content model: every JSX expression has the same type, whatever its tag.
+  Type a component's `children` prop as `JSXChildren` (from
+  `skruv/utilityTypes`) to pass it on to an element.
 - Function components are called with `(props, children)`.
 - Build with `skruv-bundle index.tsx index.min.js` (`skruv-bundle-react` for
   React names). The `tsconfig.json` setting takes precedence over the

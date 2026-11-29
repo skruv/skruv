@@ -1,3 +1,16 @@
+/**
+ * Anything with an optional re-render callback: a syncified vnode, or the
+ * nearest one above a plain object/array.
+ * @typedef {{ r?: () => boolean }} Rerenderable
+ */
+/**
+ * A syncified object or array that async results are written into by key.
+ * @typedef {Record<string, unknown>} Container
+ */
+export type Rerenderable = {
+    r?: () => boolean;
+};
+export type Container = Record<string, unknown>;
 export declare let hydrationPromise: Promise<any>;
 export declare const reset: () => void;
 /**
@@ -6,9 +19,10 @@ export declare const reset: () => void;
  * updated in place and the nearest `r` callback re-renders.
  * @template T
  * @param {T} value
- * @param {any} key
- * @param {any} parent
- * @param {any} cbparent
+ * @param {string | null} [key] internal: the key `value` is stored under
+ * @param {Container | null} [parent] internal: the copy `value` is written into
+ * @param {Rerenderable | null} [cbparent] internal: what re-renders on updates
+ * @param {boolean} [root] internal: false for nested calls
  * @returns {import("../utilityTypes.js").Syncified<T>}
  */
-export declare const syncify: <T>(value: T, key?: any, parent?: any, cbparent?: any, root?: boolean) => import("../utilityTypes.js").Syncified<T>;
+export declare const syncify: <T>(value: T, key?: string | null, parent?: Container | null, cbparent?: Rerenderable | null, root?: boolean) => import("../utilityTypes.js").Syncified<T>;

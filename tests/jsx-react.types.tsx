@@ -25,3 +25,9 @@ export const rejected = [
   // @ts-expect-error: attribute value types still apply
   <circle strokeWidth={{}} />,
 ]
+
+export const reactChildren = [
+  <div>{["text", 1, null, <p />]}</div>,
+  // @ts-expect-error: plain objects are not renderable children
+  <div>{{ a: 1 }}</div>,
+]

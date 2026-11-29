@@ -268,6 +268,10 @@ type ReactAttributes<A> = A extends readonly unknown[] | AsyncIterable<unknown> 
 export declare namespace JSX {
     type Element = SkruvJSX.Element;
     type ElementType = SkruvJSX.ElementType;
+    /** The prop JSX children are passed in, so TypeScript checks them against its type. */
+    interface ElementChildrenAttribute {
+        children: unknown;
+    }
     type IntrinsicElements = {
         [K in keyof SkruvJSX.IntrinsicElements]: K extends `${string}-${string}` ? SkruvJSX.IntrinsicElements[K] : ReactAttributes<SkruvJSX.IntrinsicElements[K]>;
     };
