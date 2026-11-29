@@ -26,7 +26,6 @@
     "tests/jsx.test.js",
     "tests/prefixed.test.js",
     "node_modules",
-    "sub-packages",
     "examples/todo/*"
   ]
 }

@@ -30,22 +30,6 @@ its `reactMappings` table, so new skruv element types reach both. Tests:
 types, checked by the root `tsc`. `tests/liten.test.js` covers `e`; `r()` needs a
 real DOM, which minidom does not provide.
 
-## Sub-packages
-
-`sub-packages/` holds `@skruv/jsx`, `@skruv/jsx-react` and `@skruv/liten`, now
-deprecated one-line re-exports of `skruv/jsx-runtime`, `skruv/react/jsx-runtime`
-and `skruv/liten`, so old configs and imports keep working. They are npm
-workspaces; their `tsconfig.json` only type-checks the re-export (no emit,
-`skipLibCheck` off), as part of `typecheck`.
-
-Publishing: publish skruv first (they need `skruv@^0.8.0`), then each package
-with `npm publish -w sub-packages/<name>` (check with `npm pack --dry-run -w
-sub-packages/<name>` first). Then mark them deprecated, e.g.
-`npm deprecate @skruv/jsx "Use \"jsxImportSource\": \"skruv\" (the runtime ships with skruv 0.8+)"`,
-`@skruv/jsx-react` with `skruv/react` and `@skruv/liten` with `import … from "skruv/liten"`.
-They should not need further releases. Publishing skruv itself (`npm publish` at
-the root) leaves `sub-packages/` out (see `.npmignore`).
-
 ## Open issues
 
 - [ ] Teardown is lazy (on the component's next wake), and under minidom (no
