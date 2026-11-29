@@ -13,6 +13,18 @@
 - Keep the core small: `pre-release` prints the size of `skruv.min.js`
   (raw, gzip and brotli). Mention the before/after size when changing `skruv.js`.
 
+## Open issues
+
+- [ ] Swapping between two elements with the same tag reuses the DOM element, so
+      an async component that rendered into it is not seen as removed: it is not
+      cleaned up, and its next yield re-renders stale content over the new
+      content. Liveness is checked per DOM node, not per vnode. Workaround: a
+      `skruvKey` on the component's element (see README, Component lifecycle).
+- [ ] Teardown is lazy (on the component's next wake) and never happens under
+      minidom (no `isConnected`). Possible fix: a `skruvOnRemove` hook in
+      `render` plus an `AbortSignal` passed to async components, and a helper
+      that closes a state subscription when the signal aborts.
+
 ## TODO
 
 - [ ] Add template repo
