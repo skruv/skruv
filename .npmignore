@@ -1,5 +1,0 @@
-# npm uses this instead of .gitignore when packing
-*.gz
-*.br
-# Published separately (npm publish -w sub-packages/<name>)
-sub-packages/
