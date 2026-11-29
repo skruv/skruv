@@ -49,8 +49,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
-    "@skruv/jsx": "^0.1.1",
-    "@skruv/jsx-react": "^0.1.1",
     "@types/node": "^26.6.11",
     "esbuild-wasm": "^0.25.10",
     "typescript": "^7.0.2"
@@ -70,5 +68,10 @@
     "esbuild-wasm": {
       "optional": true
     }
+  },
+  "dependencies": {
+    "@skruv/liten": "^0.0.4",
+    "@skruv/jsx": "^0.1.2",
+    "@skruv/jsx-react": "^0.1.2"
   }
 }
