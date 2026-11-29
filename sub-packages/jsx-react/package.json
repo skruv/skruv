@@ -1,0 +1,47 @@
+{
+  "name": "@skruv/jsx-react",
+  "version": "0.2.0",
+  "description": "Deprecated: the skruv JSX runtime now ships with skruv itself (\"jsxImportSource\": \"skruv/react\"). This package re-exports it.",
+  "keywords": [
+    "skruv",
+    "jsx",
+    "react"
+  ],
+  "bugs": {
+    "url": "https://github.com/skruv/skruv/issues",
+    "email": "skruv@richter.id"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skruv/skruv.git",
+    "directory": "sub-packages/jsx-react"
+  },
+  "license": "MIT",
+  "author": "Svante Richter",
+  "type": "module",
+  "exports": {
+    "./jsx-runtime": {
+      "types": "./jsx-runtime.d.ts",
+      "default": "./jsx-runtime.js"
+    },
+    "./jsx-dev-runtime": {
+      "types": "./jsx-runtime.d.ts",
+      "default": "./jsx-runtime.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "jsx-runtime.js",
+    "jsx-runtime.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "skruv": "^0.8.0"
+  },
+  "peerDependenciesMeta": {
+    "skruv": {
+      "optional": true
+    }
+  }
+}

@@ -39,7 +39,7 @@ const SSEPlugin = {
     sourcemap: "inline",
     entryPoints: [input],
     jsx: "automatic",
-    jsxImportSource: "@skruv/jsx",
+    jsxImportSource: "skruv",
     banner: {
       js: ' (() => new EventSource("/_skruv_sse_reload").addEventListener("reload", () => { location.reload() }))();',
     },

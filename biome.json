@@ -5,6 +5,11 @@
       "**",
       "!**/*.min.js",
       "!**/*.ts",
+      "utils/jsx-runtime.ts",
+      "utils/jsx-react-runtime.ts",
+      "!utils/jsx-runtime.js",
+      "!utils/jsx-react-runtime.js",
+      "!**/*.d.ts",
       "!**/cssom.js",
       "!**/cssom.test.js",
       "!**/*.html",
@@ -18,5 +23,15 @@
     "formatter": {
       "semicolons": "asNeeded"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["tests/*.types.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": "off"
+        }
+      }
+    }
+  ]
 }

@@ -21,7 +21,7 @@ if (!input || !output) {
     sourcemap: "linked",
     entryPoints: [input],
     jsx: "automatic",
-    jsxImportSource: "@skruv/jsx-react",
+    jsxImportSource: "skruv/react",
     define: {
       ...JSON.parse(process.env.BUILD_DEFINES || "{}"),
     },

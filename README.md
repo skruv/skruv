@@ -26,7 +26,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
   - SSR/SSG without jsdom/puppeteer (`minidom.js`)
   - CSS scoping (`css.js`) (will be replaced with the native <https://caniuse.com/css-cascade-scope> when browsers support it)
   - Small async-generator helpers: loaders, combining, timers (`utils/generators/`)
-  - JSX (via `@skruv/jsx` or `@skruv/jsx-react`)
+  - JSX, with HTML or React-style attribute names (`skruv/jsx-runtime`, `skruv/react/jsx-runtime`)
   - Bundling/minification (`bundle.js`, requires esbuild)
 
 ## Examples
@@ -702,8 +702,8 @@ and form `reset()`) and serializes the DOM to HTML.
 
 ### Other packages
 
-- [@skruv/jsx](https://www.npmjs.com/package/@skruv/jsx): the default JSX runtime
-- [@skruv/jsx-react](https://www.npmjs.com/package/@skruv/jsx-react): the same, with React-style attribute names (`className`, `onClick`, …)
+- [liten](./liten) (`skruv/liten`): a much smaller (~0.5 kB) DOM abstraction in the same spirit, without async components or SSR. It ships with skruv, but is its own renderer with its own API.
+- `@skruv/jsx`, `@skruv/jsx-react` and `@skruv/liten` are deprecated: they now ship with skruv (see [JSX](#jsx) and liten above). Their last versions re-export skruv's, so existing configs and imports keep working.
 
 ## Reactive apps
 
@@ -781,14 +781,40 @@ render(
 
 {% include_relative examples/jsx/index.md %}
 
-Compile with the included bundler, which also handles http imports and css
-template minification: `skruv-bundle index.tsx index.min.js` (this repo:
-`npm run build-jsx`). With plain esbuild:
-`esbuild --sourcemap --bundle --minify --format=esm --jsx-import-source=@skruv/jsx --jsx=automatic index.tsx --outfile=index.min.js`.
+skruv ships two JSX runtimes; pick one with `jsxImportSource`:
 
-By default skruv JSX mimics plain HTML attribute names. For React-style names
-(`onClick`, `className`, …) install `@skruv/jsx-react` and use it as the
-`--jsx-import-source` (or use `skruv-bundle-react`).
+| `jsxImportSource` | Attribute names                                                                 |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `skruv`           | plain HTML/SVG/MathML names: `class`, `for`, `onclick`, `stroke-width`          |
+| `skruv/react`     | React-style names: `className`, `htmlFor`, `onClick`, `strokeWidth`, `readOnly` |
+
+```json
+{ "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "skruv" } }
+```
+
+- Both are typed from skruv's element types: attributes and their values, and
+  event handlers (`e.currentTarget` is the element). The React runtime's types
+  are skruv's with every attribute renamed by the same table the runtime
+  converts with. `onChange` is `oninput`, like React. Children are not checked
+  in JSX yet.
+- Custom elements (any tag with a dash) are typed and their attributes are
+  passed through unchanged with both runtimes.
+- Function components are called with `(props, children)`; with the React
+  runtime their props are not converted.
+- A file can pick the other runtime with a `/** @jsxImportSource skruv/react */`
+  comment at the top.
+- The React runtime adds its name table (about 10 kB unminified) to your bundle;
+  the plain one is tiny.
+
+Compile with the included bundler, which also handles http imports and css
+template minification: `skruv-bundle index.tsx index.min.js` (React names:
+`skruv-bundle-react`; this repo: `npm run build-jsx`). With plain esbuild:
+`esbuild --sourcemap --bundle --minify --format=esm --jsx-import-source=skruv --jsx=automatic index.tsx --outfile=index.min.js`.
+**A `jsxImportSource` in your `tsconfig.json` takes precedence over esbuild's
+flag** (and over the bundlers' setting), so set it there.
+
+Coming from `@skruv/jsx` or `@skruv/jsx-react`: change `jsxImportSource` to
+`skruv` or `skruv/react` and uninstall the old package.
 
 ```tsx
 import { render } from "skruv"
