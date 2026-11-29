@@ -1,2 +1,8 @@
 export default _default;
-declare function _default(/** @type {string|URL} */ url: string | URL, /** @type {string} */ type: string): AsyncGenerator<void[], any, any>;
+/**
+ * Yields the JSON-parsed data of every `type` event on the EventSource at `url`.
+ * @param {string|URL} url
+ * @param {string} type
+ * @returns {AsyncGenerator<unknown>}
+ */
+declare function _default(url: string | URL, type: string): AsyncGenerator<unknown>;

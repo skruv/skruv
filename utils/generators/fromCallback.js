@@ -1,15 +1,17 @@
 /**
+ * Turns a callback-style source into an async generator: `setupFunc` is called
+ * once with a callback, and every value passed to it is yielded.
  * @template T
- * @param {(value: (value: T[]) => void) => T} setupFunc
- * @returns {AsyncGenerator<T[]>}
+ * @param {(callback: (value: T) => void) => void} setupFunc
+ * @returns {AsyncGenerator<T>}
  */
 const fromCallback = async function* (setupFunc) {
-  /** @type {(value: T[]) => void} */
+  /** @type {(value: T) => void} */
   let _resolver
   // we use a middleman function to be able to replace the resolver
-  /** @type {(value: T[]) => void} */
-  const resolver = (...args) => _resolver(...args)
-  /** @type {Promise<T[]>} */
+  /** @type {(value: T) => void} */
+  const resolver = (value) => _resolver(value)
+  /** @type {Promise<T>} */
   let promise = new Promise((resolve) => {
     _resolver = resolve
   })

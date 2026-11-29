@@ -114,12 +114,8 @@ export declare class Comment extends Element {
     constructor(data?: string);
 }
 export declare class Location extends URL {
-    get ancestorOrigins(): {
-        length: number;
-        item: () => null;
-        contains: () => boolean;
-        [Symbol.iterator]: () => Generator<never, void, unknown>;
-    };
+    /** @returns {DOMStringList} */
+    get ancestorOrigins(): DOMStringList;
     /** @param {string|URL} url */
     assign(url: string | URL): void;
     reload(): void;
@@ -139,6 +135,13 @@ export declare class EventSource {
     close(): void;
 }
 export declare const reset: () => void;
+/**
+ * The root element of the current minidom document. `globalThis.document` is
+ * typed as the browser DOM; this returns the same element typed as a minidom
+ * element, e.g. for passing to `toHTML`.
+ * @returns {HTMLElement}
+ */
+export declare const getDocumentElement: () => HTMLElement;
 export declare const getContext: () => {
     document: {
         /** @type {HTMLElement?} */

@@ -6,12 +6,14 @@ const mathmlNS = "http://www.w3.org/1998/Math/MathML"
 const atomNS = "http://www.w3.org/2005/Atom"
 const sitemapNS = "https://www.sitemaps.org/schemas/sitemap/0.9"
 
-// CSSOM polyfill
-globalThis.CSSOM = cssom
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.CSSMediaRule = cssom.CSSMediaRule
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.CSSStyleRule = cssom.CSSStyleRule
+// CSSOM polyfill. Like the other globals below, these are installed with
+// Object.assign: minidom deliberately replaces the browser globals with its own,
+// structurally different, implementations.
+Object.assign(globalThis, {
+  CSSOM: cssom,
+  CSSMediaRule: cssom.CSSMediaRule,
+  CSSStyleRule: cssom.CSSStyleRule,
+})
 
 // Minimal, naive DOM implementation. Enough for skruv
 const document = {
@@ -287,12 +289,13 @@ export class Comment extends Element {
 }
 
 export class Location extends URL {
+  /** @returns {DOMStringList} */
   get ancestorOrigins() {
     return {
       length: 0,
       item: () => null,
       contains: () => false,
-      [Symbol.iterator]: function* () {},
+      [Symbol.iterator]: () => /** @type {string[]} */ ([]).values(),
     }
   }
 
@@ -308,26 +311,18 @@ export class Location extends URL {
   }
 }
 
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.Location = Location
-
 // Global MiniDOM classes for use in instanceof
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.Element = Element
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.HTMLOptionElement = HTMLOptionElement
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.HTMLInputElement = HTMLInputElement
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.SVGElement = SVGElement
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.HTMLElement = HTMLElement
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.MathMLElement = MathMLElement
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.Text = Text
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.Comment = Comment
+Object.assign(globalThis, {
+  Location,
+  Element,
+  HTMLOptionElement,
+  HTMLInputElement,
+  SVGElement,
+  HTMLElement,
+  MathMLElement,
+  Text,
+  Comment,
+})
 
 // Minimal FormData that understands minidom form elements: it collects the
 // values of named input/textarea/select descendants from their properties
@@ -459,8 +454,7 @@ const MiniFormData = class FormData {
     return this.entries()
   }
 }
-// @ts-expect-error: Type confusion between polyfilled and real FormData
-globalThis.FormData = MiniFormData
+Object.assign(globalThis, { FormData: MiniFormData })
 
 // global variable to indicate that we are in an SSR setting
 globalThis.isSkruvSSR = true
@@ -480,8 +474,7 @@ export class EventSource {
   addEventListener() {}
   close() {}
 }
-// @ts-expect-error: Type confusion between polyfilled and real elements
-globalThis.EventSource = EventSource
+Object.assign(globalThis, { EventSource })
 
 if (!globalThis?.addEventListener) {
   globalThis.addEventListener = () => {}
@@ -494,10 +487,22 @@ export const reset = () => {
   documentElement.parentNode = rootElement
   rootElement.childNodes = [documentElement]
   document.documentElement = documentElement
-  // @ts-expect-error: Type confusion between polyfilled and real elements
-  globalThis.document = document
+  Object.assign(globalThis, { document })
 }
 reset()
+
+/**
+ * The root element of the current minidom document. `globalThis.document` is
+ * typed as the browser DOM; this returns the same element typed as a minidom
+ * element, e.g. for passing to `toHTML`.
+ * @returns {HTMLElement}
+ */
+export const getDocumentElement = () => {
+  if (!document.documentElement) {
+    throw new Error("minidom: the document has no root element")
+  }
+  return document.documentElement
+}
 
 export const getContext = () => {
   const _document = { ...document }

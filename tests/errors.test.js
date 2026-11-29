@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { elementFactory, render } from "../skruv.js"
 import wait from "../utils/generators/waitPromise.js"
-import { HTMLElement } from "../utils/minidom.js"
+import "../utils/minidom.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, syncify } from "../utils/syncify.js"
 
@@ -47,6 +47,9 @@ test("errors", async () => {
     '<!DOCTYPE html><html><body><div class="error">Oh no!</div></body></html>',
   )
   assert.throws(() => {
-    render(html(), new HTMLElement())
+    render(
+      html(),
+      document.createElementNS("http://www.w3.org/1999/xhtml", "div"),
+    )
   })
 })
