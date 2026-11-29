@@ -56,6 +56,23 @@ const prefixed = {
   atomSource: ["source", "http://www.w3.org/2005/Atom"],
 }
 /**
+ * Builds the liveness check behind a node's `r` callback: is `node`, rendered
+ * into `parent`, still part of the page?
+ *
+ * Inside a live document that means "still connected". Checking only the
+ * direct parent cannot see an ancestor being removed: the detached subtree is
+ * still internally consistent, so its async components would keep re-rendering
+ * into it forever. Where that does not apply (a container that is not in a
+ * document, minidom/SSR without `isConnected`) the direct-parent check stays.
+ * @param {any} node
+ * @param {any} parent
+ * @returns {() => boolean}
+ */
+const stillRendered = (node, parent) =>
+  node?.isConnected === true
+    ? () => node.isConnected
+    : () => parent.contains(node)
+/**
  * The current value may be a vnode, a string/number text node, or a boolean.
  * It is handled dynamically (its `t`, `c`, `r` properties are read at
  * runtime), so it is typed as `any` rather than the `Vnode` union, which
@@ -89,9 +106,9 @@ export const render = (
     current?.t?.toLowerCase() === "skruvtext" &&
     current?.c?.[0]
   ) {
+    const rendered = stillRendered(currentNode, parentNode)
     current.r = () => {
-      // @ts-expect-error: minidom elements are not DOM Nodes
-      if (!currentNode || !parentNode.contains(currentNode)) {
+      if (!currentNode || !rendered()) {
         return false
       }
       render(current, currentNode, parentNode, ns)
@@ -156,9 +173,9 @@ export const render = (
     return
   }
   if (current.r) {
+    const rendered = stillRendered(currentNode, parentNode)
     current.r = () => {
-      // @ts-expect-error: minidom elements are not DOM Nodes
-      if (!currentNode || !parentNode.contains(currentNode)) {
+      if (!currentNode || !rendered()) {
         return false
       }
       render(current, currentNode, parentNode, ns)
