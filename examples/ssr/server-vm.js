@@ -27,7 +27,6 @@
  * Usage:
  *   PORT=8080 node --experimental-vm-modules server-vm.js ./index.min.js
  *
- * Node only (deno has no node:vm). Compression, asset caching and database
  * layers of a production server plug *around* this file, not into it.
  */
 import { readFile } from "node:fs/promises"

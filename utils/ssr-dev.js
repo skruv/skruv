@@ -8,17 +8,12 @@ import esbuild from "esbuild-wasm"
 import httpPlugin from "./esbuildHttpPlugin.js"
 import { reset, toHTML } from "./minidom.js"
 
-// This file is meant to work with both node and deno
-const input = globalThis?.process?.argv?.[2] || globalThis?.Deno?.args?.[0]
-const output = globalThis?.process?.argv?.[3] || globalThis?.Deno?.args?.[1]
+const input = globalThis?.process?.argv?.[2]
+const output = globalThis?.process?.argv?.[3]
 
 if (!input || !output) {
   console.error("please supply one input file and one output path")
-  if (globalThis?.process) {
-    globalThis.process.exit(1)
-  } else if (globalThis?.Deno) {
-    globalThis.Deno.exit(1)
-  }
+  globalThis.process.exit(1)
 }
 
 /** @type {Array<Function>} */

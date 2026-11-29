@@ -46,14 +46,13 @@ section at the bottom.
      a long-lived server serving a reactive app — see below.
    - `skruv-ssr-dev ./index.ts index.min.js` — same, plus rebuild-on-change and
      live reload.
-   - `deno-ssr.js` — the deno equivalent (Deno.serve + the same steps).
    - `skruv-ssg 'https://skruv.io/' index.min.js index.html` — no server at all:
      render once to a static file (this is how the checked-in `index.html` was
      produced).
 
 ## The flow, step by step
 
-**Server side** (node/deno, `minidom` imported → `globalThis.isSkruvSSR = true`):
+**Server side** (`minidom` imported → `globalThis.isSkruvSSR = true`):
 
 1. The module runs: `createState` builds the state, the tree is created, `syncify`
    starts all async children, `doRender` waits for `hydrationPromise` (every async
@@ -137,7 +136,6 @@ initial state, in ~2–3 ms per request.
 - The bundle must be **self-contained** (no import statements): the server's
   linker throws on any import. `index.min.js` (built with `skruv-bundle`,
   `npm run build-ssr`) satisfies this.
-- Node only — deno has no `node:vm`.
 - If the page only ever renders once (no reactive state), `skruv-ssr` is
   already leak-free for it: the per-request re-import is enough and there is
   no subscription to leak.

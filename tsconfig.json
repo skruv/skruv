@@ -24,7 +24,6 @@
     "examples/jsx/index.min.js",
     "tests/jsx.test.js",
     "tests/prefixed.test.js",
-    "examples/ssr/deno-ssr.js",
     "node_modules",
     "examples/todo/*"
   ]
