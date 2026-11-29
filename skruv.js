@@ -42,6 +42,13 @@ const getKey = (key) => {
 const oldKeys = new WeakMap()
 /** @type {WeakMap<Node, Record<string, unknown>>} */
 const attributesMap = new WeakMap()
+/**
+ * Element -> the vnode that last rendered into it. When a parent re-renders a
+ * different vnode into the same element (same tag), the old vnode no longer
+ * owns it, so its async children stop instead of re-rendering stale content.
+ * @type {WeakMap<Node, object>}
+ */
+const owners = new WeakMap()
 /** @type {Record<string, Element>} */
 const domCache = {}
 /**
@@ -195,10 +202,11 @@ export const render = (
   // Text vnodes returned above; for anything else currentNode now is (or was
   // just replaced by) an element matching the tag.
   const el = /** @type {Element} */ (currentNode)
+  owners.set(el, current)
   if (current.r) {
     const rendered = stillRendered(el, parentNode)
     current.r = () => {
-      if (!rendered()) {
+      if (owners.get(el) !== current || !rendered()) {
         return false
       }
       render(current, el, parentNode, ns)

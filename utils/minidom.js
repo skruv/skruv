@@ -30,6 +30,11 @@ const document = {
    */
   createTextNode: (data) => new Text(data),
   /**
+   * @param {string} nodeName
+   * @returns {HTMLElement}
+   */
+  createElement: (nodeName) => new HTMLElement(nodeName),
+  /**
    * @param {typeof htmlNS|typeof svgNS|typeof mathmlNS} ns
    * @param {string} nodeName
    * @returns {Element}
@@ -129,6 +134,64 @@ export class Element {
     this.childNodes = []
   }
 
+  hasChildNodes() {
+    return this.childNodes.length > 0
+  }
+
+  /** @param {...(Element | string)} nodes */
+  append(...nodes) {
+    for (const node of nodes) {
+      this.appendChild(typeof node === "string" ? new Text(node) : node)
+    }
+  }
+
+  /** @param {Element | string} node */
+  replaceWith(node) {
+    this.parentNode?.replaceChild(
+      typeof node === "string" ? new Text(node) : node,
+      this,
+    )
+  }
+
+  remove() {
+    this.parentNode?.removeChild(this)
+  }
+
+  /** @returns {Element | null} */
+  get lastChild() {
+    return this.childNodes.at(-1) ?? null
+  }
+
+  /** @returns {Element | null} */
+  get lastElementChild() {
+    return this.children.at(-1) ?? null
+  }
+
+  /**
+   * The tag name; undefined for text and comment nodes, as in a browser.
+   * @returns {string | undefined}
+   */
+  get localName() {
+    return this instanceof Text || this instanceof Comment
+      ? undefined
+      : this.nodeName
+  }
+
+  /**
+   * The text of text and comment nodes; null for elements, as in a browser.
+   * @returns {string | null}
+   */
+  get nodeValue() {
+    return this instanceof Text || this instanceof Comment ? this.data : null
+  }
+
+  /** @param {string | null} value */
+  set nodeValue(value) {
+    if (this instanceof Text || this instanceof Comment) {
+      this.data = `${value}`
+    }
+  }
+
   /**
    * Reset form controls to their defaults: the attributes (checked, selected,
    * value) and, for a textarea, its text content.
@@ -209,16 +272,29 @@ export class Element {
     this.eventListeners[name].push(value)
   }
 
-  /** @param {Event} event */
+  /**
+   * Call the listeners for `event.type` with the event itself, so `type`,
+   * `detail` etc. are available, and `target`/`currentTarget` are set. Unlike
+   * a browser it always bubbles to the parent. Plain objects (`{ type: "click" }`)
+   * work too and get a no-op `preventDefault`.
+   * @param {Event} event
+   */
   dispatchEvent(event) {
-    if (this.eventListeners[event.type]) {
-      this.eventListeners[event.type].forEach((listener) => {
-        listener({
-          ...event,
-          currentTarget: this,
-          preventDefault: () => {},
-        })
+    if (!Object.hasOwn(event, "target")) {
+      Object.defineProperty(event, "target", {
+        value: this,
+        configurable: true,
       })
+    }
+    Object.defineProperty(event, "currentTarget", {
+      value: this,
+      configurable: true,
+    })
+    if (typeof event.preventDefault !== "function") {
+      Object.assign(event, { preventDefault: () => {} })
+    }
+    for (const listener of this.eventListeners[event.type] || []) {
+      listener(event)
     }
     if (this.parentNode) {
       this.parentNode.dispatchEvent(event)

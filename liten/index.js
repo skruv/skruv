@@ -54,6 +54,10 @@ export const r = (object, current = document.documentElement) => {
         }
       } else {
         current.removeAttribute(key)
+        // The attribute is only the default; the property is the live state
+        if (key === "checked" || key === "selected") {
+          el[key] = false
+        }
       }
     }
   }
@@ -86,16 +90,9 @@ export const r = (object, current = document.documentElement) => {
         r(c, p)
       }
     }
-    if (current.childNodes.length > object.c.length) {
-      const rg = document.createRange()
-      // Known bug: this indexes `children` (elements only) with a `childNodes`
-      // count, so trailing text nodes are not removed, and it throws when there
-      // is no element at that index (e.g. div("a", "b") -> div("a")).
-      rg.setStartBefore(
-        /** @type {Element} */ (current.children[object.c.length]),
-      )
-      rg.setEndAfter(/** @type {Element} */ (current.lastElementChild))
-      rg.deleteContents()
+    // Remove leftover child nodes (text or elements) from the end
+    while (current.childNodes.length > object.c.length) {
+      current.lastChild?.remove()
     }
   } else if (!object.c.length) {
     // No old children, no new children

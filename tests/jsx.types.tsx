@@ -1,5 +1,23 @@
 // Compile-time checks for the plain JSX runtime (`"jsxImportSource": "skruv"`, see tsconfig.json).
 
+const Greeting = (props: { name: string }) => <p>Hello {props.name}</p>
+const Clock = async function* () {
+  yield <time>now</time>
+}
+
+export const components = [
+  <Greeting name="world" />,
+  <Clock />,
+  <div>{[<p>a</p>, null, "text"]}</div>,
+]
+
+export const componentErrors = [
+  // @ts-expect-error: component props are checked
+  <Greeting name={1} />,
+  // @ts-expect-error: JSX expressions are typed (JSX.Element), not any
+  (<p />).nope,
+]
+
 export const valid = [
   <label class="l" for="i" onclick={(e) => e.currentTarget.htmlFor}>
     text

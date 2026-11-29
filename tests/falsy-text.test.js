@@ -16,7 +16,6 @@ test("0 and empty strings render as text; booleans, null and undefined render no
         p(0),
         p(""),
         p(false),
-        // @ts-expect-error: null is not a typed child, but renders nothing at runtime
         p(null),
         p(undefined),
         p(true),

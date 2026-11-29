@@ -266,6 +266,8 @@ type ReactAttributes<A> = A extends readonly unknown[] | AsyncIterable<unknown> 
     [K in keyof A as ReactName<K>]: A[K];
 };
 export declare namespace JSX {
+    type Element = SkruvJSX.Element;
+    type ElementType = SkruvJSX.ElementType;
     type IntrinsicElements = {
         [K in keyof SkruvJSX.IntrinsicElements]: K extends `${string}-${string}` ? SkruvJSX.IntrinsicElements[K] : ReactAttributes<SkruvJSX.IntrinsicElements[K]>;
     };

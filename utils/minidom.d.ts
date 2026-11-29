@@ -28,6 +28,11 @@ export declare class Element {
          */
         createTextNode: (data: string) => Text;
         /**
+         * @param {string} nodeName
+         * @returns {HTMLElement}
+         */
+        createElement: (nodeName: string) => HTMLElement;
+        /**
          * @param {typeof htmlNS|typeof svgNS|typeof mathmlNS} ns
          * @param {string} nodeName
          * @returns {Element}
@@ -56,6 +61,28 @@ export declare class Element {
      */
     insertBefore(newNode: Element, oldNode: Element): void;
     replaceChildren(): void;
+    hasChildNodes(): boolean;
+    /** @param {...(Element | string)} nodes */
+    append(...nodes: (Element | string)[]): void;
+    /** @param {Element | string} node */
+    replaceWith(node: Element | string): void;
+    remove(): void;
+    /** @returns {Element | null} */
+    get lastChild(): Element | null;
+    /** @returns {Element | null} */
+    get lastElementChild(): Element | null;
+    /**
+     * The tag name; undefined for text and comment nodes, as in a browser.
+     * @returns {string | undefined}
+     */
+    get localName(): string | undefined;
+    /**
+     * The text of text and comment nodes; null for elements, as in a browser.
+     * @returns {string | null}
+     */
+    get nodeValue(): string | null;
+    /** @param {string | null} value */
+    set nodeValue(value: string | null);
     /**
      * Reset form controls to their defaults: the attributes (checked, selected,
      * value) and, for a textarea, its text content.
@@ -81,7 +108,13 @@ export declare class Element {
      * @param {function} value
      */
     addEventListener(name: string | number, value: Function): void;
-    /** @param {Event} event */
+    /**
+     * Call the listeners for `event.type` with the event itself, so `type`,
+     * `detail` etc. are available, and `target`/`currentTarget` are set. Unlike
+     * a browser it always bubbles to the parent. Plain objects (`{ type: "click" }`)
+     * work too and get a no-op `preventDefault`.
+     * @param {Event} event
+     */
     dispatchEvent(event: Event): void;
     /** @param {Element} _node */
     contains(_node: Element): boolean;
@@ -155,6 +188,11 @@ export declare const getContext: () => {
          * @returns {Text}
          */
         createTextNode: (data: string) => Text;
+        /**
+         * @param {string} nodeName
+         * @returns {HTMLElement}
+         */
+        createElement: (nodeName: string) => HTMLElement;
         /**
          * @param {typeof htmlNS|typeof svgNS|typeof mathmlNS} ns
          * @param {string} nodeName

@@ -1,2 +1,4 @@
-export declare const valid: any[];
-export declare const rejected: any[];
+export declare const components: import("../utils/jsx-runtime.js").JSX.Element[];
+export declare const componentErrors: any[];
+export declare const valid: import("../utils/jsx-runtime.js").JSX.Element[];
+export declare const rejected: import("../utils/jsx-runtime.js").JSX.Element[];

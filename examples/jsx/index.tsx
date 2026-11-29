@@ -6,7 +6,7 @@ const styles = /* css */ `
     background: #0f0f0f;
   }
 `
-const Component = (props: Record<string, string>) => (
+const Component = (props: { a: string; children?: unknown }) => (
   <div data-label={props.a}>{props.children}</div>
 )
 

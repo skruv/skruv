@@ -164,11 +164,9 @@ There is no mount/unmount API.
 
 - For setup, use `skruvAfterCreate`. For cleanup, an async generator component
   can use `try { … } finally { … }`: it is stopped at its next update after its
-  element has been removed. A generator that is never updated again is not
-  stopped, and under minidom (SSR, tests) components are never stopped.
-- Known issue: if a component's element is replaced by another element with the
-  same tag, the element is reused and the old component keeps running and can
-  overwrite the new content. Give its element a `skruvKey` or a different tag.
+  element has been removed or replaced by other content. A generator that is
+  never updated again is not stopped. Under minidom (SSR, tests) only
+  replacement is detected, not removal.
 - For exact connect/disconnect callbacks, use a custom element
   (`connectedCallback`/`disconnectedCallback`).
 
@@ -253,7 +251,9 @@ Set `jsxImportSource` in `tsconfig.json`:
 - `skruv` uses HTML names (`class`, `for`, `onclick`); `skruv/react` uses
   React names (`className`, `htmlFor`, `onClick`, `strokeWidth`) and converts
   them. With `skruv/react`, `onChange` listens for `input`, as in React.
-- Attributes and event handlers are type-checked; children are not yet.
+- Attributes, event handlers and component props are type-checked, and JSX
+  expressions are typed as skruv content (`JSX.Element`). The children of HTML
+  elements are not checked in JSX yet.
 - Function components are called with `(props, children)`.
 - Build with `skruv-bundle index.tsx index.min.js` (`skruv-bundle-react` for
   React names). The `tsconfig.json` setting takes precedence over the
@@ -286,8 +286,9 @@ import it in Node.
   `skruvHeader` are collected in `headers`), `getDocumentElement()`, `reset()`
   for a new document and `Location`.
 - It is minimal: `querySelector` always returns `null`, elements have no
-  `.click()` (use `dispatchEvent`), and `FormData` and form `reset()` cover
-  inputs, textareas and selects only.
+  `.click()` (use `dispatchEvent`, which passes the event itself to handlers
+  and always bubbles), and `FormData` and form `reset()` cover inputs,
+  textareas and selects only.
 - Tests in this repo show the pattern: import minidom first,
   `render(syncify(tree))`, `await hydrationPromise`, then check
   `document.documentElement.innerHTML` (e.g. `tests/generator.test.js`).
