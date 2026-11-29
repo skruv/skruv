@@ -130,9 +130,8 @@ export class Element {
   }
 
   /**
-   * Reset form controls. Minidom has no separate "default value" state, so
-   * the attributes are the source of truth (like the value/defaultValue split
-   * in a real browser, collapsed to attributes only).
+   * Reset form controls to their defaults: the attributes (checked, selected,
+   * value) and, for a textarea, its text content.
    */
   reset() {
     if (this.nodeName !== "form") {
@@ -140,24 +139,28 @@ export class Element {
     }
     /** @param {any} node */
     const visit = (node) => {
-      if (node.nodeName === "input" || node.nodeName === "textarea") {
-        if (
-          node.attributes.type === "checkbox" ||
-          node.attributes.type === "radio"
-        ) {
-          node.checked =
-            node.attributes.checked !== undefined &&
-            node.attributes.checked !== "false"
+      const type = node.attributes.type
+      if (node.nodeName === "input") {
+        if (type === "checkbox" || type === "radio") {
+          // Boolean attribute: present means checked, whatever its value
+          node.checked = node.attributes.checked !== undefined
         } else {
           node.value = node.attributes.value ?? ""
         }
+      } else if (node.nodeName === "textarea") {
+        node.value = toText(node)
       } else if (node.nodeName === "select") {
-        for (const option of node.children || []) {
-          if (option.nodeName === "option") {
-            option.selected =
-              option.attributes.selected !== undefined &&
-              option.attributes.selected !== "false"
-          }
+        const options = optionsOf(node)
+        for (const option of options) {
+          option.selected = option.attributes.selected !== undefined
+        }
+        // A single select with nothing selected selects its first option
+        if (
+          node.attributes.multiple === undefined &&
+          options[0] &&
+          !options.some((o) => o.selected)
+        ) {
+          options[0].selected = true
         }
       }
       node.childNodes?.forEach(visit)
@@ -324,11 +327,53 @@ Object.assign(globalThis, {
   Comment,
 })
 
-// Minimal FormData that understands minidom form elements: it collects the
-// values of named input/textarea/select descendants from their properties
-// (falling back to attributes). For non-minidom arguments it delegates to the
-// native FormData (e.g. `new FormData()` or an iterable of pairs), so
-// overwriting the global does not change behaviour for other use-cases.
+/**
+ * The options of a select, including those inside optgroups.
+ * @param {Element} select
+ * @returns {any[]}
+ */
+const optionsOf = (select) =>
+  select.children
+    .flatMap((c) => (c.nodeName === "optgroup" ? c.children : [c]))
+    .filter((c) => c.nodeName === "option")
+
+/**
+ * Disabled itself, or inside a disabled fieldset.
+ * @param {Element} node
+ */
+const isDisabled = (node) => {
+  for (let n = /** @type {Element?} */ (node); n; n = n.parentNode) {
+    if (
+      n.attributes.disabled !== undefined &&
+      (n === node || n.nodeName === "fieldset")
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * The live `selected`/`checked` property when it has been set, else the attribute.
+ * @param {any} node
+ * @param {"selected" | "checked"} key
+ * @returns {boolean}
+ */
+const isOn = (node, key) => node[key] ?? node.attributes[key] !== undefined
+
+// Minimal FormData that understands minidom form elements. It collects the
+// named input/textarea/select descendants of a form like a browser does:
+// - disabled controls (and those in a disabled fieldset) are skipped, as are
+//   unchecked checkboxes/radios, button-type inputs and controls without a name
+// - a checked checkbox/radio without a value submits "on"
+// - a select submits every selected option, or its first option if nothing is
+//   selected and it is not `multiple`
+// Not supported: controls associated through the `form` attribute, the
+// first-legend exception for disabled fieldsets, file inputs, the submitter
+// button, `<output>` and form-associated custom elements.
+// For non-minidom arguments it delegates to the native FormData (e.g.
+// `new FormData()` or an iterable of pairs), so overwriting the global does
+// not change behaviour for other use-cases.
 const NativeFormData = globalThis.FormData
 /**
  * @param {Element} form
@@ -338,29 +383,33 @@ const collectFormFields = (form, entries) => {
   /** @param {any} node */
   const visit = (node) => {
     const tag = node.nodeName
-    if (tag === "input" || tag === "textarea" || tag === "select") {
-      const name = node.getAttribute("name")
-      if (name !== undefined) {
-        if (tag === "select") {
-          const options = (node.children || []).filter(
-            /** @param {Element} o */ (o) => o.nodeName === "option",
-          )
-          const chosen =
-            options.find(
-              /** @param {Element} o */ (o) =>
-                o.attributes.selected !== undefined &&
-                o.attributes.selected !== "false",
-            ) || options[0]
-          if (chosen) {
-            const values = entries.get(name) || []
-            values.push(chosen.attributes.value ?? toText(chosen))
-            entries.set(name, values)
-          }
-        } else {
-          const values = entries.get(name) || []
-          values.push(node.value ?? node.attributes.value ?? "")
-          entries.set(name, values)
+    const name = node.attributes.name
+    const type = node.attributes.type
+    if (
+      (tag === "input" || tag === "textarea" || tag === "select") &&
+      name &&
+      !isDisabled(node)
+    ) {
+      /** @type {any[]} */
+      let values = []
+      if (tag === "select") {
+        const options = optionsOf(node)
+        const selected = options.filter(
+          (o) => isOn(o, "selected") && o.attributes.disabled === undefined,
+        )
+        if (!selected.length && node.attributes.multiple === undefined) {
+          selected.push(...options.slice(0, 1))
         }
+        values = selected.map((o) => o.attributes.value ?? toText(o))
+      } else if (tag === "textarea") {
+        values = [node.value ?? toText(node)]
+      } else if (type === "checkbox" || type === "radio") {
+        values = isOn(node, "checked") ? [node.attributes.value ?? "on"] : []
+      } else if (!["submit", "button", "reset", "image"].includes(type)) {
+        values = [node.value ?? node.attributes.value ?? ""]
+      }
+      if (values.length) {
+        entries.set(name, [...(entries.get(name) || []), ...values])
       }
     }
     node.childNodes?.forEach(visit)

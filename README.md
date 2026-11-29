@@ -360,13 +360,27 @@ like built-in ones: `div({ "ontodo-added": (e) => … })` handles
 `el.dispatchEvent(new CustomEvent("todo-added", { detail }))`. For typed
 handlers, declare your custom events (see [Types](#types)).
 
-**`checked` / `selected` / `value`** set the DOM property _and_ the attribute
-(the attribute holds the string form). Omitting the key removes the attribute
-but leaves the property alone — a checkbox the user toggled or text the user
-typed survives a re-render that doesn't mention the key; re-adding the key
-re-applies both. Passing an explicit `undefined` also assigns the property:
-harmless for `checked`/`selected` (it becomes `false`), but `value: undefined`
-sets the literal string `"undefined"`. To clear a value pass `''` or omit the key.
+**Boolean attributes** (`disabled`, `checked`, `open`, `required`, … — the 32
+attributes the HTML standard defines as boolean, plus `credentialless`,
+`disablepictureinpicture`, `disableremoteplayback` and the obsolete `declare`,
+`noshade` and `nowrap`) are typed as `boolean`: `true` sets the attribute (as
+`disabled=""`) and `false` removes it, both in the browser and in SSR output. In
+HTML a boolean attribute is on whenever it is present, so any other value —
+including the string `"false"` — would turn it on. Attributes where `"false"` is a
+real value (`aria-*`, `spellcheck`, `contenteditable`, `draggable`,
+`writingsuggestions`, `data-*`) are written as strings, so `"aria-expanded": false`
+gives `aria-expanded="false"`.
+
+**`checked` / `selected` / `value` / `muted`** set the DOM property _and_ the
+attribute. For these the attribute is only the default (`defaultChecked`,
+`defaultSelected`, `defaultValue`, `defaultMuted`) and the property is the live
+state — for example, a `video` created with only the `muted` attribute would not
+actually be muted. Omitting the key removes the attribute but leaves the
+property alone — a checkbox the user toggled or text the user typed survives a
+re-render that doesn't mention the key; re-adding the key re-applies both.
+Passing an explicit `undefined` also assigns the property: harmless for
+`checked`/`selected`/`muted` (it becomes `false`), but `value: undefined` sets the
+literal string `"undefined"`. To clear a value pass `''` or omit the key.
 
 **skruv-specific attributes:**
 
@@ -669,9 +683,15 @@ and form `reset()`) and serializes the DOM to HTML.
   (globals for a `node:vm` context).
 - `document.querySelector`/`querySelectorAll` always return `null`/`[]`; walk
   `childNodes`/`children` instead.
-- `FormData` reads the `name`/`value` of descendant input/textarea/select nodes
-  of a minidom form and delegates to Node's native `FormData` for any other
-  argument.
+- `FormData` collects the input/textarea/select descendants of a minidom form
+  like a browser does: named, enabled (also not inside a disabled fieldset)
+  controls, checked checkboxes/radios only (`"on"` without a `value`), no
+  button-type inputs, textareas by their text content, and every selected
+  option of a select (its first option when nothing is selected). Form
+  `reset()` restores the same defaults. Not supported: controls associated
+  through the `form` attribute, the first-`legend` exception for disabled
+  fieldsets, file inputs, the submitter button, `<output>` and form-associated
+  custom elements. Any other argument is passed to Node's native `FormData`.
 - **Headless testing recipe** (what `tests/` uses): import `minidom.js` _first_;
   build the tree and `render(syncify(tree))`; `await hydrationPromise`, then
   drain pending work (`await new Promise((r) => setTimeout(r, 1))`); drive the

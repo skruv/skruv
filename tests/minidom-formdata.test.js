@@ -95,14 +95,22 @@ test("form reset() restores controls from their attributes", () => {
   const checkbox = document.createElementNS(htmlNS, "input")
   checkbox.setAttribute("type", "checkbox")
   checkbox.setAttribute("name", "flag")
-  checkbox.setAttribute("checked", "false")
   form.appendChild(checkbox)
+  // checked is a boolean attribute: present means checked, even with the value "false"
+  /** @type {any} */
+  const defaultChecked = document.createElementNS(htmlNS, "input")
+  defaultChecked.setAttribute("type", "checkbox")
+  defaultChecked.setAttribute("name", "other")
+  defaultChecked.setAttribute("checked", "false")
+  form.appendChild(defaultChecked)
 
   input.value = "dirty"
   checkbox.checked = true
+  defaultChecked.checked = false
   form.reset()
   assert.strictEqual(input.value, "")
   assert.strictEqual(checkbox.checked, false)
+  assert.strictEqual(defaultChecked.checked, true)
 })
 
 test("FormData delegates to the native implementation for non-minidom arguments", () => {

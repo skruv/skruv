@@ -57,9 +57,8 @@ export declare class Element {
     insertBefore(newNode: Element, oldNode: Element): void;
     replaceChildren(): void;
     /**
-     * Reset form controls. Minidom has no separate "default value" state, so
-     * the attributes are the source of truth (like the value/defaultValue split
-     * in a real browser, collapsed to attributes only).
+     * Reset form controls to their defaults: the attributes (checked, selected,
+     * value) and, for a textarea, its text content.
      */
     reset(): void;
     /** @param {string | number} name */
