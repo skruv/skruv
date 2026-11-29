@@ -9,7 +9,7 @@ const htmlNS = "http://www.w3.org/1999/xhtml"
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 test("the ssr example submit path works under minidom (FormData + form reset)", async () => {
-  // @ts-expect-error: minidom makes locations constructible
+  // @ts-expect-error: TODO: minidom makes locations constructible
   globalThis.location = new Location("http://127.0.0.1:8000/")
   const frontend = await import("../examples/ssr/index.js")
   await frontend.default()
@@ -112,6 +112,6 @@ test("FormData delegates to the native implementation for non-minidom arguments"
   assert.deepStrictEqual([...empty.entries()], [])
   // node's native FormData rejects non-form-element arguments;
   // the shim must pass that through rather than mask it
-  // @ts-expect-error node's native FormData rejects non-form arguments; the shim must pass that through
+  // @ts-expect-error TODO: node's native FormData rejects non-form arguments; the shim must pass that through
   assert.throws(() => new FormData("garbage"))
 })

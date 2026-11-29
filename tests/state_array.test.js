@@ -11,13 +11,16 @@ import { hydrationPromise, syncify } from "../utils/syncify.js"
 const { body, div, html } = elementFactory
 
 test("update on array push", async () => {
-  const sub = createState({ arr: ["test", "test2"] })
+  const sub = createState({
+    /** @type {string[] | undefined} */
+    arr: ["test", "test2"],
+  })
   render(
     syncify(
       html(
         body(async function* () {
           for await (const state of sub) {
-            yield state.arr.map((a) => div(a))
+            yield state.arr?.map((a) => div(a))
           }
         }),
       ),
@@ -34,7 +37,7 @@ test("update on array push", async () => {
     document.documentElement.innerHTML,
     "<!DOCTYPE html><html><body><div>test</div><div>test2</div></body></html>",
   )
-  sub.arr.push("test3")
+  sub.arr?.push("test3")
   await wait(1)
   assert.strictEqual(
     document.documentElement.innerHTML,
@@ -63,7 +66,6 @@ test("update on array push", async () => {
     "<!DOCTYPE html><html><body><div>test4</div></body></html>",
   )
   assert.deepEqual(sub.toJSON, { arr: ["test4"] })
-  // @ts-expect-error: the state allows deleting properties at runtime
   delete sub.arr
   assert.deepEqual(sub.toJSON, {})
   sub.newValue = new URL("https://skruv.io")

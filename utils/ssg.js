@@ -20,7 +20,7 @@ import { readFile, writeFile } from "node:fs/promises"
     }
   }
 
-  // @ts-expect-error
+  // @ts-expect-error: minidom makes locations constructible
   globalThis.location = new Location(location)
   globalThis.skruvSSRScript = await readFile(input, "utf8")
   const frontend = await import(`${process.cwd()}/${input}`)

@@ -6,8 +6,9 @@ const styles = /* css */ `
     background: #0f0f0f;
   }
 `
-// @ts-expect-error
-const Component = (props) => <div label={props.a}>{props.children}</div>
+const Component = (props: Record<string, string>) => (
+  <div data-label={props.a}>{props.children}</div>
+)
 
 render(
   <html lang="en-US">
