@@ -7,7 +7,8 @@
       "!**/*.ts",
       "!**/cssom.js",
       "!**/cssom.test.js",
-      "!**/*.html"
+      "!**/*.html",
+      "!**/.claude"
     ]
   },
   "formatter": {

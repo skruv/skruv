@@ -39,7 +39,7 @@ section at the bottom.
    respond with the serialized document:
    - `skruv-ssr ./index.min.js` (node, `utils/ssr.js`) — per request: fresh module
      instance, `globalThis.location` + `globalThis.skruvSSRScript` set, await the
-     exported `doRender`, `toHTML(document.documentElement)` → response.
+     exported `doRender`, `toHTML(getDocumentElement())` → response.
    - `server-vm.js` (node, this folder) — like `skruv-ssr`, but each request
      runs in a **fresh `node:vm` context**, so the entire module graph is
      fresh per request and garbage-collected after the response. Use it for

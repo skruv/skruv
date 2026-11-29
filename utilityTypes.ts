@@ -1,6 +1,5 @@
-export type innerKey = any
-// TODO: SKRUV_1: To do this properly would require https://github.com/microsoft/TypeScript/issues/43826 as we need to always return a type with the generator/proxy but be able to set the original type (or any other type).
-export type State<T> = T & AsyncGenerator<T> & { [key in keyof T]: State<T[key]> | T[key] } & { getGenerator: (innerKey: string | number) => State<T[innerKey]>, toJSON: () => T } & { [key: string]: any };
+// The state types live next to createState; re-exported here so `skruv/utilityTypes` stays the one place to import types from.
+export type { State, StateGenerator, StateMethods } from './utils/stateTypes.js'
 
 // Vnode/DOM types
 
@@ -528,7 +527,8 @@ export type Vnode = AnyElement
 export type children = Vnode['c']
 
 /** A custom element (any tag name containing a dash), e.g. <my-element>. Custom elements are flow and phrasing content and accept any HTML content as children. */
-export type SkruvCustomHTMLAttributes = AsyncContent<HTMLAttributes<HTMLElement, {}>>
+// Custom elements define their own attributes and properties (any value, set as both): known HTML attributes are still checked
+export type SkruvCustomHTMLAttributes = AsyncContent<HTMLAttributes<HTMLElement, { [attribute: string]: unknown }>>
 export interface SkruvCustomHTMLElement extends HTMLVnode<`${string}-${string}`, SkruvCustomHTMLAttributes, AsyncContent<AnyHTMLContent>> { }
 
 export type CustomElements = { [id: `${string}-${string}`]: (...c: SkruvCustomHTMLElement['c']) => SkruvCustomHTMLElement }
