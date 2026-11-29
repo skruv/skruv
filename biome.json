@@ -12,8 +12,7 @@
       "!**/*.d.ts",
       "!**/cssom.js",
       "!**/cssom.test.js",
-      "!**/*.html",
-      "!**/.claude"
+      "!**/*.html"
     ]
   },
   "formatter": {

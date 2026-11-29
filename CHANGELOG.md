@@ -1,0 +1,96 @@
+# Changelog
+
+## 0.8.0
+
+### Breaking changes
+
+- **State (`utils/state.js`)**
+  - Assigning an array to a key (`state.list = [...]`) updates the existing
+    array in place instead of creating a new one, like objects already did.
+  - Array items keep their identity when the array is reordered (`splice`,
+    `sort`, `reverse`, …): a reference to an item follows that item.
+  - Assigning a state value from another part of the state copies it instead
+    of sharing it.
+  - TypeScript: reads are typed as `State<T>` (`utils/stateTypes.js`).
+    Object- and array-valued keys are written with
+    `setState(state, key, value)`; plain `=` only type-checks for primitive
+    values.
+- **Attributes**
+  - Boolean attributes (`disabled`, `checked`, `open`, … and the other
+    boolean attributes of the HTML standard): `false` removes the attribute
+    and `true` writes it as `""`. Previously `false` was written as `"false"`,
+    which turns the attribute on.
+  - `muted` is also set as a DOM property, like `checked`, `selected` and
+    `value`.
+- **Rendering:** `0` and `""` render as text; previously they rendered nothing.
+  `count && el` now renders `0` when `count` is `0`.
+- **JSX:** the runtimes ship with skruv. Set `jsxImportSource` to `skruv` or
+  `skruv/react`. The `@skruv/jsx` and `@skruv/jsx-react` packages are
+  deprecated (their last versions re-export skruv's runtimes), and skruv no
+  longer lists them as peer dependencies. `skruv-bundle`,
+  `skruv-bundle-react` and `skruv-ssr-dev` use the new import sources. Unknown
+  tags without a dash are type errors in both runtimes (they were typed `any`).
+- **React-style JSX (`skruv/react`)**
+  - The attribute types are derived from skruv's element types, so they match
+    what the runtime converts. HTML names (`class`, `for`) and lowercase
+    handlers (`onclick`) are type errors.
+  - camelCase SVG attributes (`viewBox`, `gradientTransform`, …) are kept
+    as written; they were lowercased, which browsers ignore.
+  - `onChange` listens for `input`, as in React (camelCase `onChange` used to
+    become `onchange`).
+- **liten** is part of skruv: `import { e, r } from "skruv/liten"`.
+  `@skruv/liten` is deprecated and re-exports it.
+- **minidom (`utils/minidom.js`)**
+  - `FormData` and form `reset()` follow browser rules: unchecked, disabled
+    and button-type controls are left out, checkboxes default to `"on"`,
+    textareas use their text content, selects submit every selected option,
+    and the string `"false"` no longer counts as unchecked/unselected.
+  - `dispatchEvent` passes the event itself to handlers (so `type`, `detail`
+    etc. are available) and sets `target`/`currentTarget`; it used to pass a
+    copy without them.
+- **Types**
+  - `render` and the element types use the browser's DOM types; minidom's
+    classes no longer replace them (e.g. `e.currentTarget` in handlers is the
+    DOM element).
+  - `checked` and `selected` only accept booleans, `loop` no longer accepts
+    numbers.
+  - `syncify` returns `Syncified<T>` (async parts typed as their result or
+    `null`) instead of `T`.
+
+### Added
+
+- Custom elements are typed: any attribute (known HTML attributes are still
+  checked) and any HTML content as children.
+- Custom events can be typed for every element by extending
+  `SkruvCustomEventMap` in `skruv/utilityTypes`.
+- `JSX.Element` and `JSX.ElementType`: JSX expressions and component props
+  are type-checked.
+- Missing boolean attributes in the types (`allowfullscreen`, `novalidate`,
+  `switch`, `alpha`, the `shadowroot*` attributes on `template`, …), and
+  `credentialless`, `disablepictureinpicture`, `disableremoteplayback`.
+- State: iterators have `return()` (ending a `for await` releases a pending
+  wait); console warnings when storing values that are not reactive (Map, Set,
+  class instances) or using the reserved keys `getGenerator`/`toJSON`;
+  `toJSON` is a detached plain snapshot.
+- minidom: `getDocumentElement()`, an exported constructible `Location`, and
+  `createElement`, `append`, `replaceWith`, `remove`, `hasChildNodes`,
+  `lastChild`, `lastElementChild`, `localName`, `nodeValue`.
+- Types for the minified builds (`skruv/skruv.min.js`,
+  `skruv/liten/index.min.js`).
+
+### Fixed
+
+- An async component whose element was replaced by another element with the
+  same tag kept running and could overwrite the new content; it now stops
+  (and its `finally` block runs) on its next update.
+- State: a change made while a subscriber was busy could be lost; a
+  synchronous burst of changes is now delivered as one update.
+- liten: rendering fewer children than before threw when the removed nodes
+  were text; `checked: false`/`selected: false` now reset the property.
+- Types: `select` accepts `optgroup` children, `fieldset` accepts flow
+  content, `circle` accepts presentation attributes, `null`/`undefined`
+  children are accepted, async iterables (such as state generators) and
+  generators yielding arrays are accepted as children, and a stray
+  attribute named `// is` was removed.
+- `skruv-ssr`/`skruv-ssr-dev` no longer use `undefined` as the path when a
+  request has no URL.

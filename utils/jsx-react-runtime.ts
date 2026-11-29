@@ -298,6 +298,8 @@ type ReactAttributes<A> = A extends
   : { [K in keyof A as ReactName<K>]: A[K] }
 
 export namespace JSX {
+  export type Element = SkruvJSX.Element
+  export type ElementType = SkruvJSX.ElementType
   export type IntrinsicElements = {
     [K in keyof SkruvJSX.IntrinsicElements]: K extends `${string}-${string}`
       ? SkruvJSX.IntrinsicElements[K] // custom elements: attributes are passed through unchanged

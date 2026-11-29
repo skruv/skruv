@@ -4702,10 +4702,10 @@ export interface SkruvSitemapSitemapElement extends SitemapVnode<'sitemap', Skru
 }
 export type AnySitemapElement = SkruvUrlsetSitemapElement | SkruvUrlSitemapElement | SkruvLocSitemapElement | SkruvLastmodSitemapElement | SkruvChangefreqSitemapElement | SkruvPrioritySitemapElement | SkruvSitemapindexSitemapElement | SkruvSitemapSitemapElement;
 export type AnySitemapContent = AnySitemapElement | StringChild | AnySitemapContent[] | AsyncGenerator<AnySitemapContent> | Promise<AnySitemapContent> | (() => AnySitemapContent);
-/** What one async step may produce: a value, a list of values (flattened when rendered) or nothing. */
+/** A value, a list of values (flattened when rendered) or nothing (null/undefined render nothing). */
 type ContentResult<T> = T | T[] | null | undefined;
 /** A value or an async source of values; `syncify` resolves the async forms (any async iterable, e.g. a state generator). */
-export type AsyncContent<T> = T | T[] | AsyncIterable<ContentResult<T>> | Promise<ContentResult<T>> | (() => AsyncIterable<ContentResult<T>>) | (() => ContentResult<T>);
+export type AsyncContent<T> = ContentResult<T> | ContentResult<T>[] | AsyncIterable<ContentResult<T>> | Promise<ContentResult<T>> | (() => AsyncIterable<ContentResult<T>>) | (() => ContentResult<T>);
 export interface SkruvMathHTMLElement extends SkruvMathMathMLElement {
 }
 export interface SkruvSvgHTMLElement extends SkruvSvgSVGElement {
