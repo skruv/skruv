@@ -5,7 +5,8 @@
 Small DOM abstraction with element reuse. It ships with skruv but is a separate,
 much smaller renderer: it does not use skruv's vnodes, async components or SSR.
 (It was published as `@skruv/liten` before skruv 0.8.0; that package now
-re-exports this one.)
+re-exports this one, and its old repository, github.com/skruv/liten, is
+archived.)
 
 Installation: `npm i skruv`
 
