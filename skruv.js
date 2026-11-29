@@ -117,7 +117,8 @@ export const render = (
   if (!parentNode) {
     throw new Error("No parent to render to")
   }
-  if (typeof current === "boolean" || !current) {
+  // Booleans, null and undefined render nothing; 0 and "" are text
+  if (current == null || typeof current === "boolean") {
     if (currentNode) {
       parentNode.removeChild(currentNode)
     }
