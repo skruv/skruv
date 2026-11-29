@@ -108,11 +108,22 @@ live in `CONTRIBUTING.md`. The tests are the final word on behaviour.
   Dispatch events with `el.dispatchEvent(new Event("click"))`.
 - `minidom.reset()` gives you a fresh document. Tests share the module-level
   syncify and minidom state within one file.
-- To check types, write a throwaway file under `tests/` with
-  `/** @type {null} */ const probe = expr`, run `npm run cleanup && npx tsc`,
-  read the inferred type from the error, then delete the file and run cleanup
-  again. Put the probes inside a function: tsgo can drop errors from several
-  top-level `for await` loops.
+- To check what a type really is, write a throwaway file under `tests/` and
+  run `npx tsc --noEmit`. That needs no cleanup and doesn't touch artifacts.
+  (`npm run cleanup` also deletes the **committed** `*.min.js` and `.d.ts`
+  files; restore them with `git checkout` or a full `pre-release`.)
+  - Probe by **using** the value: `e.nonexistentProp`, or pass it to a
+    function taking `number`. The error names the type, and no error means
+    `any`.
+  - Don't rely on a `/** @type {null} */ const x = expr` annotation inside an
+    arrow or function. tsgo silently skips reporting those, which looks
+    exactly like `any`. Annotated top-level `export const`s are reliable.
+  - Delete the probe files afterwards.
+- Attribute types must stay "weak" (all-optional, no `{}` or index-signature
+  members that apply to everything). TypeScript's weak-type check is what
+  stops non-attribute values (generators, Maps, …) from matching the
+  attributes slot. An empty `{}` member once switched that check off and hid
+  several real child-type bugs.
 
 ## Before you finish
 
@@ -122,6 +133,6 @@ live in `CONTRIBUTING.md`. The tests are the final word on behaviour.
 3. If behaviour changed, update `README.md` / `examples/ssr/README.md` and
    [reference.md](reference.md). README code blocks mirror the files in
    `examples/`, so keep them in sync.
-4. Known typing gap: event handler parameters in attributes are inferred as
-   `any` (examples annotate `/** @param {any} e */`). It's listed in
-   `CONTRIBUTING.md`.
+4. Event handlers are typed from the DOM event maps plus `SkruvCustomEventMap`
+   (custom events are declared by augmenting it; see
+   `tests/custom-events.types.ts`). Don't annotate handler params as `any`.

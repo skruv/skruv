@@ -54,7 +54,6 @@ const doRender = () =>
           h1(state.todos[0]),
           form(
             {
-              /** @param {any} e */
               onsubmit: (e) => {
                 e.preventDefault()
                 const todo = new FormData(e.currentTarget)
@@ -79,7 +78,6 @@ const doRender = () =>
                 a(
                   {
                     href: "#",
-                    /** @param {any} e */
                     onclick: (e) => {
                       e.preventDefault()
                       state.todos.splice(i, 1)

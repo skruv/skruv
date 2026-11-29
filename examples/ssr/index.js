@@ -73,7 +73,6 @@ const dom = syncify(
         h1(state.todos.getGenerator(0)),
         form(
           {
-            /** @param {any} e */
             onsubmit: (e) => {
               e.preventDefault()
               const todo = new FormData(e.currentTarget).get("todo")?.toString()
@@ -101,7 +100,6 @@ const dom = syncify(
                   a(
                     {
                       href: "#",
-                      /** @param {any} e */
                       onclick: (e) => {
                         e.preventDefault()
                         currentState.todos.splice(i, 1)

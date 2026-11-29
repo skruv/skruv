@@ -3,12 +3,22 @@ export type { State, StateGenerator, StateMethods } from './utils/stateTypes.js'
 
 // Vnode/DOM types
 
-type NotAUnion<T> = [T] extends [infer U] ? _NotAUnion<U, U> : never;
-type _NotAUnion<T, U> = U extends any ? [T] extends [U] ? unknown : never : never;
-type NotBuiltinEvent = string & NotAUnion<keyof HTMLElementEventMap | keyof SVGElementEventMap | keyof MathMLElementEventMap>
-export type CustomEvents<T> = Record<`on${NotBuiltinEvent}`, (e: CustomEvent & { currentTarget: T }) => void>
+/**
+ * Custom events, by name (without the `on` prefix). Empty by default; augment it
+ * to get typed `on<name>` handlers on every HTML, SVG and MathML element:
+ *
+ * ```ts
+ * declare module "skruv/utilityTypes" {
+ *   interface SkruvCustomEventMap {
+ *     "todo-added": CustomEvent<{ id: number }>
+ *   }
+ * }
+ * ```
+ */
+export interface SkruvCustomEventMap { }
 
-export type DataAttributes = Record<`data-${string}`, string | number | boolean> | {}
+// undefined removes the attribute
+export type DataAttributes = Record<`data-${string}`, string | number | boolean | undefined> | {}
 
 export type SkruvAdditionalAttributes<T> = {
   'skruvAfterCreate'?: (element: T) => void,
@@ -476,13 +486,15 @@ interface AtomGlobalAttributes { }
 
 interface SitemapGlobalAttributes { }
 
-type HTMLEvents<T> = { [key in keyof HTMLElementEventMap as `on${key}`]?: ((e: (HTMLElementEventMap[key] & { currentTarget: T })) => void) }
-type SVGEvents<T> = { [key in keyof SVGElementEventMap as `on${key}`]?: ((e: (SVGElementEventMap[key] & { currentTarget: T })) => void) }
-type MathMlEvents<T> = { [key in keyof MathMLElementEventMap as `on${key}`]?: ((e: (MathMLElementEventMap[key] & { currentTarget: T })) => void) }
+/** `on<event>` handlers for every event in `M`, with `currentTarget` typed as the element. */
+type EventHandlers<M, T> = { [key in keyof M & string as `on${key}`]?: ((e: (M[key] & { currentTarget: T })) => void) }
+type HTMLEvents<T> = EventHandlers<HTMLElementEventMap & SkruvCustomEventMap, T>
+type SVGEvents<T> = EventHandlers<SVGElementEventMap & SkruvCustomEventMap, T>
+type MathMlEvents<T> = EventHandlers<MathMLElementEventMap & SkruvCustomEventMap, T>
 
-type HTMLAttributes<T, A> = A & CustomEvents<T> & HTMLEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & HTMLGlobalAttributes & { isSkruvDom?: false, children?: any }
-type SVGAttributes<T, A> = A & CustomEvents<T> & SVGEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & SVGGlobalAttributes & { isSkruvDom?: false, children?: any }
-type MathMLAttributes<T, A> = A & CustomEvents<T> & MathMlEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & MathMLGlobalAttributes & { isSkruvDom?: false, children?: any }
+type HTMLAttributes<T, A> = A & HTMLEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & HTMLGlobalAttributes & { isSkruvDom?: false, children?: any }
+type SVGAttributes<T, A> = A & SVGEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & SVGGlobalAttributes & { isSkruvDom?: false, children?: any }
+type MathMLAttributes<T, A> = A & MathMlEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & MathMLGlobalAttributes & { isSkruvDom?: false, children?: any }
 type AtomAttributes<T, A> = A & { isSkruvDom?: false, children?: any }
 type SitemapAttributes<T, A> = A & { isSkruvDom?: false, children?: any }
 
@@ -5156,7 +5168,10 @@ export interface SkruvSitemapSitemapElement extends SitemapVnode<'sitemap', Skru
 export type AnySitemapElement = SkruvUrlsetSitemapElement | SkruvUrlSitemapElement | SkruvLocSitemapElement | SkruvLastmodSitemapElement | SkruvChangefreqSitemapElement | SkruvPrioritySitemapElement | SkruvSitemapindexSitemapElement | SkruvSitemapSitemapElement
 export type AnySitemapContent = AnySitemapElement | StringChild | AnySitemapContent[] | AsyncGenerator<AnySitemapContent> | Promise<AnySitemapContent> | (() => AnySitemapContent)
 
-export type AsyncContent<T> = T | T[] | AsyncGenerator<T> | Promise<T> | (() => AsyncGenerator<T>) | (() => T)
+/** What one async step may produce: a value, a list of values (flattened when rendered) or nothing. */
+type ContentResult<T> = T | T[] | null | undefined
+/** A value or an async source of values; `syncify` resolves the async forms (any async iterable, e.g. a state generator). */
+export type AsyncContent<T> = T | T[] | AsyncIterable<ContentResult<T>> | Promise<ContentResult<T>> | (() => AsyncIterable<ContentResult<T>>) | (() => ContentResult<T>)
 
 export interface SkruvMathHTMLElement extends SkruvMathMathMLElement { }
 export interface SkruvSvgHTMLElement extends SkruvSvgSVGElement { }

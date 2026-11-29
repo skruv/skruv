@@ -13,11 +13,6 @@
 - Keep the core small: `pre-release` prints the size of `skruv.min.js`
   (raw, gzip and brotli). Mention the before/after size when changing `skruv.js`.
 
-## Open issues
-
-- [ ] Event handler parameters in element attributes are inferred as `any`, so
-      `e.currentTarget` is not typed as the element's DOM type yet.
-
 ## TODO
 
 - [ ] Add template repo
