@@ -1,6 +1,6 @@
 {
   "name": "@skruv/liten",
-  "version": "0.0.5",
+  "version": "0.8.0",
   "description": "Deprecated: liten now ships with skruv (\"skruv/liten\"). This package re-exports it.",
   "keywords": [],
   "bugs": {

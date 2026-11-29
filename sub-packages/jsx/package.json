@@ -1,6 +1,6 @@
 {
   "name": "@skruv/jsx",
-  "version": "0.2.0",
+  "version": "0.8.0",
   "description": "Deprecated: the skruv JSX runtime now ships with skruv itself (\"jsxImportSource\": \"skruv\"). This package re-exports it.",
   "keywords": [
     "skruv",
