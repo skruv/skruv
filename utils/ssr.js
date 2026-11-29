@@ -11,7 +11,7 @@ const input = globalThis?.process?.argv?.[2] || globalThis?.Deno?.args?.[0]
 const server = createServer()
 server.on("request", async (req, res) => {
   globalThis.location = new Location(
-    // @ts-expect-error: minidom's Location takes a URL argument, the DOM one does not
+    // @ts-expect-error: minidom makes locations constructible
     new URL(req.url, `http://${req.headers.host}`),
   )
   globalThis.skruvSSRScript = await readFile(input, "utf8")
@@ -25,7 +25,7 @@ server.on("request", async (req, res) => {
   }
   /** @type {Record<string, string>} */
   const headers = {}
-  // @ts-expect-error
+  // @ts-expect-error: TODO: This seems to assume a real html element, not a minidom one
   const responseBody = toHTML(document.documentElement, "", headers)
   reset()
   res.statusCode = parseInt(headers.status, 10) || 200

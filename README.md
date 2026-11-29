@@ -401,7 +401,6 @@ const styles = /* css */ `
     background: #0f0f0f;
   }
 `
-// @ts-ignore
 const Component = (props) => <div label={props.a}>{props.children}</div>
 
 render(
@@ -499,7 +498,6 @@ const dom = syncify(
   html(
     { lang: "en-US", class: styles },
     head(
-      // @ts-expect-error: SKRUV_1
       title(state.todos.getGenerator(0)),
       meta({
         name: "viewport",
@@ -516,7 +514,6 @@ const dom = syncify(
     ),
     body(
       main(
-        // @ts-expect-error: SKRUV_1
         h1(state.todos.getGenerator(0)),
         form(
           {
@@ -566,7 +563,6 @@ const dom = syncify(
         name: "x-test",
         value: "test",
       }),
-      // @ts-expect-error
       !!globalThis.skruvSSRScript &&
         script({ type: "module" }, globalThis.skruvSSRScript),
     ),
@@ -647,7 +643,6 @@ canvas(
         // https://www.dwitter.net/d/26739
 
         // code from dwitter https://www.dwitter.net/d/17835
-        // @ts-expect-error
         c.width |= f = (X, Y, w) =>
           X * X + Y * Y <= 2e6 * S(t / 9) ** 2
             ? w > 9 &&
