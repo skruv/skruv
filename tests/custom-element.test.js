@@ -28,8 +28,7 @@ test("render custom elements, without type errors", async () => {
     ),
   )
   assert.strictEqual(
-    document.documentElement.childNodes[0].childNodes[5].childNodes[0]
-      .childNodes[0].textContent,
-    "wide6",
+    document.documentElement.innerHTML,
+    '<!DOCTYPE html><html><body><test-elem data-testattribute="test"><test-elem2>test</test-elem2><test-elem3></test-elem3></test-elem></body></html>',
   )
 })
