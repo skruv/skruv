@@ -131,6 +131,9 @@ export class Element {
   }
 
   replaceChildren() {
+    for (const child of this.childNodes) {
+      child.parentNode = null
+    }
     this.childNodes = []
   }
 
@@ -301,9 +304,27 @@ export class Element {
     }
   }
 
-  /** @param {Element} _node */
-  contains(_node) {
-    return true
+  /**
+   * Inclusive, like the DOM: a node contains itself and its descendants.
+   * @param {Element | null} node
+   */
+  contains(node) {
+    for (let n = node; n; n = n.parentNode) {
+      if (n === this) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /** Whether the node is inside a document (its root is a minidom document node). */
+  get isConnected() {
+    /** @type {Element} */
+    let root = this
+    while (root.parentNode) {
+      root = root.parentNode
+    }
+    return root.nodeName === "document"
   }
 
   /** @returns {Element} */
@@ -335,6 +356,9 @@ export class Element {
   set textContent(data) {
     if (!(this instanceof Text || this instanceof Comment)) {
       const text = new Text(data)
+      for (const child of this.childNodes) {
+        child.parentNode = null
+      }
       this.childNodes = [text]
       text.parentNode = this
     } else {

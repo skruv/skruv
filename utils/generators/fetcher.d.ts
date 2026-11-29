@@ -25,75 +25,73 @@ export type pgReq = {
 };
 export declare class HTTPError extends Error {
     ok: boolean;
-    request: {
-        req: string;
-        url: string;
-        opt: SkruvRequestInit;
-    };
+    request: FetchRequest;
     status: number;
     headers: Headers;
     body: JSONValue;
     /**
-     * @param {{ req: string, url: string, opt: SkruvRequestInit }} request
+     * @param {FetchRequest} request
      * @param {number} status
      * @param {Headers} headers
      * @param {JSONValue} body
      */
-    constructor(request: {
-        req: string;
-        url: string;
-        opt: SkruvRequestInit;
-    }, status: number, headers: Headers, body: JSONValue);
+    constructor(request: FetchRequest, status: number, headers: Headers, body: JSONValue);
 }
 export declare class HTTPEmptyError extends HTTPError {
     /**
-     * @param {{ req: string, url: string, opt: SkruvRequestInit }} request
+     * @param {FetchRequest} request
      * @param {number} status
      * @param {Headers} headers
      * @param {JSONValue} body
      */
-    constructor(request: {
-        req: string;
-        url: string;
-        opt: SkruvRequestInit;
-    }, status: number, headers: Headers, body: JSONValue);
+    constructor(request: FetchRequest, status: number, headers: Headers, body: JSONValue);
 }
 export type SkruvRequestInitAdditional = {
     allowEmpty?: boolean;
 };
 export type SkruvRequestInit = RequestInit & SkruvRequestInitAdditional;
-export type JSONValue = string | number | boolean | {
-    [x: string]: any;
-} | Array<any>;
+export type JSONValue = null | string | number | boolean | JSONValue[] | {
+    [x: string]: JSONValue;
+};
+export type FetchRequest = {
+    req: string | pgReq;
+    url: string;
+    opt: SkruvRequestInit;
+};
 export type SkruvResponse = {
     ok: boolean;
-    request: {
-        req: string;
-        url: string;
-        opt: SkruvRequestInit;
-    };
+    request: FetchRequest;
     headers: Headers;
     body: JSONValue;
 };
+export type FetchResult = HTTPEmptyError | HTTPError | SkruvResponse | Error;
 /**
- * @param {any} _key
- * @param {any} value
- * @returns {any}
+ * @param {string} _key
+ * @param {unknown} value
+ * @returns {unknown}
  */
-export declare const replacer: (_key: any, value: any) => any;
-export declare const cache: Map<any, any>;
-export declare const idMap: Map<any, any>;
+export declare const replacer: (_key: string, value: unknown) => unknown;
+export type SerializedHTTPError = {
+    request: FetchRequest;
+    status: number;
+    headers: Headers;
+    body: JSONValue;
+};
+/** Request key -> its result. @type {Map<string, FetchResult>} */
+export declare const cache: Map<string, FetchResult>;
+/** Request key -> ids of the objects in its result. @type {Map<string, unknown[]>} */
+export declare const idMap: Map<string, unknown[]>;
 /**
- * @param {string | Request | AsyncGenerator<string> | AsyncGenerator<pgReq>} _req
+ * @param {string | pgReq | AsyncIterable<string | pgReq>} _req
  * @param {SkruvRequestInit} opt
- * @returns {AsyncGenerator<HTTPEmptyError | HTTPError | SkruvResponse>}
+ * @returns {AsyncGenerator<FetchResult>}
  */
-export declare const fetchGenerator: (_req: string | Request | AsyncGenerator<string> | AsyncGenerator<pgReq>, opt?: SkruvRequestInit) => AsyncGenerator<HTTPEmptyError | HTTPError | SkruvResponse>;
+export declare const fetchGenerator: (_req: string | pgReq | AsyncIterable<string | pgReq>, opt?: SkruvRequestInit) => AsyncGenerator<FetchResult>;
 /**
  * Fetching a single value
  *
- * @param {string | Request | AsyncGenerator<string> | AsyncGenerator<pgReq>} req
+ * @param {string | pgReq | AsyncIterable<string | pgReq>} req
  * @param {SkruvRequestInit} opt
- * @returns {Promise<HTTPEmptyError | HTTPError | SkruvResponse>}
+ * @returns {Promise<FetchResult | undefined>}
  */
-export declare const fetchSingle: (req: string | Request | AsyncGenerator<string> | AsyncGenerator<pgReq>, opt: SkruvRequestInit) => Promise<HTTPEmptyError | HTTPError | SkruvResponse>;
+export declare const fetchSingle: (req: string | pgReq | AsyncIterable<string | pgReq>, opt: SkruvRequestInit) => Promise<FetchResult | undefined>;

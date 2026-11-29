@@ -19,6 +19,10 @@ export namespace JSX {
     | (() => unknown)
   /** What can be used as a tag: an element name, or a function component returning any skruv content (async generators included). */
   export type ElementType = string | ((props: never) => unknown)
+  /** The prop JSX children are passed in, so TypeScript checks them against its type. */
+  export interface ElementChildrenAttribute {
+    children: unknown
+  }
   export interface IntrinsicElements {
     html: util.SkruvHtmlHTMLAttributes
     base: util.SkruvBaseHTMLAttributes

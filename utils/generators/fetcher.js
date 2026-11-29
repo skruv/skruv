@@ -82,7 +82,7 @@ const objToPgUrl = (pg) =>
 
 export class HTTPError extends Error {
   /**
-   * @param {{ req: string, url: string, opt: SkruvRequestInit }} request
+   * @param {FetchRequest} request
    * @param {number} status
    * @param {Headers} headers
    * @param {JSONValue} body
@@ -100,7 +100,7 @@ export class HTTPError extends Error {
 
 export class HTTPEmptyError extends HTTPError {
   /**
-   * @param {{ req: string, url: string, opt: SkruvRequestInit }} request
+   * @param {FetchRequest} request
    * @param {number} status
    * @param {Headers} headers
    * @param {JSONValue} body
@@ -119,21 +119,29 @@ export class HTTPEmptyError extends HTTPError {
  */
 
 /**
- * @typedef {string | number | boolean | { [x: string]: any } | Array<any>} JSONValue
+ * @typedef {null | string | number | boolean | JSONValue[] | { [x: string]: JSONValue }} JSONValue
+ */
+
+/**
+ * @typedef {{ req: string | pgReq, url: string, opt: SkruvRequestInit }} FetchRequest
  */
 
 /**
  * @typedef {Object} SkruvResponse
  * @property {Boolean} ok
- * @property {{req: string, url: string, opt: SkruvRequestInit}} request
+ * @property {FetchRequest} request
  * @property {Headers} headers
  * @property {JSONValue} body
  */
 
 /**
- * @param {string} req
+ * @typedef {HTTPEmptyError | HTTPError | SkruvResponse | Error} FetchResult
+ */
+
+/**
+ * @param {string | pgReq} req
  * @param {SkruvRequestInit} opt
- * @returns {Promise<HTTPEmptyError | HTTPError | SkruvResponse | Error>}
+ * @returns {Promise<FetchResult>}
  */
 const fetchAndParse = async (req, opt = {}) => {
   const url = typeof req === "string" ? req : objToPgUrl(req)
@@ -157,11 +165,11 @@ const fetchAndParse = async (req, opt = {}) => {
   }
   const contentType = res.headers.get("content-type")
   if (contentType?.includes("application/") && contentType.includes("json")) {
-    const body = await res.json()
+    const body = /** @type {JSONValue} */ (await res.json())
     if (
       !opt.allowEmpty &&
       ((Array.isArray(body) && !body.length) ||
-        (typeof body === "object" && !Object.keys(body)))
+        (typeof body === "object" && body !== null && !Object.keys(body)))
     ) {
       return new HTTPEmptyError(
         { req, url, opt },
@@ -185,13 +193,39 @@ const fetchAndParse = async (req, opt = {}) => {
     }
   }
 }
-/** @param {any} obj */
+/**
+ * @template T
+ * @param {T | AsyncIterable<T>} obj
+ * @returns {obj is AsyncIterable<T>}
+ */
+const isAsyncIterable = (obj) =>
+  typeof obj === "object" && obj !== null && Symbol.asyncIterator in obj
+
+/**
+ * @template T
+ * @param {T | AsyncIterable<T>} obj
+ * @returns {AsyncGenerator<T>}
+ */
 const toGenerator = async function* (obj) {
-  if (obj?.[Symbol.asyncIterator]) {
+  if (isAsyncIterable(obj)) {
     yield* obj
+    return
   }
   yield obj
 }
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+const isRecord = (value) => typeof value === "object" && value !== null
+
+/**
+ * The `id` of a response object, if it has one.
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+const idOf = (value) => (isRecord(value) ? value.id : undefined)
 
 // Add to the combined generators, and delete the whole cache
 globalThis.addEventListener?.("new_cookie_state", () => {
@@ -199,48 +233,55 @@ globalThis.addEventListener?.("new_cookie_state", () => {
 })
 
 /**
- * @param {any} _key
- * @param {any} value
- * @returns {any}
+ * @param {string} _key
+ * @param {unknown} value
+ * @returns {unknown}
  */
 export const replacer = (_key, value) => {
-  if (value?.constructor.name === "Error") {
+  if (value instanceof Error && value.constructor.name === "Error") {
+    // Plain errors may carry the HTTPError fields when set by hand
+    const fields = /** @type {Error & Record<string, unknown>} */ (value)
     return {
       type: "Error",
       name: value.name,
       message: value.message,
       stack: value.stack,
       cause: value.cause,
-      request: value.request,
-      status: value.status,
-      headers: value.headers,
-      body: value.body,
+      request: fields.request,
+      status: fields.status,
+      headers: fields.headers,
+      body: fields.body,
     }
   }
   return value
 }
 
 /**
- * @param {any} _key
- * @param {any} value
- * @returns {any}
+ * @typedef {{ request: FetchRequest, status: number, headers: Headers, body: JSONValue }} SerializedHTTPError
+ */
+
+/**
+ * @param {string} _key
+ * @param {unknown} value
+ * @returns {unknown}
  */
 const reviver = (_key, value) => {
-  if (value?.name === "HTTPEmptyError") {
-    return new HTTPEmptyError(
-      value.request,
-      value.status,
-      value.headers,
-      value.body,
-    )
+  if (!isRecord(value)) {
+    return value
   }
-  if (value?.name === "HTTPError") {
-    return new HTTPError(value.request, value.status, value.headers, value.body)
+  // Serialized by JSON.stringify (see replacer), so the fields are trusted
+  const e = /** @type {SerializedHTTPError} */ (/** @type {unknown} */ (value))
+  if (value.name === "HTTPEmptyError") {
+    return new HTTPEmptyError(e.request, e.status, e.headers, e.body)
+  }
+  if (value.name === "HTTPError") {
+    return new HTTPError(e.request, e.status, e.headers, e.body)
   }
   return value
 }
 
 // TODO: Ignore cache if authenticated
+/** Request key -> its result. @type {Map<string, FetchResult>} */
 export const cache = new Map(
   JSON.parse(
     document?.querySelector?.('[type="application/skruvcache+json"]')
@@ -248,6 +289,7 @@ export const cache = new Map(
     reviver,
   ),
 )
+/** Request key -> ids of the objects in its result. @type {Map<string, unknown[]>} */
 export const idMap = new Map(
   JSON.parse(
     document?.querySelector?.('[type="application/skruvidmap+json"]')
@@ -257,9 +299,9 @@ export const idMap = new Map(
 )
 
 /**
- * @param {string | Request | AsyncGenerator<string> | AsyncGenerator<pgReq>} _req
+ * @param {string | pgReq | AsyncIterable<string | pgReq>} _req
  * @param {SkruvRequestInit} opt
- * @returns {AsyncGenerator<HTTPEmptyError | HTTPError | SkruvResponse>}
+ * @returns {AsyncGenerator<FetchResult>}
  */
 export const fetchGenerator = async function* (_req, opt = {}) {
   const reqGen = toGenerator(_req)
@@ -269,44 +311,46 @@ export const fetchGenerator = async function* (_req, opt = {}) {
   )) {
     const cacheKey = JSON.stringify({ req, opt })
     const ids = idMap.get(cacheKey) || []
-    const updatedId =
-      typeof update === "object" && update !== null && "id" in update
-        ? update.id
-        : undefined
+    const updatedId = idOf(update)
     if (
       (typeof updatedId === "string" || typeof updatedId === "number") &&
       (cacheKey.includes(`${updatedId}`) || ids.includes(updatedId))
     ) {
       cache.delete(cacheKey)
     }
-    if (!cache.has(cacheKey)) {
-      const res = await fetchAndParse(req, opt)
+    let res = cache.get(cacheKey)
+    if (!res) {
+      if (req === undefined) {
+        // An update arrived before the first request: nothing to fetch yet
+        continue
+      }
+      res = await fetchAndParse(req, opt)
       cache.set(cacheKey, res)
       if (!(res instanceof Error)) {
         idMap.set(
           cacheKey,
           [
-            /** @type {any} */ (res.body)?.id,
-            ...(Array.isArray(res.body) ? res.body.map((obj) => obj.id) : []),
+            idOf(res.body),
+            ...(Array.isArray(res.body) ? res.body.map(idOf) : []),
             ...(Array.isArray(res.body)
               ? res.body
                   .filter((val) => Array.isArray(val))
-                  .map((val) => val.map((obj) => obj?.id))
+                  .map((val) => val.map(idOf))
               : []),
           ].filter((id) => !!id),
         )
       }
     }
-    yield cache.get(cacheKey)
+    yield res
   }
 }
 
 /**
  * Fetching a single value
  *
- * @param {string | Request | AsyncGenerator<string> | AsyncGenerator<pgReq>} req
+ * @param {string | pgReq | AsyncIterable<string | pgReq>} req
  * @param {SkruvRequestInit} opt
- * @returns {Promise<HTTPEmptyError | HTTPError | SkruvResponse>}
+ * @returns {Promise<FetchResult | undefined>}
  */
 export const fetchSingle = (req, opt) =>
   fetchGenerator(req, opt)

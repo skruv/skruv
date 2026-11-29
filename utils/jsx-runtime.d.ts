@@ -9,6 +9,10 @@ export declare namespace JSX {
     type Element = util.Vnode | util.StringChild | null | undefined | Element[] | AsyncIterable<unknown> | PromiseLike<unknown> | (() => unknown);
     /** What can be used as a tag: an element name, or a function component returning any skruv content (async generators included). */
     type ElementType = string | ((props: never) => unknown);
+    /** The prop JSX children are passed in, so TypeScript checks them against its type. */
+    interface ElementChildrenAttribute {
+        children: unknown;
+    }
     interface IntrinsicElements {
         html: util.SkruvHtmlHTMLAttributes;
         base: util.SkruvBaseHTMLAttributes;

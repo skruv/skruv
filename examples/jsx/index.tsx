@@ -1,4 +1,5 @@
 import { render } from "skruv"
+import type { JSXChildren } from "skruv/utilityTypes"
 
 const styles = /* css */ `
   :root {
@@ -6,7 +7,7 @@ const styles = /* css */ `
     background: #0f0f0f;
   }
 `
-const Component = (props: { a: string; children?: unknown }) => (
+const Component = (props: { a: string; children?: JSXChildren }) => (
   <div data-label={props.a}>{props.children}</div>
 )
 

@@ -494,11 +494,20 @@ type HTMLEvents<T> = EventHandlers<HTMLElementEventMap & SkruvCustomEventMap, T>
 type SVGEvents<T> = EventHandlers<SVGElementEventMap & SkruvCustomEventMap, T>
 type MathMlEvents<T> = EventHandlers<MathMLElementEventMap & SkruvCustomEventMap, T>
 
-type HTMLAttributes<T, A> = A & HTMLEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & HTMLGlobalAttributes & { isSkruvDom?: false, children?: any }
-type SVGAttributes<T, A> = A & SVGEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & SVGGlobalAttributes & { isSkruvDom?: false, children?: any }
-type MathMLAttributes<T, A> = A & MathMlEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & MathMLGlobalAttributes & { isSkruvDom?: false, children?: any }
-type AtomAttributes<T, A> = A & { isSkruvDom?: false, children?: any }
-type SitemapAttributes<T, A> = A & { isSkruvDom?: false, children?: any }
+/** One JSX child: anything skruv can render (a vnode, text, nothing, or an async/lazy source of content). */
+type JSXChild = { isSkruvDom: true } | string | number | boolean | null | undefined | AsyncIterable<unknown> | PromiseLike<unknown> | (() => unknown)
+/**
+ * What JSX may pass as an element's children. Only renderability is checked:
+ * content models (which elements may go inside which) cannot be, since every
+ * JSX expression has the same type (JSX.Element) whatever its tag.
+ */
+export type JSXChildren = JSXChild | readonly JSXChildren[]
+
+type HTMLAttributes<T, A> = A & HTMLEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & HTMLGlobalAttributes & { isSkruvDom?: false, children?: JSXChildren }
+type SVGAttributes<T, A> = A & SVGEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & SVGGlobalAttributes & { isSkruvDom?: false, children?: JSXChildren }
+type MathMLAttributes<T, A> = A & MathMlEvents<T> & DataAttributes & SkruvAdditionalAttributes<T> & MathMLGlobalAttributes & { isSkruvDom?: false, children?: JSXChildren }
+type AtomAttributes<T, A> = A & { isSkruvDom?: false, children?: JSXChildren }
+type SitemapAttributes<T, A> = A & { isSkruvDom?: false, children?: JSXChildren }
 
 export type HTMLVnode<N, A, C> = {
   isSkruvDom: true

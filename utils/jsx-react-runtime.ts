@@ -300,6 +300,10 @@ type ReactAttributes<A> = A extends
 export namespace JSX {
   export type Element = SkruvJSX.Element
   export type ElementType = SkruvJSX.ElementType
+  /** The prop JSX children are passed in, so TypeScript checks them against its type. */
+  export interface ElementChildrenAttribute {
+    children: unknown
+  }
   export type IntrinsicElements = {
     [K in keyof SkruvJSX.IntrinsicElements]: K extends `${string}-${string}`
       ? SkruvJSX.IntrinsicElements[K] // custom elements: attributes are passed through unchanged
