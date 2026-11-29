@@ -17,7 +17,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
   - ~1.5 kB minified and brotli-compressed (~3.8 kB minified)
 - Usable without bundling/compilation/transpilation
 - Supports HTML, SVG, MathML, Atom feeds and sitemaps
-  - Types that validate attributes and children for every element, custom elements included
+  - Types that validate attributes, children and event handlers for every element, custom elements included
 - [Plenty fast enough: faster than react and angular, comparable to svelte or preact](https://krausest.github.io/js-framework-benchmark/index.html)
 - [Works with web components](https://github.com/webcomponents/custom-elements-everywhere/pull/2231)
 - Optional helper utilities for
@@ -355,6 +355,11 @@ keeps its listener for the life of the node and must therefore read state that
 is stable in identity and live in value (e.g. a `createState` proxy), never a
 value frozen at definition time.
 
+Any `on<name>` attribute listens for the event `<name>`, so custom events work
+like built-in ones: `div({ "ontodo-added": (e) => … })` handles
+`el.dispatchEvent(new CustomEvent("todo-added", { detail }))`. For typed
+handlers, declare your custom events (see [Types](#types)).
+
 **`checked` / `selected` / `value`** set the DOM property _and_ the attribute
 (the attribute holds the string form). Omitting the key removes the attribute
 but leaves the property alone — a checkbox the user toggled or text the user
@@ -409,6 +414,23 @@ skruv is written in JS with JSDoc types and ships `.d.ts` files, so editors and
 - **Elements:** every element function validates its attributes (per-element
   attribute names and values, `data-*`, events) and which children it allows
   (e.g. `ul` only takes `li`, `script` and `template`).
+- **Events:** handlers get the event's type with `currentTarget` typed as the
+  element: `form({ onsubmit: (e) => … })` gets
+  `SubmitEvent & { currentTarget: HTMLFormElement }`. Unknown `on*` names are
+  rejected (so typos are caught); declare custom events once, in any `.d.ts` (or
+  `.ts`) file in your project, to type them on every element:
+
+  ```ts
+  // custom-events.d.ts
+  export {}
+  declare module "skruv/utilityTypes" {
+    interface SkruvCustomEventMap {
+      "todo-added": CustomEvent<{ id: number }>
+    }
+  }
+  ```
+
+  Then `div({ "ontodo-added": (e) => e.detail.id })` is typed.
 - **State:** reads are typed as `State<T>` — your shape plus `getGenerator`,
   `[Symbol.asyncIterator]` and `toJSON` on every level; `getGenerator(key)`
   yields the type of that key. TypeScript cannot type a property that reads

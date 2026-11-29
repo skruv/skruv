@@ -22,7 +22,6 @@ test("update on state update: Array", async () => {
           for await (const currentState of state) {
             yield div(
               {
-                /** @param {any} e */
                 skruvAfterCreate: (e) => {
                   elem = e
                 },

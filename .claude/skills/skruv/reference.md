@@ -24,6 +24,11 @@ win. Fix whichever document is wrong.
   still checked) and any HTML content, and count as flow/phrasing content. At
   runtime every non-`on*` attribute on them is set both as a **property** (for
   passing rich data) and as an attribute.
+- **Events:** `on<name>` listens for `<name>`; built-in and custom events alike.
+  Handlers are typed as `EventMap[name] & { currentTarget: Element }`. Custom
+  event names must be declared by augmenting `SkruvCustomEventMap` in
+  `skruv/utilityTypes` (see `tests/custom-events.types.ts`); undeclared names and
+  typos are type errors.
 - `skruvComment`, `skruvText` and `skruvHeader({ name, value })` are SSR
   helpers. They are serialized away on the server and pruned on the client.
   `skruvHeader` with `name: "status"` sets the HTTP status.
