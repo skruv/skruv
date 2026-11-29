@@ -269,7 +269,14 @@ export const fetchGenerator = async function* (_req, opt = {}) {
   )) {
     const cacheKey = JSON.stringify({ req, opt })
     const ids = idMap.get(cacheKey) || []
-    if (cacheKey?.includes(update?.id) || ids.includes(update?.id)) {
+    const updatedId =
+      typeof update === "object" && update !== null && "id" in update
+        ? update.id
+        : undefined
+    if (
+      (typeof updatedId === "string" || typeof updatedId === "number") &&
+      (cacheKey.includes(`${updatedId}`) || ids.includes(updatedId))
+    ) {
       cache.delete(cacheKey)
     }
     if (!cache.has(cacheKey)) {

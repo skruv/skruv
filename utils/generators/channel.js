@@ -47,8 +47,14 @@ const setup = (url) => {
   }
 }
 
-export default (/** @type {string|URL} */ url, /** @type {string} */ type) =>
-  fromCallback((/** @type {(arg0: any) => void} */ resolver) => {
+/**
+ * Yields the JSON-parsed data of every `type` event on the EventSource at `url`.
+ * @param {string|URL} url
+ * @param {string} type
+ * @returns {AsyncGenerator<unknown>}
+ */
+export default (url, type) =>
+  fromCallback((/** @type {(data: unknown) => void} */ resolver) => {
     setup(url.toString())
     const callback = (/** @type {MessageEvent} */ evt) => {
       if (evt.data) {

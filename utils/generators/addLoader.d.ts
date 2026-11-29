@@ -1,4 +1,3 @@
-export type AnyContent = import("../../utilityTypes.js").AnyContent;
 /**
  * Adds a loader after waiting for the component for 300ms.
  * The loader can be something like div({ "skruvFinished": false }, "Loading content");

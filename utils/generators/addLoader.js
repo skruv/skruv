@@ -1,4 +1,3 @@
-/** @typedef {import("../../utilityTypes.js").AnyContent} AnyContent */
 import combineGens from "./combineGens.js"
 import waitGen from "./waitGen.js"
 
@@ -13,9 +12,10 @@ import waitGen from "./waitGen.js"
  * @returns {AsyncGenerator<T | L>}
  */
 const addLoader = async function* addLoader(component, loader, waitTime = 300) {
-  /** @type {(T & AsyncGenerator<L>)[]} */ // @ts-expect-error
-  const gens = [waitGen(waitTime, loader), component()]
-  for await (const [showLoader, loadedComponent] of combineGens(...gens)) {
+  for await (const [showLoader, loadedComponent] of combineGens(
+    waitGen(waitTime, loader),
+    component(),
+  )) {
     if (loadedComponent === undefined && showLoader) {
       yield loader
     } else if (loadedComponent !== undefined) {

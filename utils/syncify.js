@@ -56,12 +56,15 @@ const process = (value, key, parent, cbparent, result) => {
 }
 
 /**
+ * Resolve every async part of `value` (promises, async iterables, functions)
+ * into a plain copy. Async parts are `null` until they resolve, then the copy is
+ * updated in place and the nearest `r` callback re-renders.
  * @template T
  * @param {T} value
  * @param {any} key
  * @param {any} parent
  * @param {any} cbparent
- * @returns {T}
+ * @returns {import("../utilityTypes.js").Syncified<T>}
  */
 export const syncify = (
   value,
@@ -153,7 +156,8 @@ export const syncify = (
         (key === "r" && parent?.isSkruvDom === true) ||
         key === "skruvAfterCreate"
       ) {
-        return value
+        // Kept as-is; Syncified<T> maps these keys to their original type
+        return /** @type {any} */ (value)
       }
       const newValue = syncify(
         /** @type {any} */ (value)(),
@@ -215,5 +219,6 @@ export const syncify = (
     }
     return newVal
   }
-  return value
+  // Remaining values (undefined, bigint, symbol, root-level functions) are kept
+  return /** @type {any} */ (value)
 }

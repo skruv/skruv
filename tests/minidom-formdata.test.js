@@ -1,15 +1,14 @@
-/* global Location FormData */
-import "../utils/minidom.js"
+/* global FormData */
 
 import assert from "node:assert"
 import test from "node:test"
+import { Location } from "../utils/minidom.js"
 
 const htmlNS = "http://www.w3.org/1999/xhtml"
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 test("the ssr example submit path works under minidom (FormData + form reset)", async () => {
-  // @ts-expect-error: TODO: minidom makes locations constructible
   globalThis.location = new Location("http://127.0.0.1:8000/")
   const frontend = await import("../examples/ssr/index.js")
   await frontend.default()
@@ -112,6 +111,6 @@ test("FormData delegates to the native implementation for non-minidom arguments"
   assert.deepStrictEqual([...empty.entries()], [])
   // node's native FormData rejects non-form-element arguments;
   // the shim must pass that through rather than mask it
-  // @ts-expect-error TODO: node's native FormData rejects non-form arguments; the shim must pass that through
+  // @ts-expect-error: a string is not a valid FormData argument, which is what this asserts
   assert.throws(() => new FormData("garbage"))
 })

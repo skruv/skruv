@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { elementFactory, render } from "../skruv.js"
 import wait from "../utils/generators/waitPromise.js"
-import { toHTML } from "../utils/minidom.js"
+import { getDocumentElement, toHTML } from "../utils/minidom.js"
 
 const { body, html, div } = elementFactory
 
@@ -83,7 +83,7 @@ test("key", async () => {
   assert(
     initialElements[9] === document.documentElement.childNodes[0].childNodes[0],
   )
-  assert(document.documentElement.childNodes[1] === undefined)
+  assert.strictEqual(document.documentElement.childNodes.length, 1)
 
   render(
     html(
@@ -103,8 +103,7 @@ test("key", async () => {
     ),
   )
   assert(initialElements[9] === document.documentElement.childNodes[1])
-  // @ts-expect-error: TS thinks the node is "never", if so the test will fail
-  assert(document.documentElement.childNodes[1].textContent === "Key9")
+  assert.strictEqual(document.documentElement.childNodes[1].textContent, "Key9")
   assert(document.documentElement.childNodes[2].textContent === "arrayKey")
   assert(document.documentElement.childNodes[2] === arrayKeyedElem)
   assert(
@@ -132,9 +131,9 @@ test("key", async () => {
     ),
   )
   assert(document.documentElement.childNodes[2] === arrayKeyedElem)
-  assert(
-    // @ts-expect-error: TS thinks the node is "never", if so the test will fail
-    document.documentElement.childNodes[2].textContent === "arrayKey-update",
+  assert.strictEqual(
+    document.documentElement.childNodes[2].textContent,
+    "arrayKey-update",
   )
 
   // insertBefore test
@@ -170,8 +169,7 @@ test("key", async () => {
     "<!DOCTYPE html><html><body><div></div><div>Key2</div><div>Key4</div><div>Key5</div><div>Key6</div><div>Key7</div><div>Key8</div><div></div></body><div>Key9</div><div>Key3</div><div>arrayKey-update</div><!--Testing a comment, with special chars!&lt;&gt;\"&'--><div>text nodes are removed when rendering to html</div></html>",
   )
   const headers = {}
-  // @ts-expect-error: TODO: This seems to assume a real html element, not a minidom one
-  toHTML(document.documentElement, "", headers)
+  toHTML(getDocumentElement(), "", headers)
   assert.deepEqual(headers, {
     "content-type": "text/html; charset=utf-8",
     "X-My-Header": "1",

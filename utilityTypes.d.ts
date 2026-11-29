@@ -1,4 +1,3 @@
-import { Element, HTMLElement, SVGElement, MathMLElement, HTMLInputElement, HTMLOptionElement } from './utils/minidom.js';
 export type innerKey = any;
 export type State<T> = T & AsyncGenerator<T> & {
     [key in keyof T]: State<T[key]> | T[key];
@@ -446,9 +445,9 @@ export type CustomElements = {
     [id: `${string}-${string}`]: (...c: SkruvCustomHTMLElement['c']) => SkruvCustomHTMLElement;
 };
 export type getHTMLVnode<N, T, A, C> = (...args: [(HTMLAttributes<T, A> | C), ...C[]]) => HTMLVnode<N, HTMLAttributes<T, A>, C>;
-export type keyedMap = WeakMap<Element | object, Element | object>;
-export type oldKeysMap = WeakMap<Element, object>;
-export type attributesMap = WeakMap<Element, Record<string, Function | string | boolean | object | undefined>>;
+export type keyedMap = WeakMap<object, object>;
+export type oldKeysMap = WeakMap<Node, object>;
+export type attributesMap = WeakMap<Node, Record<string, unknown>>;
 export type domCacheObj = Record<string, Element>;
 export type AnyRealElement = HTMLElement | SVGElement | MathMLElement;
 export type VoidCheck = void | SkruvCommentElement | SkruvHeaderElement;
@@ -5546,4 +5545,20 @@ export type ElementMap = {
     'skruvText': (...c: SkruvTextElement['c']) => SkruvTextElement;
     'skruvHeader': (...c: SkruvHeaderElement['c']) => SkruvHeaderElement;
 } & CustomElements;
+/** Keys whose function values syncify keeps as functions instead of calling them. */
+type SyncifyKeptKey = `on${string}` | 'r' | 'skruvAfterCreate';
+/**
+ * The result of `syncify(value)`: async iterables, promises, async generator
+ * functions and other functions (except event handlers and skruv callbacks)
+ * are replaced by the value they produce. That value is `null` until it has
+ * resolved. Vnodes stay vnodes.
+ */
+export type Syncified<T> = T extends string | number | boolean | bigint | symbol | null | undefined ? T : T extends {
+    isSkruvDom: true;
+} ? T : T extends (...args: never[]) => infer R ? SyncifiedResult<R> : T extends AsyncIterable<infer U> | PromiseLike<infer U> ? Syncified<U> | null : T extends readonly unknown[] ? {
+    -readonly [K in keyof T]: Syncified<T[K]>;
+} : T extends object ? {
+    [K in keyof T]: K extends SyncifyKeptKey ? T[K] : Syncified<T[K]>;
+} : T;
+type SyncifiedResult<R> = R extends AsyncIterable<infer U> | PromiseLike<infer U> ? Syncified<U> | null : Syncified<R>;
 export {};

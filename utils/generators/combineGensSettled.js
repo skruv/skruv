@@ -1,14 +1,17 @@
+/** @import { YieldTypes } from "./combineGens.js" */
 /**
- * @template T
- * @param  {...AsyncGenerator<T>} gens
- * @returns {AsyncGenerator<T[]>}
+ * Like `combineGens`, but only yields once every generator has yielded a
+ * (truthy) value.
+ * @template {AsyncIterable<unknown>[]} G
+ * @param {G} gens
+ * @returns {AsyncGenerator<YieldTypes<G>>}
  */
 const combineGensSettled = async function* (...gens) {
-  /** @type {T[][]} */
+  /** @type {unknown[][]} */
   const vals = []
-  /** @type {T[]} */
+  /** @type {unknown[]} */
   const lastVals = new Array(gens.length)
-  /** @type {(arg0: T[][]) => void} */
+  /** @type {(arg0: unknown[][]) => void} */
   let resolver
   let promise = new Promise((resolve) => {
     resolver = resolve
@@ -33,7 +36,8 @@ const combineGensSettled = async function* (...gens) {
     while (vals.length) {
       const val = vals.shift()
       if (val && !val.some((e) => !e)) {
-        yield val
+        // Every slot is filled: one value per generator, in order
+        yield/** @type {YieldTypes<G>} */ (val)
       }
     }
   }
