@@ -14,7 +14,6 @@ test("jsx", async () => {
   await wait(1)
   assert.strictEqual(
     document.documentElement.innerHTML,
-    // eslint-disable-next-line max-len
     '<!DOCTYPE html><html lang="en-US"><head><title>jsx</title><meta name="viewport" content="width=device-width, initial-scale=1"/><style>\n  :root {\n    color: white;\n    background: #0f0f0f;\n  }\n</style></head><body><div label="A component attribute"><p>A component child</p></div><div><p>Hello world</p></div></body></html>',
   )
 })

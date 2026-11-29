@@ -22,7 +22,6 @@ test("svg-in-html", async () => {
   )
   assert.strictEqual(
     document.documentElement.innerHTML,
-    // eslint-disable-next-line max-len
     '<!DOCTYPE html><html><body><svg xmlns="http://www.w3.org/2000/svg"><polygon points="5,5 195,10 185,185 10,195"></polygon><foreignObject><div>Back in HTML!</div></foreignObject><line x1="0" y1="80" x2="100" y2="20" stroke="black"></line></svg></body></html>',
   )
   assert(

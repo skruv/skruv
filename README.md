@@ -448,7 +448,6 @@ import { css, cssTextGenerator } from "../../utils/css.js"
 import { createState } from "../../utils/state.js"
 import { hydrationPromise, syncify } from "../../utils/syncify.js"
 
-// eslint-disable-next-line max-len
 const {
   html,
   head,

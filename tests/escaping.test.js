@@ -47,8 +47,6 @@ test("minidom escaping", async () => {
 
   assert.equal(
     document.documentElement.innerHTML,
-    // eslint-disable-next-line no-useless-escape
-    // eslint-disable-next-line max-len
     '<!DOCTYPE html><html><head><style>\n        <script>script inside style</script>\n        <style>style inside style<\\/style>\n        Ending style tag inside style: <\\/style>\n        </style></head><body><script type="&#13;          newlines inside attribute&#13;          special chars inside attribute: &lt;&gt;&quot;&amp;&apos;&#13;          &lt;script&gt;script inside attribute&lt;/script&gt;&#13;          &lt;style&gt;style inside attribute&lt;/style&gt;&#13;        ">\n          <script>script inside script<\\/script>\n          <style>style inside script</style>\n          special chars: <>"&\'\n          ending script tag inside script: <\\/script>\n        </script><div>\n        &lt;script&gt;script inside div&lt;/script&gt;\n        &lt;style&gt;style inside div&lt;/style&gt;\n        special chars: &lt;&gt;"&\'\n        ending div tag inside div: &lt;/div&gt;\n      </div></body></html>',
   )
 

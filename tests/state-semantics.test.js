@@ -41,7 +41,6 @@ test("waking: root wakes on every mutation, a sub-object only on its own subtree
   const state = createState({ todos: [{ id: 1 }], other: { z: 0 } })
   let rootWakes = 0
   let todoWakes = 0
-  // eslint-disable-next-line no-unused-vars
   const rootLoop = (async () => {
     for await (const _ of state) {
       rootWakes++
@@ -50,7 +49,6 @@ test("waking: root wakes on every mutation, a sub-object only on its own subtree
       }
     }
   })()
-  // eslint-disable-next-line no-unused-vars
   const todoLoop = (async () => {
     for await (const _ of state.todos) {
       todoWakes++

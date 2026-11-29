@@ -13,7 +13,6 @@ test("rendering unkeyed children never calls WeakMap.get with undefined", () => 
   /**
    * @param {any} k
    */
-  // eslint-disable-next-line no-extend-native
   WeakMap.prototype.get = function (k) {
     if (k === undefined) {
       undefGets++
@@ -30,7 +29,6 @@ test("rendering unkeyed children never calls WeakMap.get with undefined", () => 
       2,
     )
   } finally {
-    // eslint-disable-next-line no-extend-native
     WeakMap.prototype.get = origGet
   }
   assert.strictEqual(undefGets, 0)
