@@ -148,4 +148,4 @@ initial state, in ~2–3 ms per request.
 - Container-scoped apps (an element in a host page) work the same way: render into
   the container server-side and pass the same container on the client.
 - If the page only ever renders once, you can skip reactive state entirely — see the
-  state.js "Tearing down a subscription" note in the main README.
+  notes on ending subscriptions in the State section of the main README.
