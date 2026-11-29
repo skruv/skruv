@@ -380,8 +380,71 @@ sets the literal string `"undefined"`. To clear a value pass `''` or omit the ke
   [Generator helpers](#generator-helpers).
 - `skruvAfterCreate: (el) => {}`: called with the DOM element after it is
   created (scheduled with `setTimeout`, so after its attributes and children
-  are in place). Useful for attaching other libraries. For removal, check
-  `el.isConnected` (or `document.contains(el)`) later, e.g. from a timer.
+  are in place). Useful for attaching other libraries. There is no removal
+  counterpart; see [Component lifecycle](#component-lifecycle).
+
+### Component lifecycle
+
+skruv has no component objects, so there is no mount/unmount API. What you can
+rely on:
+
+- **Mount:** `skruvAfterCreate: (el) => {}` runs once the element is created
+  and its attributes and children are in place.
+- **Async components clean up in `finally`.** After each yield, syncify asks the
+  renderer whether the component's element is still in the document. If it
+  isn't, it stops the loop (calling the generator's `return()`), and the
+  generator's `finally` block runs:
+
+  ```js
+  const clock = async function* () {
+    const timer = setInterval(() => state.clock.now++, 1000)
+    try {
+      for await (const c of state.clock) {
+        yield p(`${c.now}`)
+      }
+    } finally {
+      clearInterval(timer) // runs once the component has been removed
+    }
+  }
+  ```
+
+  **Cleanup is lazy:** it happens at the component's _next wake after it was
+  removed_. A generator that is waiting on `for await (… of state.clock)` keeps
+  running until `state.clock` changes; it then runs its loop body once more and
+  stops. A generator that never wakes again is never cleaned up. JavaScript
+  cannot interrupt an async generator while it is awaiting, so skruv cannot end
+  it earlier from the outside.
+- **Under minidom (SSR, tests) async components are never cleaned up**, because
+  minidom has no `isConnected`. Don't start long-lived work per request; see
+  [SSG/SSR](#ssgssr) for the per-request `node:vm` server.
+- **Known issue — swapping between two elements with the same tag:** the
+  renderer reuses the DOM element, so an async component that rendered into
+  it is not seen as removed. It is not cleaned up, and its next yield can
+  re-render its old content over the new content. Give the element that holds
+  the component a `skruvKey` (`div({ skruvKey: clockKey }, clock)`) or render the
+  two branches with different tags, so the element is replaced instead.
+- **Plain elements have no removal hook.** When you need exact connect/disconnect
+  callbacks — timers, observers, third-party widgets — make the component a
+  [custom element](#custom-elements): `disconnectedCallback` is called by the
+  browser exactly when the element leaves the document, and skruv passes it
+  data as properties.
+
+  ```js
+  class LiveClock extends HTMLElement {
+    connectedCallback() {
+      this.timer = setInterval(() => {
+        this.textContent = new Date().toLocaleTimeString()
+      }, 1000)
+    }
+    disconnectedCallback() {
+      clearInterval(this.timer)
+    }
+  }
+  customElements.define("live-clock", LiveClock)
+
+  const { "live-clock": liveClock } = elementFactory
+  render(body(liveClock()), document.body)
+  ```
 
 ### Keys
 
@@ -492,7 +555,9 @@ state.todos.unshift("Another one") // wakes todoList and the h1
   releases a pending wait, so nothing keeps waiting for the next change. A
   running loop keeps the state reachable, so in long-lived processes (e.g. an
   SSR server building a tree per request) scope loops to the work's lifetime,
-  or skip reactive state when a tree only renders once.
+  or skip reactive state when a tree only renders once. Async components
+  rendered through `syncify` are stopped for you once they have been removed,
+  at their next wake (see [Component lifecycle](#component-lifecycle)).
 - **Objects keep their identity:** `state.user = { name: "Grace" }` merges into
   the existing object (missing fields are deleted), so `state.user` stays the
   same proxy and subscriptions on it stay live.
