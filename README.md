@@ -230,9 +230,10 @@ When a new result arrives, only that part of the page is re-rendered.
 ## Scoped CSS (`utils/css.js`)
 
 `` css`...` `` returns a class name; `cssTextGenerator` yields the CSS of all
-such stylesheets, each limited to elements with its class (`:scope` is the
-element itself). Put `style(cssTextGenerator)` in the head and the class on an
-element. Based on <https://github.com/samthor/scoped>.
+such stylesheets, each wrapped in a native `@scope` rule for elements with its
+class (`:scope` is the element itself). Put `style(cssTextGenerator)` in the
+head and the class on an element. Needs `@scope` support: Chrome/Edge 118,
+Safari 17.4, Firefox 146.
 
 ## Generator helpers (`utils/generators/`)
 
