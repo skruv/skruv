@@ -16,7 +16,6 @@ Allow: /
   )
   assert.strictEqual(
     document.documentElement.innerHTML,
-    // eslint-disable-next-line max-len
     `
 User-agent: *
 Allow: /

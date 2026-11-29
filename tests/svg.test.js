@@ -18,7 +18,6 @@ test("svg", async () => {
   )
   assert.strictEqual(
     document.documentElement.innerHTML,
-    // eslint-disable-next-line max-len
     '<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg"><polygon points="5,5 195,10 185,185 10,195"></polygon><foreignObject><div>Back in HTML!</div></foreignObject><line x1="0" y1="80" x2="100" y2="20" stroke="black"></line></svg>',
   )
   assert(document.documentElement instanceof SVGElement)

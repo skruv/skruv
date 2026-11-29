@@ -87,7 +87,6 @@ export const css = (strings, ...keys) => {
     i = raw.search(/\S/) // place i after initial whitespace only
 
     let depth = 0
-    // eslint-disable-next-line no-labels
     outer: for (; i < raw.length; ++i) {
       const char = raw[i]
       switch (char) {
@@ -127,7 +126,6 @@ export const css = (strings, ...keys) => {
 
       switch (char) {
         case ",":
-          // eslint-disable-next-line no-labels
           break outer
         case " ":
         case ">":
