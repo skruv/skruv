@@ -6,7 +6,7 @@ import { createServer } from "node:http"
 
 import { reset, toHTML } from "./minidom.js"
 
-const input = globalThis?.process?.argv?.[2] || globalThis?.Deno?.args?.[0]
+const input = globalThis?.process?.argv?.[2]
 
 const server = createServer()
 server.on("request", async (req, res) => {

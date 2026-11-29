@@ -139,7 +139,7 @@ const fetchAndParse = async (req, opt = {}) => {
   const url = typeof req === "string" ? req : objToPgUrl(req)
   let res
   try {
-    // Set the current location as a base since deno does not allow host-less fetch
+    // Set the current location as a base
     res = await fetch(new URL(url, globalThis.location.toString()), opt)
   } catch (e) {
     if (e instanceof Error) {
