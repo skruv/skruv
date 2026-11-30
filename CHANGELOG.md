@@ -19,6 +19,16 @@
 
 ### Added
 
+- Teardown: `skruvOnRemove: (element) => {}` is called after skruv removes
+  the element or an ancestor of it. Async components (generator functions and
+  async functions) get an `AbortSignal` that aborts as soon as the component
+  is no longer used (removed, or its parent yields a tree without it), and
+  `untilAborted(iterable, signal)` (`utils/generators/untilAborted.js`) ends
+  a `for await` loop over state when it does. Before, a component stopped
+  only at its next update, and under minidom only replacement was noticed.
+  Async iterables given directly are closed with `return()`; a component
+  removed before its first result no longer holds up `hydrationPromise`; a
+  stopped function component starts again when its parent yields it again.
 - `utils/renderBundle.js`: `compileBundle(source)` and
   `renderBundle(bundle, url)`, to render a bundle from your own server.
 - `syncify`: an async source that fails with an error marked

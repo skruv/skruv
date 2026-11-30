@@ -103,6 +103,56 @@ const booleanAttributes = new Set(
   ),
 )
 /**
+ * vnode -> the element it renders into now. A vnode can move to a new element
+ * (e.g. when a sibling takes its old slot), so it is released only for that
+ * element, not for one it used to render into.
+ * @type {WeakMap<object, Node>}
+ */
+const rendersInto = new WeakMap()
+/**
+ * Element -> its skruvOnRemove hook.
+ * @type {WeakMap<Node, (element: Element) => void>}
+ */
+const removeHooks = new WeakMap()
+/**
+ * Nodes skruv removed during the current render. A removed node may still be
+ * put back in the same render (a keyed node that moves), so they are torn
+ * down only when the outermost render call ends, if they are still detached.
+ * @type {Set<ChildNode>}
+ */
+let removed = new Set()
+/** How many render calls are running (render recurses). */
+let depth = 0
+/**
+ * Tear down a removed node and its subtree: release the vnodes that rendered
+ * into them (so syncify stops their async components at once) and run their
+ * skruvOnRemove hooks.
+ * @param {Node} node
+ */
+const tearDown = (node) => {
+  const owner = /** @type {{ released?: () => void } | undefined} */ (
+    owners.get(node)
+  )
+  if (owner && rendersInto.get(owner) === node) {
+    owner.released?.()
+  }
+  const hook = removeHooks.get(node)
+  if (hook) {
+    queueMicrotask(() => hook(/** @type {Element} */ (node)))
+  }
+  for (const child of node.childNodes ?? []) {
+    tearDown(child)
+  }
+}
+/**
+ * @param {ParentNode} parent
+ * @param {ChildNode} node
+ */
+const removeNode = (parent, node) => {
+  removed.add(node)
+  parent.removeChild(node)
+}
+/**
  * Event listeners are stored as plain attribute values; any function is one.
  * @param {unknown} v
  * @returns {v is EventListener}
@@ -124,13 +174,38 @@ export const render = (
   ns = htmlNS,
   forceFull = false,
 ) => {
+  depth++
+  try {
+    renderNode(current, currentNode, parentNode, ns, forceFull)
+  } finally {
+    if (!--depth) {
+      const nodes = removed
+      removed = new Set()
+      for (const node of nodes) {
+        if (!node.parentNode) {
+          tearDown(node)
+        }
+      }
+    }
+  }
+}
+
+/**
+ * render's body; see render.
+ * @param {unknown} current
+ * @param {ChildNode | null} currentNode
+ * @param {ParentNode | null | undefined} parentNode
+ * @param {string} ns
+ * @param {boolean} forceFull
+ */
+const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
   if (!parentNode) {
     throw new Error("No parent to render to")
   }
   // Booleans, null and undefined render nothing; 0 and "" are text
   if (current == null || typeof current === "boolean") {
     if (currentNode) {
-      parentNode.removeChild(currentNode)
+      removeNode(parentNode, currentNode)
     }
     return
   }
@@ -178,6 +253,7 @@ export const render = (
       currentNode = /** @type {Element} */ (cachedNode.cloneNode(false))
     }
     if (_currentNode) {
+      removed.add(_currentNode)
       parentNode.replaceChild(currentNode, _currentNode)
     } else {
       parentNode.appendChild(currentNode)
@@ -200,6 +276,16 @@ export const render = (
   // renders into el (created here, or taken over from existing HTML)
   const previousOwner = owners.get(el)
   owners.set(el, vnode)
+  rendersInto.set(vnode, el)
+  if (
+    previousOwner &&
+    previousOwner !== vnode &&
+    rendersInto.get(previousOwner) === el
+  ) {
+    // The old vnode no longer renders anything: its async children can stop
+    const old = /** @type {{ released?: () => void }} */ (previousOwner)
+    old.released?.()
+  }
   if (vnode.r) {
     const rendered = stillRendered(el, parentNode)
     vnode.r = () => {
@@ -251,6 +337,15 @@ export const render = (
         // children are processed.
         if (!previousOwner) {
           setTimeout(() => /** @type {(el: Element) => void} */ (value)(el), 0)
+        }
+        oldAttributes[key] = value
+        continue
+      }
+      if (key === "skruvOnRemove") {
+        if (typeof value === "function") {
+          removeHooks.set(el, /** @type {(element: Element) => void} */ (value))
+        } else {
+          removeHooks.delete(el)
         }
         oldAttributes[key] = value
         continue
@@ -309,6 +404,9 @@ export const render = (
         continue
       }
       const oldVal = oldAttributes[key]
+      if (key === "skruvOnRemove") {
+        removeHooks.delete(el)
+      }
       if (key[0] === "o" && key[1] === "n" && isListener(oldVal)) {
         el.removeEventListener(key.slice(2), oldVal)
       }
@@ -319,12 +417,15 @@ export const render = (
     if (attributes.skruvWaitForNotEmpty) {
       return
     }
+    for (const child of el.childNodes) {
+      removed.add(child)
+    }
     el.replaceChildren()
     return
   }
   if (el.childNodes.length > children.length) {
     for (let i = el.childNodes.length - 1; i >= children.length; i--) {
-      el.removeChild(el.childNodes[i])
+      removeNode(el, /** @type {ChildNode} */ (el.childNodes[i]))
     }
   }
   for (let i = 0; i < children.length; i++) {
@@ -339,7 +440,7 @@ export const render = (
       if (attrs && keyedNode) {
         if (keyedNode !== el.childNodes[i]) {
           if (keyedNode === el.childNodes[i + 1]) {
-            el.removeChild(el.childNodes[i])
+            removeNode(el, /** @type {ChildNode} */ (el.childNodes[i]))
           } else if (
             el.childNodes[i] &&
             getKey(
@@ -350,6 +451,7 @@ export const render = (
           ) {
             el.insertBefore(keyedNode, el.childNodes[i])
           } else if (el.childNodes[i]) {
+            removed.add(el.childNodes[i])
             el.replaceChild(keyedNode, el.childNodes[i])
           } else {
             el.appendChild(keyedNode)

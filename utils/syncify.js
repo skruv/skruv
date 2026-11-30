@@ -25,6 +25,23 @@ let generatorResults = new WeakMap()
 let placements = new WeakMap()
 /** Async sources that will not produce another result. @type {WeakSet<object>} */
 let finished = new WeakSet()
+/**
+ * Async sources skruv stopped because no place used them any more. A stopped
+ * function component starts again (a new run) when it is used again.
+ * @type {WeakSet<object>}
+ */
+let stopped = new WeakSet()
+/**
+ * Async source -> the controller of its current run. Its signal is passed to
+ * function components and aborts when the component is removed; it also tells
+ * the current run apart from an earlier one that is still finishing.
+ * @type {WeakMap<object, AbortController>}
+ */
+let controllers = new WeakMap()
+/** Async source -> the iterator of its current run, to close it. @type {WeakMap<object, AsyncIterator<unknown>>} */
+let iterators = new WeakMap()
+/** Syncified vnode -> the async sources placed directly in it. @type {WeakMap<object, Set<object>>} */
+let placedIn = new WeakMap()
 let hydrationResolve = () => {}
 export let hydrationPromise = new Promise((resolve) => {
   hydrationResolve = () => {
@@ -47,6 +64,10 @@ export const reset = () => {
   generatorResults = new WeakMap()
   placements = new WeakMap()
   finished = new WeakSet()
+  stopped = new WeakSet()
+  controllers = new WeakMap()
+  iterators = new WeakMap()
+  placedIn = new WeakMap()
   hydrationResolve = () => {}
   hydrationPromise = new Promise((resolve) => {
     hydrationResolve = () => {
@@ -67,7 +88,7 @@ const isRecord = (value) => typeof value === "object" && value !== null
 /**
  * An async iterable, or an async generator function that returns one.
  * @param {unknown} value
- * @returns {value is AsyncIterable<unknown> | (() => AsyncIterable<unknown>)}
+ * @returns {value is AsyncIterable<unknown> | ((signal: AbortSignal) => AsyncIterable<unknown>)}
  */
 const isAsyncIterableSource = (value) =>
   (isRecord(value) && Symbol.asyncIterator in value) ||
@@ -77,7 +98,7 @@ const isAsyncIterableSource = (value) =>
 /**
  * A promise (any thenable), or an async function that returns one.
  * @param {unknown} value
- * @returns {value is PromiseLike<unknown> | (() => PromiseLike<unknown>)}
+ * @returns {value is PromiseLike<unknown> | ((signal: AbortSignal) => PromiseLike<unknown>)}
  */
 const isPromiseSource = (value) =>
   (isRecord(value) && typeof value.then === "function") ||
@@ -115,6 +136,79 @@ const place = (value, placement) => {
   }
   places.add(placement)
   placements.set(value, places)
+  const sources = placedIn.get(placement.cbparent) ?? new Set()
+  sources.add(value)
+  placedIn.set(placement.cbparent, sources)
+}
+
+/**
+ * Stop an async source that no place uses any more: abort its signal, close
+ * its iterator and stop waiting for it during hydration.
+ * @param {object} value the async source
+ */
+const stop = (value) => {
+  if (finished.has(value)) {
+    return
+  }
+  finished.add(value)
+  stopped.add(value)
+  placements.delete(value)
+  waitingGens.delete(value)
+  if (hydrating && !waitingGens.size) {
+    hydrationResolve()
+  }
+  controllers.get(value)?.abort()
+  iterators
+    .get(value)
+    ?.return?.()
+    ?.catch?.(() => {})
+}
+
+/**
+ * A vnode no longer renders anything (render removed its element, or gave the
+ * element to a newer vnode): drop the places in it, and stop the async
+ * sources that are left without a place.
+ * @param {object} vnode
+ */
+const release = (vnode) => {
+  const sources = placedIn.get(vnode)
+  if (!sources) {
+    return
+  }
+  placedIn.delete(vnode)
+  for (const value of sources) {
+    const places = placements.get(value)
+    if (!places) {
+      continue
+    }
+    for (const placement of places) {
+      if (placement.cbparent === vnode) {
+        places.delete(placement)
+      }
+    }
+    if (!places.size) {
+      stop(value)
+    }
+  }
+}
+
+/**
+ * Start a run of an async source at a place, with a new controller.
+ * @param {object} value the async source
+ * @param {Placement} placement
+ * @returns {AbortController}
+ */
+const start = (value, placement) => {
+  if (hydrating) {
+    waitingGens.add(value)
+  }
+  finished.delete(value)
+  stopped.delete(value)
+  generatorResults.set(value, null)
+  place(value, placement)
+  const controller = new AbortController()
+  controllers.set(value, controller)
+  return controller
 }
 
 /**
@@ -232,7 +326,10 @@ const walk = (value, key, parent, cbparent, root) => {
   if (
     (typeof value === "object" || typeof value === "function") &&
     generatorResults.has(value) &&
-    !(walkingResult && isSyncFunction(value))
+    !(walkingResult && isSyncFunction(value)) &&
+    // a stopped function component runs again when an enclosing async source
+    // yields it again (repeated top-level syncify calls reuse the result)
+    !(walkingResult && stopped.has(value) && typeof value === "function")
   ) {
     // An async source that already runs: show its latest result here too (a
     // finished one writes nothing more, so there is no place to record)
@@ -243,39 +340,55 @@ const walk = (value, key, parent, cbparent, root) => {
   }
   if (key && parent && cbparent) {
     if (isAsyncIterableSource(value)) {
-      if (hydrating) {
-        waitingGens.add(value)
-      }
-      generatorResults.set(value, null)
-      place(value, { key, parent, cbparent })
+      const controller = start(value, { key, parent, cbparent })
+      const { signal } = controller
+      const current = () => controllers.get(value) === controller
       const hydrate = async () => {
-        const iterable = typeof value === "function" ? value() : value
-        for await (const result of iterable) {
-          if (!processResult(value, result)) {
+        const iterable = typeof value === "function" ? value(signal) : value
+        const iterator = iterable[Symbol.asyncIterator]()
+        iterators.set(value, iterator)
+        for (;;) {
+          const next = await iterator.next()
+          if (next.done || signal.aborted || !current()) {
+            break
+          }
+          if (!processResult(value, next.value)) {
+            stop(value)
             break
           }
         }
-        finished.add(value)
-        placements.delete(value)
+        if (current()) {
+          finished.add(value)
+          placements.delete(value)
+        }
       }
-      hydrate().catch((error) => fail(value, error))
+      hydrate().catch((error) => {
+        // a stopped run may fail on its way out (e.g. an aborted fetch)
+        if (!signal.aborted) {
+          fail(value, error)
+        }
+      })
       return null
     }
     if (isPromiseSource(value)) {
-      if (hydrating) {
-        waitingGens.add(value)
-      }
-      generatorResults.set(value, null)
-      place(value, { key, parent, cbparent })
+      const controller = start(value, { key, parent, cbparent })
+      const { signal } = controller
       const hydrate = async () => {
-        processResult(
-          value,
-          await (typeof value === "function" ? value() : value),
-        )
+        const result = await (typeof value === "function"
+          ? value(signal)
+          : value)
+        if (signal.aborted || controllers.get(value) !== controller) {
+          return
+        }
+        processResult(value, result)
         finished.add(value)
         placements.delete(value)
       }
-      hydrate().catch((error) => fail(value, error))
+      hydrate().catch((error) => {
+        if (!signal.aborted) {
+          fail(value, error)
+        }
+      })
       return null
     }
     if (typeof value === "function") {
@@ -284,7 +397,8 @@ const walk = (value, key, parent, cbparent, root) => {
       if (
         (key[0] === "o" && key[1] === "n") ||
         (key === "r" && parent.isSkruvDom === true) ||
-        key === "skruvAfterCreate"
+        key === "skruvAfterCreate" ||
+        key === "skruvOnRemove"
       ) {
         // Kept as-is; Syncified<T> maps these keys to their original type
         return value
@@ -308,6 +422,9 @@ const walk = (value, key, parent, cbparent, root) => {
         }
         return true
       }
+      // render calls this when the vnode no longer renders anything
+      const vnode = newVal
+      newVal.released = () => release(vnode)
     } else if (cbparent?.r) {
       cb = cbparent
     }
