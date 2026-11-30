@@ -57,12 +57,40 @@ export class Element {
     // Live form state, set as properties like in a browser (unset until then)
     /** @type {string | undefined} */
     this.value = undefined
-    /** @type {boolean | undefined} */
-    this.checked = undefined
-    /** @type {boolean | undefined} */
-    this.selected = undefined
-    /** @type {boolean | undefined} */
-    this.muted = undefined
+  }
+
+  // checked/selected/muted coerce to booleans like in a browser
+  // (`el.checked = "false"` is true, `undefined` is false). Until set, they
+  // reflect the attribute (the default), as in a browser.
+  /** @type {boolean | undefined} */
+  #checked
+  /** @type {boolean | undefined} */
+  #selected
+  /** @type {boolean | undefined} */
+  #muted
+
+  get checked() {
+    return this.#checked ?? this.attributes.checked !== undefined
+  }
+
+  set checked(value) {
+    this.#checked = Boolean(value)
+  }
+
+  get selected() {
+    return this.#selected ?? this.attributes.selected !== undefined
+  }
+
+  set selected(value) {
+    this.#selected = Boolean(value)
+  }
+
+  get muted() {
+    return this.#muted ?? this.attributes.muted !== undefined
+  }
+
+  set muted(value) {
+    this.#muted = Boolean(value)
   }
 
   /**
@@ -457,12 +485,12 @@ const isDisabled = (node) => {
 }
 
 /**
- * The live `selected`/`checked` property when it has been set, else the attribute.
+ * The live `selected`/`checked` property (the attribute until it is set).
  * @param {Element} node
  * @param {"selected" | "checked"} key
  * @returns {boolean}
  */
-const isOn = (node, key) => node[key] ?? node.attributes[key] !== undefined
+const isOn = (node, key) => node[key]
 
 // Minimal FormData that understands minidom form elements. It collects the
 // named input/textarea/select descendants of a form like a browser does:
