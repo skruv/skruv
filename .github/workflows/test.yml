@@ -7,16 +7,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-      # The Node version the repo is developed and tested with
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-      - name: Install Node packages
-        env:
-          NODE_ENV: development
+      - name: pre-release
         run: |
           npm ci --silent
-      - name: Run all pre-release checks and validate no changed files
-        run: |
           npm run pre-release
           [[ -z $(git status -s) ]] || (git status -s; echo "changes to files in CI"; exit 1);

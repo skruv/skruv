@@ -73,13 +73,13 @@
     "pre-release": "npm run cleanup && npm run build && npm run test && npm run lint-fix && npm run typecheck && gzip -9kf skruv.min.js && brotli -Zkf skruv.min.js && du --apparent-size --bytes skruv.min.j* skruv.js && rm -f skruv.min.js.{gz,br}",
     "ssr": "npm run build-ssr && (cd ./examples/ssr && node ../../utils/ssr.js index.min.js)",
     "test": "node --test --experimental-test-coverage --test-reporter=spec",
-    "typecheck": "tsc"
+    "typecheck": "node --disable-warning=ExperimentalWarning scripts/tsc.js"
   },
   "devDependencies": {
     "@biomejs/wasm-nodejs": "^2.6.9",
     "@types/node": "^26.6.11",
-    "esbuild-wasm": "^0.28.2",
-    "typescript": "^7.0.2"
+    "@typescript/typescript-wasip1-wasm": "7.1.0-dev.20261129.1",
+    "esbuild-wasm": "^0.28.2"
   },
   "peerDependencies": {
     "esbuild-wasm": "^0.28.2"
