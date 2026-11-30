@@ -17,7 +17,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
     `skruv-ssr`/`skruv-ssg` commands)
   - scoped CSS (`utils/css.js`)
   - JSX (`skruv/jsx-runtime`, `skruv/react/jsx-runtime`)
-  - a bundler (`skruv-bundle`, needs esbuild)
+  - a bundler (`skruv-bundle`, needs esbuild-wasm)
 - TypeScript types (from JSDoc) check element attributes, allowed children and
   event handlers.
 
@@ -352,6 +352,7 @@ Set `jsxImportSource` in `tsconfig.json`:
 - Build with `skruv-bundle index.tsx index.min.js` (`skruv-bundle-react` for
   React names). The `tsconfig.json` setting takes precedence over the
   bundler's and over esbuild's `--jsx-import-source`.
+  - Requires `esbuild-wasm`
 - `@skruv/jsx` and `@skruv/jsx-react` are deprecated: switch `jsxImportSource`
   to `skruv` or `skruv/react`.
 
