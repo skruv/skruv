@@ -7,7 +7,7 @@ const minifyCssLiteral = {
   setup(build) {
     build.onLoad({ filter: /.*/, namespace: "" }, async (args) => {
       let contents = await readFile(args.path, "utf8")
-      for (const tag of ["css", "/*css*/", "/* css */"]) {
+      for (const tag of ["css", "/*css*/", "/* css */", "/* css */ "]) {
         let searchStart = 0
         while (true) {
           const index = contents.indexOf(`${tag}\``, searchStart)
