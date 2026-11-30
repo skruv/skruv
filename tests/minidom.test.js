@@ -60,6 +60,19 @@ describe("minidom: moving nodes", () => {
     assert.equal(names(parent), "a,b,i")
   })
 
+  test("appendChild, insertBefore, removeChild and replaceChild return a node, like the DOM", () => {
+    const parent = el("div")
+    const [a, b, c, d] = [el("a"), el("b"), el("i"), el("p")]
+    // the inserted node
+    assert.equal(parent.appendChild(a), a)
+    assert.equal(parent.insertBefore(b, a), b)
+    assert.equal(parent.insertBefore(c, null), c)
+    // the node taken out
+    assert.equal(parent.replaceChild(d, c), c)
+    assert.equal(parent.removeChild(b), b)
+    assert.equal(names(parent), "a,p")
+  })
+
   test("a keyed reorder rendered into minidom keeps every node", () => {
     const { div, p } = elementFactory
     const keys = [{}, {}, {}, {}]

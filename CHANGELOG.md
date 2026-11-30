@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- minidom: `appendChild`, `insertBefore`, `removeChild` and `replaceChild`
+  return a node like the DOM's (the inserted node, or the node taken out for
+  `removeChild` and `replaceChild`). They returned `undefined`, so
+  `const el = parent.appendChild(…)` worked in a browser but not under
+  minidom.
+
 ## 0.9.0 (2026-11-30)
 
 Migration checklist: [Upgrading from 0.8](./UPGRADING.md#upgrading-from-08).

@@ -58,17 +58,28 @@ export declare class Element {
     /**
      * @param {Element} newNode
      * @param {Element} oldNode
+     * @returns {Element} the replaced node, like the DOM
      */
-    replaceChild(newNode: Element, oldNode: Element): void;
-    /** @param {Element} node */
-    appendChild(node: Element): void;
-    /** @param {Element} node */
-    removeChild(node: Element): void;
+    replaceChild(newNode: Element, oldNode: Element): Element;
     /**
-     * @param {Element} newNode
-     * @param {Element | null} oldNode
+     * @template {Element} T
+     * @param {T} node
+     * @returns {T} the appended node, like the DOM
      */
-    insertBefore(newNode: Element, oldNode: Element | null): void;
+    appendChild<T extends Element>(node: T): T;
+    /**
+     * @template {Element} T
+     * @param {T} node
+     * @returns {T} the removed node, like the DOM
+     */
+    removeChild<T extends Element>(node: T): T;
+    /**
+     * @template {Element} T
+     * @param {T} newNode
+     * @param {Element | null} oldNode
+     * @returns {T} the inserted node, like the DOM
+     */
+    insertBefore<T extends Element>(newNode: T, oldNode: Element | null): T;
     replaceChildren(): void;
     hasChildNodes(): boolean;
     /** @param {...(Element | string)} nodes */
