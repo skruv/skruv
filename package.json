@@ -89,5 +89,8 @@
     "esbuild-wasm": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=26"
   }
 }
