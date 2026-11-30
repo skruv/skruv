@@ -1,8 +1,9 @@
-/** @type {function} */
-let resolveStyles = () => {}
-let promiseStyles = new Promise((resolve) => {
-  resolveStyles = resolve
-})
+/**
+ * Wake-ups of the cssTextGenerator instances waiting for a new stylesheet, one
+ * per waiting instance.
+ * @type {Set<() => void>}
+ */
+const waiting = new Set()
 /** @type {Map<string, string>} */
 const styleMap = new Map()
 
@@ -35,21 +36,27 @@ export const css = (strings, ...keys) => {
   const className = `skruv-css-scope-${scope}`
   if (!styleMap.has(scope)) {
     styleMap.set(scope, `@scope (.${className}) {${stylesheet}}`)
-    resolveStyles()
+    for (const wake of waiting) {
+      wake()
+    }
+    waiting.clear()
   }
   return className
 }
 
 /**
+ * Yields the CSS of every stylesheet registered with `css`, then again after
+ * each new one. Any number of instances can run at once.
  * @returns {AsyncGenerator<string>}
  */
 export async function* cssTextGenerator() {
-  yield Array.from(styleMap.values()).join("")
   while (true) {
-    await promiseStyles
+    const count = styleMap.size
     yield Array.from(styleMap.values()).join("")
-    promiseStyles = new Promise((resolve) => {
-      resolveStyles = resolve
-    })
+    // Stylesheets are only ever added, so a changed size means one arrived
+    // while this instance was suspended at the yield
+    if (styleMap.size === count) {
+      await new Promise((resolve) => waiting.add(() => resolve(undefined)))
+    }
   }
 }
