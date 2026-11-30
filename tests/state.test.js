@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
+import { runInNewContext } from "node:vm"
 import { createState, setState } from "../utils/state.js"
 import "../utils/minidom.js"
 import { elementFactory, render } from "../skruv.js"
@@ -719,5 +720,85 @@ isolated("state_object", () => {
       document.documentElement.innerHTML,
       "<!DOCTYPE html><html><body><div>testvalue3</div></body></html>",
     )
+  })
+})
+
+// Values made in another realm (an iframe, a worker's structured clone, or the
+// SSR utilities' vm context, where fetch() results come from the server's
+// realm) have that realm's Object/Array prototypes.
+isolated("state-other-realms", () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+  /**
+   * Wakes of a `for await` loop over `state` while `change` runs.
+   * @param {object} state
+   * @param {() => void} change
+   */
+  const wakesDuring = async (state, change) => {
+    let wakes = 0
+    ;(async () => {
+      for await (const _ of /** @type {AsyncIterable<unknown>} */ (state)) {
+        wakes++
+      }
+    })()
+    await tick()
+    change()
+    await tick()
+    return wakes
+  }
+
+  test("plain objects and arrays from another realm are reactive", async () => {
+    const foreign = /** @type {{ items: { name: string }[] }} */ (
+      runInNewContext('({ items: [{ name: "a" }] })')
+    )
+    assert.notEqual(foreign.constructor, Object) // really from another realm
+    const state = createState({ data: foreign })
+    assert.equal(
+      await wakesDuring(state, () => state.data.items.push({ name: "b" })),
+      2,
+    )
+    assert.equal(
+      await wakesDuring(state, () => {
+        const first = state.data.items[0]
+        assert.ok(first)
+        first.name = "c"
+      }),
+      2,
+    )
+    assert.deepEqual(state.toJSON, {
+      data: { items: [{ name: "c" }, { name: "b" }] },
+    })
+  })
+
+  test("a foreign array assigned to an array key merges in place", async () => {
+    const state = createState({ list: [1, 2, 3] })
+    const list = state.list
+    setState(state, "list", runInNewContext("[4, 5]"))
+    assert.equal(state.list, list)
+    assert.deepEqual(state.toJSON, { list: [4, 5] })
+  })
+
+  test("foreign Maps, class instances and array subclasses are still not plain", async () => {
+    // a fresh module instance: warnings are given once per process
+    const fresh = "../utils/state.js?realms"
+    const { createState: freshState } =
+      /** @type {typeof import("../utils/state.js")} */ (await import(fresh))
+    const calls = /** @type {string[]} */ ([])
+    const spy = mock.method(console, "warn", (/** @type {string} */ m) => {
+      calls.push(m)
+    })
+    try {
+      const map = runInNewContext("new Map()")
+      const instance = runInNewContext("new (class Point { x = 1 })()")
+      class List extends Array {}
+      const list = new List()
+      const state = freshState({ map, instance, list })
+      assert.equal(state.map, map)
+      assert.equal(state.instance, instance)
+      assert.equal(state.list, list)
+    } finally {
+      spy.mock.restore()
+    }
+    assert.ok(calls.some((c) => c.includes("A Map")))
+    assert.ok(calls.some((c) => c.includes("A Point")))
   })
 })

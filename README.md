@@ -209,7 +209,8 @@ state.todos.unshift("Another one") // updates both
 - Assigning an object or array to a key updates the existing one in place, so
   existing subscriptions keep working. Array items keep their identity when the
   array is reordered (`splice`, `sort`, …).
-- Only plain objects and arrays are reactive. Other values (Dates, Maps, Sets,
+- Only plain objects and arrays are reactive, including ones made in another
+  realm (an iframe, or JSON from `fetch` during SSR). Other values (Dates, Maps, Sets,
   class instances, …) are stored as they are, and changes inside them are not
   noticed; assign a new value instead. Storing a Map, Set or class instance logs
   a console warning.
@@ -312,11 +313,11 @@ Set `jsxImportSource` in `tsconfig.json`:
   return belong to the server's realm, not the page's, so on the server they
   fail checks against the page's own built-ins:
   `(await res.json()).constructor === Object` and
-  `new TextEncoder().encode(s) instanceof Uint8Array` are `false`, and
-  `createState` keeps such an object as a plain, non-reactive value (changes
-  inside it do not wake loops). `res instanceof Response` works, because
-  `Response` is the server's too. Where it matters, copy the data into the
-  page's realm first, e.g. `JSON.parse(JSON.stringify(data))`.
+  `new TextEncoder().encode(s) instanceof Uint8Array` are `false`.
+  `res instanceof Response` works, because `Response` is the server's too.
+  `createState` accepts such objects and arrays like any other. Where your own
+  code checks identity, copy the data into the page's realm first, e.g.
+  `JSON.parse(JSON.stringify(data))`.
 - The bundle must be self-contained (built with `skruv-bundle`) and must not
   use top-level await. These commands need `esbuild-wasm` (an optional peer
   dependency), which turns the bundle into a script once at startup.

@@ -146,10 +146,10 @@ fails that request with a 500, not the server.
   main README for the list). What they return is not from the page's realm:
   `(await res.json()).constructor === Object` and
   `new TextEncoder().encode(s) instanceof Uint8Array` are `false` on the
-  server, and `createState` treats such an object as a plain, non-reactive
-  value. `res instanceof Response` works. Copy data into the page's realm
-  (`JSON.parse(JSON.stringify(data))`) when it is stored in state and changed
-  during the render.
+  server. `res instanceof Response` works, and `createState` makes such
+  objects and arrays reactive like any other. Copy data into the page's realm
+  (`JSON.parse(JSON.stringify(data))`) where your own code checks
+  `constructor` or `instanceof`.
 - Verified: back-to-back and concurrent requests each render their own
   initial state and `location`, about 1–2 ms per request, with no memory
   retained per request after GC.

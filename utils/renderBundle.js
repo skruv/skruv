@@ -24,8 +24,8 @@
  * - The context gets the server's own `fetch`, `Response`, `TextEncoder`,
  *   `crypto`, … (see renderBundle). What they return belongs to the server's
  *   realm: checks against the page's built-ins fail (`.constructor ===
- *   Object`, `instanceof Uint8Array`), and createState keeps such objects as
- *   non-reactive values. README "Server-side rendering" documents this.
+ *   Object`, `instanceof Uint8Array`); createState accepts such objects and
+ *   arrays. README "Server-side rendering" documents this.
  * - Needs `esbuild-wasm` (an optional peer dependency of skruv), used once per
  *   bundle to turn it into a script.
  */
