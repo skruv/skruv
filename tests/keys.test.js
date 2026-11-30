@@ -419,3 +419,51 @@ isolated("key mutated in place after a skipped render", () => {
     )
   })
 })
+
+isolated("key with changes nested inside it", () => {
+  const { html, head, body, ul, li } = elementFactory
+
+  test("a change nested inside a createState key re-renders its item, and only that item", async () => {
+    const state = createState({
+      todos: [
+        { text: "a", tags: ["x"], meta: { prio: 1 } },
+        { text: "b", tags: [], meta: { prio: 1 } },
+      ],
+    })
+    const list = async function* () {
+      for await (const s of state) {
+        yield ul(
+          s.todos.map((t) =>
+            li(
+              { skruvKey: t },
+              `${t.text} [${t.tags.join(",")}] p${t.meta.prio}`,
+            ),
+          ),
+        )
+      }
+    }
+    render(syncify(html(head(), body(list))))
+    await hydrationPromise
+    await wait(0)
+    const items = () => findAll(document.documentElement, "li")
+    const [first, second] = items()
+    assert.ok(first && second)
+    // a skipped item keeps whatever is in the DOM; a re-render would restore it
+    second.childNodes[0].textContent = "untouched"
+
+    const todo = state.todos[0]
+    assert.ok(todo)
+    todo.tags.push("y") // nested array
+    await wait(0)
+    await wait(0)
+    assert.strictEqual(items()[0]?.textContent, "a [x,y] p1")
+    todo.meta.prio = 2 // nested object
+    await wait(0)
+    await wait(0)
+    assert.strictEqual(items()[0]?.textContent, "a [x,y] p2")
+    // updated in place, and the unchanged item was still skipped
+    assert.strictEqual(items()[0], first)
+    assert.strictEqual(items()[1], second)
+    assert.strictEqual(items()[1]?.textContent, "untouched")
+  })
+})

@@ -9,10 +9,17 @@ const sitemapNS = "https://www.sitemaps.org/schemas/sitemap/0.9"
 const keyed = new WeakMap()
 /**
  * DOM node -> a shallow copy of the skruvKey it was last rendered with, used
- * to detect changes inside a key object that is mutated in place.
- * @type {WeakMap<Node, Record<string, unknown>>}
+ * to detect changes inside a key object that is mutated in place (plus its
+ * state change count, under versionKey).
+ * @type {WeakMap<Node, Record<string | symbol, unknown>>}
  */
 const keyCopies = new WeakMap()
+/**
+ * createState values expose their change count under this symbol; nested
+ * changes count too, so a key whose fields are unchanged but whose nested
+ * values changed is not skipped.
+ */
+const versionKey = Symbol.for("skruv.state.version")
 /**
  * Keyed vnodes that were skipped as unchanged. Like a render, a skip means the
  * vnode has seen the key, so re-rendering it later from a cached async result
@@ -470,6 +477,10 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
           !forceFull &&
           !attrs.skruvKeyForce &&
           lastKeyCopy &&
+          lastKeyCopy[versionKey] ===
+            /** @type {Record<symbol, unknown>} */ (attrs.skruvKey)[
+              versionKey
+            ] &&
           Object.entries(/** @type {object} */ (attrs.skruvKey)).every(
             ([k, v]) => v === lastKeyCopy[k],
           )
@@ -496,7 +507,10 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
     // that vnode was made, not now: keep the old copy so a key mutated in
     // place still re-renders the next new vnode
     if (previousOwner !== vnode && !keySkipped.has(vnode)) {
-      keyCopies.set(el, { ...key })
+      keyCopies.set(el, {
+        ...key,
+        [versionKey]: /** @type {Record<symbol, unknown>} */ (key)[versionKey],
+      })
     }
   }
 }

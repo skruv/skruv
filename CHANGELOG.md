@@ -55,6 +55,11 @@
   (an inline one was started again on every yield of the list, so a list of
   52 items had 1,377 running after 50 pushes) or keep that copy in memory
   (a module-level one).
+- A `createState` item used as `skruvKey` re-renders its node when something
+  nested inside it changes (`todo.tags.push("x")`); before, only its own
+  fields were compared, so the item stayed stale until one of them changed.
+  State values expose their change count under
+  `Symbol.for("skruv.state.version")`, which the renderer compares.
 - An attributes object made in another realm (an iframe, or JSON fetched
   during SSR, which runs in a `node:vm` context) is used as the element's
   attributes; it was taken for a child, and rendering failed.
