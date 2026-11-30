@@ -96,6 +96,7 @@ export class Element {
   /**
    * @param {Element} newNode
    * @param {Element} oldNode
+   * @returns {Element} the replaced node, like the DOM
    */
   replaceChild(newNode, oldNode) {
     if (newNode.parentNode) {
@@ -110,9 +111,14 @@ export class Element {
     if (oldNode === document.documentElement) {
       document.documentElement = newNode
     }
+    return oldNode
   }
 
-  /** @param {Element} node */
+  /**
+   * @template {Element} T
+   * @param {T} node
+   * @returns {T} the appended node, like the DOM
+   */
   appendChild(node) {
     if (node.parentNode) {
       node.parentNode.childNodes.splice(
@@ -122,23 +128,30 @@ export class Element {
     }
     this.childNodes.push(node)
     node.parentNode = this
-  }
-
-  /** @param {Element} node */
-  removeChild(node) {
-    node.parentNode = null
-    this.childNodes.splice(this.childNodes.indexOf(node), 1)
+    return node
   }
 
   /**
-   * @param {Element} newNode
+   * @template {Element} T
+   * @param {T} node
+   * @returns {T} the removed node, like the DOM
+   */
+  removeChild(node) {
+    node.parentNode = null
+    this.childNodes.splice(this.childNodes.indexOf(node), 1)
+    return node
+  }
+
+  /**
+   * @template {Element} T
+   * @param {T} newNode
    * @param {Element | null} oldNode
+   * @returns {T} the inserted node, like the DOM
    */
   insertBefore(newNode, oldNode) {
     // Like the DOM: no reference node means at the end
     if (!oldNode) {
-      this.appendChild(newNode)
-      return
+      return this.appendChild(newNode)
     }
     if (newNode.parentNode) {
       newNode.parentNode.childNodes.splice(
@@ -148,6 +161,7 @@ export class Element {
     }
     this.childNodes.splice(this.childNodes.indexOf(oldNode), 0, newNode)
     newNode.parentNode = this
+    return newNode
   }
 
   replaceChildren() {
