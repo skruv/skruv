@@ -7,14 +7,20 @@ import { createServer } from "node:http"
 import esbuild from "esbuild-wasm"
 
 import httpPlugin from "./esbuildHttpPlugin.js"
-import { compileBundle, renderBundle } from "./renderBundle.js"
+import {
+  compileBundle,
+  parseCommandLine,
+  renderBundle,
+} from "./renderBundle.js"
 
-const [input, output] = process.argv.slice(2)
-
-if (!input || !output) {
-  console.error("please supply one input file and one output path")
-  process.exit(1)
-}
+const {
+  positionals: [input = "", output = ""],
+  renderTimeout,
+} = parseCommandLine(
+  process.argv.slice(2),
+  "skruv-ssr-dev [--render-timeout=10s] <entry> <bundle.js>  (port: $PORT, default 8000)",
+  2,
+)
 
 /** @type {Array<() => void>} */
 const listeners = []
@@ -94,7 +100,9 @@ server.on("request", async (req, res) => {
     return
   }
   try {
-    const { body, status, headers } = await renderBundle(await latest, url)
+    const { body, status, headers } = await renderBundle(await latest, url, {
+      timeout: renderTimeout,
+    })
     res.statusCode = status
     for (const key in headers) {
       res.setHeader(key, headers[key])

@@ -3,16 +3,27 @@
 // fresh node:vm context (see renderBundle.js), and write the page to a file.
 import { readFile, writeFile } from "node:fs/promises"
 
-import { compileBundle, renderBundle } from "./renderBundle.js"
+import {
+  compileBundle,
+  parseCommandLine,
+  renderBundle,
+} from "./renderBundle.js"
 
-const [location, input, output] = process.argv.slice(2)
-
-if (!location || !input || !output) {
-  console.error(
-    "please supply a location url, one input file and one output path",
-  )
+const {
+  positionals: [location = "", input = "", output = ""],
+  renderTimeout,
+} = parseCommandLine(
+  process.argv.slice(2),
+  "skruv-ssg [--render-timeout=10s] <location> <bundle.js> <output>",
+  3,
+)
+const bundle = await compileBundle(await readFile(input, "utf8"), input)
+try {
+  const { body } = await renderBundle(bundle, location, {
+    timeout: renderTimeout,
+  })
+  await writeFile(output, body)
+} catch (e) {
+  console.error(`skruv-ssg: ${/** @type {Error} */ (e).message}`)
   process.exit(1)
 }
-const bundle = await compileBundle(await readFile(input, "utf8"), input)
-const { body } = await renderBundle(bundle, location)
-await writeFile(output, body)

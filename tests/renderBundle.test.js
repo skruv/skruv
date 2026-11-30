@@ -7,7 +7,12 @@ import { after, before, describe, test } from "node:test"
 import { promisify } from "node:util"
 import * as esbuild from "esbuild-wasm"
 
-import { compileBundle, renderBundle } from "../utils/renderBundle.js"
+import {
+  compileBundle,
+  defaultRenderTimeout,
+  parseRenderTimeout,
+  renderBundle,
+} from "../utils/renderBundle.js"
 
 const root = resolve(import.meta.dirname, "..")
 const skruv = JSON.stringify(join(root, "skruv.js"))
@@ -169,5 +174,59 @@ console.log(JSON.stringify(results.map((r) => r.status === "fulfilled" ? r.value
     const ticks = log.mock.callCount()
     await new Promise((r) => setTimeout(r, 30))
     assert.strictEqual(log.mock.callCount(), ticks)
+  })
+
+  test("a render that does not finish in time fails with a timeout", async () => {
+    const hang = await compile(
+      app("const never = new Promise(() => {})", `p("x"), never`),
+    )
+    const started = Date.now()
+    await assert.rejects(
+      renderBundle(hang, "http://localhost/slow", { timeout: 50 }),
+      /render of http:\/\/localhost\/slow timed out after 50ms/,
+    )
+    assert.ok(Date.now() - started < 1000)
+    // a synchronous endless loop in the bundle is stopped too
+    const loop = await compileBundle("while (true) {}\nexport default 1")
+    await assert.rejects(
+      renderBundle(loop, "http://localhost/", { timeout: 50 }),
+      /timed out after 50ms/,
+    )
+  })
+
+  test("render timeouts parse as durations; 10 s by default", () => {
+    assert.strictEqual(defaultRenderTimeout, 10_000)
+    assert.strictEqual(parseRenderTimeout("10s"), 10_000)
+    assert.strictEqual(parseRenderTimeout("250ms"), 250)
+    assert.strictEqual(parseRenderTimeout("1.5s"), 1500)
+    assert.strictEqual(parseRenderTimeout("2m"), 120_000)
+    assert.strictEqual(parseRenderTimeout("0"), Number.POSITIVE_INFINITY)
+    for (const bad of ["10", "s", "-1s", "10 h", ""]) {
+      assert.throws(() => parseRenderTimeout(bad), /invalid render timeout/)
+    }
+  })
+
+  test("skruv-ssg takes --render-timeout and reports a timeout", async () => {
+    const bundle = join(dir, "hang.min.js")
+    await writeFile(
+      bundle,
+      await bundleSource(
+        app("const never = new Promise(() => {})", `p("x"), never`),
+      ),
+    )
+    await assert.rejects(
+      promisify(execFile)(process.execPath, [
+        join(root, "utils/ssg.js"),
+        "--render-timeout=100ms",
+        "http://localhost/",
+        bundle,
+        join(dir, "out.html"),
+      ]),
+      (/** @type {{ code: number, stderr: string }} */ e) =>
+        e.code === 1 &&
+        e.stderr.includes(
+          "skruv-ssg: render of http://localhost/ timed out after 100ms",
+        ),
+    )
   })
 })

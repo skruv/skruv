@@ -27,6 +27,9 @@
   loads in the browser.
 - SSR: an error in one render fails that request (500) instead of stopping
   the server, and timers a render leaves are cleared.
+- SSR: a render that has not finished after 10 seconds fails and releases its
+  context; `--render-timeout=<duration>` (`500ms`, `30s`, `2m`, `0` for none)
+  on `skruv-ssr`, `skruv-ssr-dev` and `skruv-ssg` changes it.
 
 ### Fixed
 
