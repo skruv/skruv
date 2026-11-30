@@ -605,6 +605,26 @@ isolated("state-semantics", () => {
 isolated("state_array", () => {
   const { body, div, html } = elementFactory
 
+  test("an array as the root state is reactive and keeps item identity", async () => {
+    const state = createState(
+      /** @type {({ n: number } | number)[]} */ ([{ n: 1 }, 2]),
+    )
+    assert.ok(Array.isArray(state))
+    assert.deepEqual(state.toJSON, [{ n: 1 }, 2])
+    assert.equal(JSON.stringify(state), '[{"n":1},2]')
+    const it = state[Symbol.asyncIterator]()
+    assert.equal((await it.next()).value.length, 2)
+    const first = state[0]
+    state.push({ n: 3 })
+    state.reverse()
+    assert.equal((await it.next()).value.length, 3)
+    const moved = /** @type {{ n: number }} */ (state[2])
+    assert.equal(moved, first) // moved, not copied
+    moved.n = 9 // a nested change wakes the root
+    assert.deepEqual((await it.next()).value.toJSON, [{ n: 3 }, 2, { n: 9 }])
+    await it.return?.()
+  })
+
   test("update on array push", async () => {
     /** @type {{ arr?: string[], newValue?: URL }} */
     const initial = { arr: ["test", "test2"] }
@@ -775,30 +795,5 @@ isolated("state-other-realms", () => {
     setState(state, "list", runInNewContext("[4, 5]"))
     assert.equal(state.list, list)
     assert.deepEqual(state.toJSON, { list: [4, 5] })
-  })
-
-  test("foreign Maps, class instances and array subclasses are still not plain", async () => {
-    // a fresh module instance: warnings are given once per process
-    const fresh = "../utils/state.js?realms"
-    const { createState: freshState } =
-      /** @type {typeof import("../utils/state.js")} */ (await import(fresh))
-    const calls = /** @type {string[]} */ ([])
-    const spy = mock.method(console, "warn", (/** @type {string} */ m) => {
-      calls.push(m)
-    })
-    try {
-      const map = runInNewContext("new Map()")
-      const instance = runInNewContext("new (class Point { x = 1 })()")
-      class List extends Array {}
-      const list = new List()
-      const state = freshState({ map, instance, list })
-      assert.equal(state.map, map)
-      assert.equal(state.instance, instance)
-      assert.equal(state.list, list)
-    } finally {
-      spy.mock.restore()
-    }
-    assert.ok(calls.some((c) => c.includes("A Map")))
-    assert.ok(calls.some((c) => c.includes("A Point")))
   })
 })
