@@ -66,11 +66,6 @@ real DOM, which minidom does not provide.
 
 ## Open issues
 
-- [ ] Teardown is lazy (on the component's next wake), and under minidom (no
-      `isConnected`) only replacement is detected, not removal. Possible fix: a `skruvOnRemove` hook in
-      `render` plus an `AbortSignal` passed to async components, and a helper
-      that closes a state subscription when the signal aborts.
-
 - [ ] Children of HTML elements are not checked in JSX (skruv's function API
       does check them).
 

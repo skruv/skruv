@@ -151,6 +151,9 @@ argument is a plain object it holds the attributes; everything else is a child.
     skruv first renders it (a new element, or one taken over from
     server-rendered HTML), for example to attach another library. Later
     renders do not call it again, even with a new function.
+  - `skruvOnRemove: (element) => {}`: called (in a microtask) after skruv
+    removes the element or an ancestor of it, for example to detach that
+    library. See [Component lifecycle](#component-lifecycle).
   - `skruvWaitForNotEmpty: true`: keep the old children until new ones are
     ready (avoids flicker when an async child is replaced).
   - `skruvFinished: false`: marks an async result as incomplete (e.g. a loading
@@ -175,13 +178,44 @@ argument is a plain object it holds the attributes; everything else is a child.
 
 There is no mount/unmount API.
 
-- For setup, use `skruvAfterCreate`. For cleanup, an async generator component
-  can use `try { … } finally { … }`: it is stopped at its next update after its
-  element has been removed or replaced by other content. A generator that is
-  never updated again is not stopped. Under minidom (SSR, tests) only
-  replacement is detected, not removal.
-- For exact connect/disconnect callbacks, use a custom element
-  (`connectedCallback`/`disconnectedCallback`).
+- For setup, use `skruvAfterCreate`; for cleanup, `skruvOnRemove`. It is
+  called after skruv removes the element or an ancestor of it (its slot now
+  renders something else, or its list item is gone). A keyed element that
+  moves is not removed. A keyed element that is removed and shown again later
+  (e.g. by a filter) has had `skruvOnRemove` called, and `skruvAfterCreate`
+  does not run for it again.
+- Async components (async generator functions and async functions) are
+  called with an `AbortSignal`. It aborts as soon as the component is no
+  longer used: its element is removed, or its parent yields a tree without it
+  (a component written inline in the parent is a new one on every yield).
+  Pass the signal to `fetch`, and iterate state with
+  `untilAborted(state, signal)` (`utils/generators/untilAborted.js`), so the
+  `for await` loop ends, and `try { … } finally { … }` runs, at once:
+
+  ```js
+  const Clock = async function* (signal) {
+    try {
+      for await (const s of untilAborted(state, signal)) yield p(s.time)
+    } finally {
+      // cleanup
+    }
+  }
+  ```
+
+  Without `untilAborted`, a generator waiting on state is stopped at its next
+  update. A component that already finished on its own (it returned, or its
+  promise resolved) is not aborted. Async iterables and promises given
+  directly (not as functions) get no signal; iterables are closed with
+  `return()`.
+- A function component that was stopped starts again, with a new signal,
+  when an enclosing async source yields it again (e.g. a module-level
+  component that is hidden and shown again).
+- JSX calls function components itself, with their props as the first
+  argument, so `<Clock />` gets props, not a signal. The generator it returns
+  is closed with `return()` and stops at its next update. To get a signal,
+  pass the function as a child: `{Clock}`.
+- For connect/disconnect callbacks that also cover DOM changes made outside
+  skruv, use a custom element (`connectedCallback`/`disconnectedCallback`).
 
 ## State (`utils/state.js`)
 
@@ -229,8 +263,10 @@ state.todos.unshift("Another one") // updates both
 and functions are replaced by their latest result (`null` until the first one).
 When a new result arrives, only that part of the page is re-rendered.
 
-- Event handlers and `skruvAfterCreate` are kept as functions; other functions
-  are components and are called with no arguments.
+- Event handlers, `skruvAfterCreate` and `skruvOnRemove` are kept as
+  functions; other functions are components. Async ones are called with an
+  `AbortSignal` (see [Component lifecycle](#component-lifecycle)), others
+  with no arguments.
 - Each async source runs once, even if it appears in several places or a
   parent generator yields it again: every place shows its latest result.
   Function components are called again whenever an enclosing async source
@@ -260,6 +296,7 @@ Safari 17.4, Firefox 146.
 | `waitPromise(ms, value?)`                   | A promise that resolves with `value` after `ms`.                                                                                                        |
 | `waitGen(ms, value)`, `interval(ms, value)` | Yield `value` once after `ms`, or every `ms`.                                                                                                           |
 | `fromCallback(setup)`                       | Turns a callback-based source into an async generator.                                                                                                  |
+| `untilAborted(iterable, signal)`            | Iterates `iterable` until `signal` aborts, then ends the loop at once and closes the source (e.g. a state subscription).                                |
 | `channel(url, type)`                        | Yields the parsed JSON of each `type` event from an `EventSource`.                                                                                      |
 | `fetcher`, `router`                         | Experimental, for a PostgREST backend.                                                                                                                  |
 

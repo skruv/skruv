@@ -22,6 +22,8 @@ export type DataAttributes = Record<`data-${string}`, string | number | boolean 
 
 export type SkruvAdditionalAttributes<T> = {
   'skruvAfterCreate'?: (element: T) => void,
+  /** Called (in a microtask) after skruv removes the element or an ancestor of it */
+  'skruvOnRemove'?: (element: T) => void,
   'skruvKey'?: object,
   'skruvFinished'?: boolean,
   'skruvWaitForNotEmpty'?: boolean
@@ -285,7 +287,7 @@ interface SitemapGlobalAttributes { }
 type EventHandlers<M, T> = { [key in keyof M & string as `on${key}`]?: ((e: (M[key] & { currentTarget: T })) => void) }
 
 /** One JSX child: anything skruv can render (a vnode, text, nothing, or an async/lazy source of content). */
-type JSXChild = { isSkruvDom: true } | string | number | boolean | null | undefined | AsyncIterable<unknown> | PromiseLike<unknown> | (() => unknown)
+type JSXChild = { isSkruvDom: true } | string | number | boolean | null | undefined | AsyncIterable<unknown> | PromiseLike<unknown> | ((signal: AbortSignal) => unknown)
 /**
  * What JSX may pass as an element's children. Only renderability is checked:
  * content models (which elements may go inside which) cannot be, since every
@@ -4777,8 +4779,12 @@ export type AnySitemapContent = AnySitemapElement | StringChild | AnySitemapCont
 
 /** A value, a list of values (flattened when rendered) or nothing (null/undefined render nothing). */
 type ContentResult<T> = T | T[] | null | undefined
-/** A value or an async source of values; `syncify` resolves the async forms (any async iterable, e.g. a state generator, any thenable, or a function returning one of them, e.g. an async function). */
-export type AsyncContent<T> = ContentResult<T> | ContentResult<T>[] | AsyncIterable<ContentResult<T>> | PromiseLike<ContentResult<T>> | (() => AsyncIterable<ContentResult<T>>) | (() => PromiseLike<ContentResult<T>>) | (() => ContentResult<T>)
+/**
+ * A value or an async source of values; `syncify` resolves the async forms (any async iterable, e.g. a state
+ * generator, any thenable, or a function returning one of them, e.g. an async function). Async function
+ * components get an `AbortSignal` that aborts when skruv removes them.
+ */
+export type AsyncContent<T> = ContentResult<T> | ContentResult<T>[] | AsyncIterable<ContentResult<T>> | PromiseLike<ContentResult<T>> | ((signal: AbortSignal) => AsyncIterable<ContentResult<T>>) | ((signal: AbortSignal) => PromiseLike<ContentResult<T>>) | (() => ContentResult<T>)
 
 export interface SkruvMathHTMLElement extends SkruvMathMathMLElement { }
 export interface SkruvSvgHTMLElement extends SkruvSvgSVGElement { }
@@ -5685,7 +5691,7 @@ export type AttributesOf<E extends { c: unknown[] }> = Exclude<E['c'][0], NonNul
 export type ElementAttributeMap = { [K in keyof SkruvElements]: AttributesOf<SkruvElements[K]> }
 
 /** Keys whose function values syncify keeps as functions instead of calling them. */
-type SyncifyKeptKey = `on${string}` | 'r' | 'skruvAfterCreate'
+type SyncifyKeptKey = `on${string}` | 'r' | 'skruvAfterCreate' | 'skruvOnRemove'
 /**
  * The result of `syncify(value)`: async iterables, promises, async generator
  * functions and other functions (except event handlers and skruv callbacks)
