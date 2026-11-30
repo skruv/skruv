@@ -216,7 +216,9 @@ state.todos.unshift("Another one") // updates both
 - `state.toJSON` is a plain copy, and `JSON.stringify(state)` works.
 - Limits: `getGenerator` and `toJSON` can't be used as keys, symbol keys are
   dropped from nested objects, the root object can't be replaced, and a key that
-  changes type (e.g. array → `null` → array) breaks subscriptions to it.
+  changes type (e.g. array → `null` → array) breaks loops over its old value
+  (they get no more updates; a console warning reports it). Subscribe through
+  the parent or `getGenerator(key)` if a value can change type.
 - In TypeScript, assign objects and arrays with `setState(state, "key", value)`;
   plain `=` only type-checks for primitive values.
 

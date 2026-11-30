@@ -361,9 +361,57 @@ isolated("state", () => {
       Symbol.asyncIterator
     ]()
     await it.next()
-    setState(s, "list", null)
-    setState(s, "list", [1, 2])
+    const calls = warningsFrom(() => {
+      setState(s, "list", null)
+      setState(s, "list", [1, 2])
+    })
     assert.equal(await nextOrTimeout(it, 50), "TIMEOUT") // iterate the parent (or use getGenerator) when a value can change type
+    // ...but it is reported, once
+    assert.equal(calls.length, 1)
+    assert.match(calls[0] ?? "", /state\.list changed from an array to null/)
+  })
+
+  test("the type-change warning is only given when the replaced value is iterated", async () => {
+    /** @type {{ sel: { id: number } | null, merged: { a: number }, deep: { inner: { n: number } } | number, gen: number[] | string, done: number[] | null }} */
+    const initial = {
+      sel: { id: 1 },
+      merged: { a: 1 },
+      deep: { inner: { n: 1 } },
+      gen: [1],
+      done: [1],
+    }
+    const s = createState(initial)
+    // Iterated: a value inside the replaced object
+    const deep = /** @type {Exclude<typeof s.deep, number>} */ (s.deep)
+    const inner = deep.inner[Symbol.asyncIterator]()
+    await inner.next()
+    // Iterated, then the loop ended
+    const done = /** @type {NonNullable<typeof s.done>} */ (s.done)[
+      Symbol.asyncIterator
+    ]()
+    await done.next()
+    await done.return?.()
+    // Subscribed through the parent: keeps working, no warning needed
+    const gen = s.getGenerator("gen")[Symbol.asyncIterator]()
+    await gen.next()
+    // Iterated, but updated in place (same type)
+    const merged = s.merged[Symbol.asyncIterator]()
+    await merged.next()
+
+    const calls = warningsFrom(() => {
+      setState(s, "sel", null) // nobody iterates it
+      setState(s, "merged", { a: 2 })
+      setState(s, "done", null)
+      setState(s, "gen", "text")
+      setState(s, "deep", 0)
+    })
+    assert.equal(calls.length, 1)
+    assert.match(
+      calls[0] ?? "",
+      /state\.deep changed from an object to a number/,
+    )
+    assert.deepEqual(await gen.next(), { done: false, value: "text" })
+    assert.deepEqual((await merged.next()).value?.toJSON, { a: 2 })
   })
 
   /** Run `fn` and return the console.warn messages it produced. */
