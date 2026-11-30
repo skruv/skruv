@@ -278,6 +278,25 @@ isolated("minidom-formdata", () => {
   })
 })
 
+isolated("minidom-boolean-properties", () => {
+  test("checked/selected/muted coerce like a browser and default to the attribute", () => {
+    const input = mini(document.createElement("input"))
+    assert.strictEqual(input.checked, false)
+    input.setAttribute("checked", "")
+    assert.strictEqual(input.checked, true) // not set yet: reflects the attribute
+    input.checked = /** @type {any} */ ("false")
+    assert.strictEqual(input.checked, true) // a non-empty string is truthy
+    input.checked = /** @type {any} */ (undefined)
+    assert.strictEqual(input.checked, false)
+    const option = mini(document.createElement("option"))
+    option.selected = /** @type {any} */ (1)
+    assert.strictEqual(option.selected, true)
+    const video = mini(document.createElement("video"))
+    video.muted = /** @type {any} */ ("")
+    assert.strictEqual(video.muted, false)
+  })
+})
+
 isolated("css", () => {
   test("scoped css", async () => {
     // Stylesheets registered earlier in this process (e.g. by examples) come first
