@@ -8,15 +8,44 @@
 - `npm run lint` checks with Biome, `npm run lint-fix` applies fixes.
 - Biome, tsc and esbuild all run from their WebAssembly builds
   (`scripts/biome.js`, `scripts/tsc.js` and `esbuild-wasm`), so there are no
-  native binaries to install. tsc comes from TypeScript's experimental
-  `@typescript/typescript-wasip1-wasm`, which is only published as nightlies;
-  it is pinned to an exact version, so bump it deliberately.
+  native binaries to install. See [WebAssembly tooling](#webassembly-tooling).
 - `npm run pre-release` is the gate: cleanup, build, test, lint-fix, typecheck and
   the bundle size report. CI runs it and fails if any file changed afterwards, so
   commit the regenerated `*.d.ts`, `*.min.js`, `*.map` and `examples/ssr/index.html`
   with your change.
 - Keep the core small: `pre-release` prints the size of `skruv.min.js`
   (raw, gzip and brotli). Mention the before/after size when changing `skruv.js`.
+
+## WebAssembly tooling
+
+Biome and TypeScript don't publish a WebAssembly command-line tool yet, so two
+small shims in `scripts/` fill the gap:
+
+- `scripts/biome.js` drives `@biomejs/wasm-nodejs` (the Biome workspace API)
+  to do what `biome ci` and `biome check --write` do. It covers only what
+  `lint` and `lint-fix` use, and it reports unformatted files without a diff.
+- `scripts/tsc.js` runs `tsc.wasm` from `@typescript/typescript-wasip1-wasm`
+  under `node:wasi`. That package is experimental and only published as
+  nightlies, so it is pinned to an exact version; bump it deliberately and check
+  that `pre-release` still leaves the tree unchanged.
+
+The shims are meant to be temporary. Now and then (for example when bumping
+these packages, or before a release) check whether upstream has caught up, and
+remove a shim once it has:
+
+- **Biome**: an official WebAssembly build of the `biome` CLI, or a
+  `@biomejs/js-api` that can check and fix a whole project. Then point `lint`
+  and `lint-fix` back at `biome ci` and `biome check --write`, delete
+  `scripts/biome.js`, and set `$schema` in `biome.json` to the versioned URL
+  again.
+- **TypeScript**: a stable (non-nightly) `@typescript/typescript-wasip1-wasm`
+  matching a `typescript` release, and a `tsc` command that runs it (the
+  `typescript` package's `tsc` currently only runs the native binary; its
+  `typescript/wasm` host is an API, not a CLI). Then use that release, point
+  `typecheck` at it, and delete `scripts/tsc.js`.
+
+When a shim is gone, also drop `scripts` from `exclude` in `tsconfig.json` if
+the folder is empty.
 
 ## JSX runtimes
 
