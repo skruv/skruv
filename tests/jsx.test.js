@@ -46,9 +46,10 @@ isolated("jsx-runtimes", () => {
       t: "p",
       c: [{}, "n"],
     })
+    // Prefixed names stay as they are; render turns svgA into an SVG <a>
     assert.strictEqual(
       /** @type {{ t: string }} */ (jsx.jsx("svgA", {})).t,
-      "a",
+      "svgA",
     )
     assert.strictEqual(jsx.jsxDEV, jsx.jsx)
   })
