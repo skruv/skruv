@@ -64,11 +64,6 @@ its `reactMappings` table, so new skruv element types reach both. Tests:
 types, checked by the root `tsc`. `tests/liten.test.js` covers `e`; `r()` needs a
 real DOM, which minidom does not provide.
 
-## Open issues
-
-- [ ] Children of HTML elements are not checked in JSX (skruv's function API
-      does check them).
-
 ## TODO
 
 - [ ] Add template repo
