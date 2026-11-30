@@ -20,6 +20,9 @@ const isObjectPrototype = (proto) =>
   typeof proto === "object" &&
   Object.getPrototypeOf(proto) === null
 
+/** Reads a state value's change count; see the handler's get. */
+const versionKey = Symbol.for("skruv.state.version")
+
 /**
  * Only plain objects and plain arrays are proxied; everything else (Date, Map,
  * class instances, null-prototype objects, ...) is stored as-is.
@@ -332,6 +335,12 @@ class Handler {
    * @returns {unknown}
    */
   get(target, key, proxy) {
+    // How many changes this value has had, including changes nested in it:
+    // the renderer compares it for skruvKey (a registered symbol, so the core
+    // can read it without importing this module)
+    if (key === versionKey) {
+      return this._version
+    }
     if (key === "getGenerator") {
       /** @param {PropertyKey} prop */
       return (prop) => ({

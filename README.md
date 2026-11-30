@@ -178,7 +178,10 @@ argument is a plain object it holds the attributes; everything else is a child.
 - The key can be mutated in place; a changed field re-renders the node. A
   `createState` item is a good key: it keeps its identity when the array is
   reordered, and its fields are what the item shows
-  (`li({ skruvKey: todo }, todo.text)`).
+  (`li({ skruvKey: todo }, todo.text)`). For a `createState` key, changes
+  nested inside it count too (`todo.tags.push("x")`,
+  `todo.meta.prio = 2`); for a plain object key only its own fields are
+  compared.
 
 ## Component lifecycle
 
