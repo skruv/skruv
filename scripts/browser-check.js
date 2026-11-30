@@ -121,8 +121,9 @@ const findChrome = async () => {
 }
 
 const profile = await mkdtemp(join(tmpdir(), "skruv-browser-check-"))
+const chromePath = await findChrome()
 const chrome = spawn(
-  await findChrome(),
+  chromePath,
   [
     "--headless=new",
     "--no-sandbox",
@@ -132,19 +133,35 @@ const chrome = spawn(
     "--remote-debugging-port=0",
     "about:blank",
   ],
-  { stdio: "ignore" },
+  // stderr is kept to explain a failed start
+  { stdio: ["ignore", "ignore", "pipe"] },
 )
 /** @type {Error | undefined} */
 let chromeError
 chrome.on("error", (e) => {
   chromeError = e
 })
+/** How Chrome exited, if it did */
+let chromeExit = ""
+chrome.on("exit", (code, signal) => {
+  chromeExit = signal ? `killed by ${signal}` : `exited with code ${code}`
+})
+/** The end of Chrome's stderr */
+let chromeOutput = ""
+chrome.stderr?.on("data", (data) => {
+  chromeOutput = (chromeOutput + data).slice(-4000)
+})
 
 let failed = false
 try {
-  // Chrome writes the port it chose to DevToolsActivePort
+  // Chrome writes the port it chose to DevToolsActivePort. A first start on
+  // a fresh machine (e.g. a CI runner) can take a while
+  const startTimeout = 30_000
   let port = ""
-  for (let i = 0; i < 100 && !port; i++) {
+  for (
+    const start = Date.now();
+    !port && !chromeError && !chromeExit && Date.now() - start < startTimeout;
+  ) {
     await sleep(100)
     port = await readFile(join(profile, "DevToolsActivePort"), "utf8").then(
       (text) => text.split("\n")[0] ?? "",
@@ -152,8 +169,14 @@ try {
     )
   }
   if (!port) {
+    const reason =
+      chromeError?.message ??
+      (chromeExit ||
+        `no DevToolsActivePort in ${profile} after ${startTimeout / 1000}s`)
     throw new Error(
-      `Chrome did not start: ${chromeError?.message ?? "no DevToolsActivePort"}`,
+      `Chrome (${chromePath}) did not start: ${reason}${
+        chromeOutput ? `\nChrome's output:\n${chromeOutput.trim()}` : ""
+      }`,
     )
   }
   const targets =
