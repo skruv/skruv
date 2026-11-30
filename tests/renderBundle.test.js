@@ -114,6 +114,88 @@ const marked = import(url).then(() => "loaded", (e) => (e.skruvSSRSkipped ? "mar
     )
   })
 
+  test("a literal dynamic import the bundle left external is not run either", async () => {
+    const entry = join(dir, "external-import.js")
+    await writeFile(
+      entry,
+      app(
+        `const Chart = () => import("./chart.js").then((m) => m.default())`,
+        `p("before"), div(Chart), p("after")`,
+      ),
+    )
+    const result = await esbuild.build({
+      entryPoints: [entry],
+      bundle: true,
+      write: false,
+      format: "esm",
+      logLevel: "silent",
+      external: ["./chart.js"],
+    })
+    const bundle = await compileBundle(result.outputFiles[0]?.text ?? "")
+    const page = await renderBundle(bundle, "http://localhost/")
+    assert.strictEqual(bodyOf(page), "<p>before</p><div></div><p>after</p>")
+  })
+
+  test("a default export that is a promise is awaited like a function's", async () => {
+    const source = app("", `p("from a promise")`).replace(
+      "export default async () => { await hydrationPromise; render(dom) }",
+      "export default (async () => { await hydrationPromise; render(dom) })()",
+    )
+    assert.ok(source.includes("export default (async"))
+    const page = await renderBundle(await compile(source), "http://localhost/")
+    assert.strictEqual(bodyOf(page), "<p>from a promise</p>")
+  })
+
+  test("timers the app clears itself do not run", async (t) => {
+    const bundle = await compile(
+      app(
+        `const timeout = setTimeout(() => console.log("cleared timeout ran"), 5)
+clearTimeout(timeout)
+const interval = setInterval(() => console.log("cleared interval ran"), 1)
+clearInterval(interval)
+const done = new Promise((r) => setTimeout(() => r(p("waited")), 20))`,
+        `done`,
+      ),
+    )
+    const log = t.mock.method(console, "log", () => {})
+    const page = await renderBundle(bundle, "http://localhost/")
+    assert.strictEqual(bodyOf(page), "<p>waited</p>")
+    await new Promise((r) => setTimeout(r, 30))
+    assert.deepStrictEqual(
+      log.mock.calls.map((c) => c.arguments[0]),
+      [],
+    )
+  })
+
+  test("a rejection that is not from a render still crashes the process", async () => {
+    // In a child process: the crash is the point
+    await writeFile(
+      join(dir, "slow.min.js"),
+      await bundleSource(
+        app(
+          `const slow = new Promise((r) => setTimeout(() => r(p("slow")), 200))`,
+          `slow`,
+        ),
+      ),
+    )
+    const runner = join(dir, "host-rejection.mjs")
+    await writeFile(
+      runner,
+      `import { readFile } from "node:fs/promises"
+import { compileBundle, renderBundle } from ${JSON.stringify(join(root, "utils/renderBundle.js"))}
+const bundle = await compileBundle(await readFile(${JSON.stringify(join(dir, "slow.min.js"))}, "utf8"))
+renderBundle(bundle, "http://localhost/")
+await new Promise((r) => setTimeout(r, 10))
+Promise.reject(new Error("host bug"))
+`,
+    )
+    await assert.rejects(
+      promisify(execFile)(process.execPath, [runner]),
+      (/** @type {{ code: number, stderr: string }} */ e) =>
+        e.code !== 0 && e.stderr.includes("host bug"),
+    )
+  })
+
   test("an app failure rejects that render only, and the process keeps running", async () => {
     // In a child process: the test runner reports unhandled rejections itself
     await writeFile(
@@ -204,6 +286,24 @@ console.log(JSON.stringify(results.map((r) => r.status === "fulfilled" ? r.value
     for (const bad of ["10", "s", "-1s", "10 h", ""]) {
       assert.throws(() => parseRenderTimeout(bad), /invalid render timeout/)
     }
+  })
+
+  test("skruv-ssg writes the rendered page to the output file", async () => {
+    const bundle = join(dir, "page.min.js")
+    const output = join(dir, "page.html")
+    await writeFile(
+      bundle,
+      await bundleSource(app("", `p("path " + location.pathname)`)),
+    )
+    await promisify(execFile)(process.execPath, [
+      join(root, "utils/ssg.js"),
+      "http://localhost/about",
+      bundle,
+      output,
+    ])
+    const page = await readFile(output, "utf8")
+    assert.match(page, /^<!DOCTYPE html>/)
+    assert.strictEqual(bodyOf({ body: page }), "<p>path /about</p>")
   })
 
   test("skruv-ssg takes --render-timeout and reports a timeout", async () => {

@@ -66,9 +66,9 @@ export declare class Element {
     removeChild(node: Element): void;
     /**
      * @param {Element} newNode
-     * @param {Element} oldNode
+     * @param {Element | null} oldNode
      */
-    insertBefore(newNode: Element, oldNode: Element): void;
+    insertBefore(newNode: Element, oldNode: Element | null): void;
     replaceChildren(): void;
     hasChildNodes(): boolean;
     /** @param {...(Element | string)} nodes */
@@ -167,7 +167,10 @@ export declare class Comment extends Element {
 export declare class Location extends URL {
     /** @returns {DOMStringList} */
     get ancestorOrigins(): DOMStringList;
-    /** @param {string|URL} url */
+    /**
+     * Navigates the location in place; relative URLs resolve against it.
+     * @param {string|URL} url
+     */
     assign(url: string | URL): void;
     reload(): void;
     /** @param {string|URL} url */

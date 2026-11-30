@@ -44,3 +44,37 @@ test("skruv/liten: checked: false also resets the checked property", () => {
   assert.strictEqual(box.checked, false)
   assert.strictEqual(box.getAttribute("checked"), null)
 })
+
+test("skruv/liten: event handlers are set as properties and replaced when they change", () => {
+  const root = document.createElement("div")
+  const first = () => {}
+  const second = () => {}
+  r(div(false, b({ onclick: first }, "x")), root)
+  // r renders the div into root itself, so its first child is the b
+  const el = /** @type {Record<string, unknown>} */ (
+    /** @type {unknown} */ (root.childNodes[0])
+  )
+  assert.strictEqual(el.onclick, first)
+  assert.strictEqual(
+    /** @type {Element} */ (/** @type {unknown} */ (el)).getAttribute(
+      "onclick",
+    ),
+    null,
+  )
+  r(div(false, b({ onclick: first }, "x")), root) // the same handler is kept
+  assert.strictEqual(el.onclick, first)
+  r(div(false, b({ onclick: second }, "x")), root)
+  assert.strictEqual(el.onclick, second)
+})
+
+test("skruv/liten: new element children are appended after existing ones", () => {
+  const root = document.createElement("div")
+  r(div(false, b(false, "1")), root)
+  const kept = root.childNodes[0]
+  r(div(false, b(false, "1"), b(false, "2"), input({ type: "text" })), root)
+  assert.strictEqual(
+    root.innerHTML,
+    '<div><b>1</b><b>2</b><input type="text"/></div>',
+  )
+  assert.strictEqual(root.childNodes[0], kept)
+})
