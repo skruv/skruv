@@ -440,3 +440,28 @@ isolated("syncify-reused-components-retention", () => {
     assert.ok(retained <= 2, `${retained} of 51 parent copies retained`)
   })
 })
+
+isolated("syncify-async-function-components", () => {
+  const { html, head, body, main, ul, li, p } = elementFactory
+
+  test("an async function child renders its result", async () => {
+    const Loaded = async () => p("loaded")
+    const Items = async () => [li("a"), li("b")]
+    render(syncify(html(head(), body(main(Loaded, ul(Items))))))
+    await hydrationPromise
+    await wait(0)
+    assert.deepStrictEqual(
+      findAll(document.documentElement, "p").map((el) => el.textContent),
+      ["loaded"],
+    )
+    assert.deepStrictEqual(
+      findAll(document.documentElement, "li").map((el) => el.textContent),
+      ["a", "b"],
+    )
+  })
+
+  test("what an async function resolves to is checked against the content model", () => {
+    // @ts-expect-error an <li> is not flow content, so it cannot go in <main>
+    assert.ok(main(async () => li("x")))
+  })
+})
