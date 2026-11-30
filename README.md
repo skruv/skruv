@@ -459,3 +459,19 @@ Workarounds you can remove:
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md). `npm run pre-release` builds, tests,
 lints and type-checks everything; commit the files it regenerates.
+
+## Linting and type-checking without native binaries
+
+skruv lints and type-checks with WebAssembly builds of Biome and TypeScript, so
+no platform-specific binaries are installed. Two small scripts drive them; copy
+them into a `scripts/` folder in your project if you want the same (both treat
+the folder above the script as the project root):
+
+- [`scripts/tsc.js`](./scripts/tsc.js) runs `tsc` from
+  `@typescript/typescript-wasip1-wasm` under Node's WASI.
+- [`scripts/biome.js`](./scripts/biome.js) does what `biome ci` (and with
+  `--write`, `biome check --write`) does, using `@biomejs/wasm-nodejs` and
+  your `biome.json`. It reports unformatted files without a diff.
+
+They are stopgaps until Biome and TypeScript ship WebAssembly CLIs, and are not
+part of the package's API.
