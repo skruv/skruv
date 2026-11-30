@@ -7,10 +7,20 @@
  * A syncified object or array that async results are written into by key.
  * @typedef {Record<string, unknown>} Container
  */
+/**
+ * Where an async source's results go: `parent[key]`, re-rendered through
+ * `cbparent`.
+ * @typedef {{ key: string, parent: Container, cbparent: Rerenderable }} Placement
+ */
 export type Rerenderable = {
     r?: () => boolean;
 };
 export type Container = Record<string, unknown>;
+export type Placement = {
+    key: string;
+    parent: Container;
+    cbparent: Rerenderable;
+};
 export declare let hydrationPromise: Promise<any>;
 export declare const reset: () => void;
 /**

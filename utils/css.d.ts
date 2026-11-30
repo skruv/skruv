@@ -8,6 +8,8 @@
  */
 export declare const css: (strings: TemplateStringsArray, ...keys: (string | number | boolean | undefined)[]) => string;
 /**
+ * Yields the CSS of every stylesheet registered with the css tag, then again
+ * after each new one. Any number of instances can run at once.
  * @returns {AsyncGenerator<string>}
  */
 export declare function cssTextGenerator(): AsyncGenerator<string>;
