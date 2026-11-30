@@ -188,6 +188,9 @@ export const render = (
   // Text vnodes returned above; for anything else currentNode now is (or was
   // just replaced by) an element matching the tag.
   const el = /** @type {Element} */ (currentNode)
+  // The vnode that rendered into el last time; undefined the first time skruv
+  // renders into el (created here, or taken over from existing HTML)
+  const previousOwner = owners.get(el)
   owners.set(el, vnode)
   if (vnode.r) {
     const rendered = stillRendered(el, parentNode)
@@ -360,7 +363,12 @@ export const render = (
     getKey(key) // throws for primitive keys, so key is an object below
     keyed.set(key, el)
     oldKeys.set(el, key)
-    keyCopies.set(el, { ...key })
+    // Re-rendering the same vnode (an ancestor re-rendered from a cached async
+    // result) shows what the key held when that vnode was made, not now: keep
+    // the old copy so a key mutated in place still re-renders the next new vnode
+    if (previousOwner !== vnode) {
+      keyCopies.set(el, { ...key })
+    }
   }
 }
 
