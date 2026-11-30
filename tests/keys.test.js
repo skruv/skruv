@@ -1,0 +1,350 @@
+import assert from "node:assert"
+import { test } from "node:test"
+import { elementFactory, render } from "../skruv.js"
+import wait from "../utils/generators/waitPromise.js"
+import { getDocumentElement, toHTML } from "../utils/minidom.js"
+import { createState } from "../utils/state.js"
+import { hydrationPromise, syncify } from "../utils/syncify.js"
+import isolated from "./isolated.js"
+
+isolated("key", () => {
+  const { body, html, div } = elementFactory
+
+  test("key", async () => {
+    const testKeys = [
+      { i: 0 },
+      { i: 0 },
+      { i: 0 },
+      { i: 0 },
+      { i: 0 },
+      { i: 0 },
+      { i: 0 },
+      { i: 0 },
+      { i: 0 },
+      { i: 0 },
+    ]
+    const arrayKey = [1]
+    render(
+      html(
+        body(
+          div({ skruvKey: testKeys[0] }, "Key0"),
+          div({ skruvKey: testKeys[1] }, "Key1"),
+          div({ skruvKey: testKeys[2] }, "Key2"),
+          div({ skruvKey: testKeys[3] }, "Key3"),
+          div({ skruvKey: testKeys[4] }, "Key4"),
+          div({ skruvKey: testKeys[5] }, "Key5"),
+          div({ skruvKey: testKeys[6] }, "Key6"),
+          div({ skruvKey: testKeys[7] }, "Key7"),
+          div({ skruvKey: testKeys[8] }, "Key8"),
+          div({ skruvKey: testKeys[9] }, "Key9"),
+        ),
+        // Check that we don't purge any children not created by skruv unless key changes
+        div(
+          {
+            skruvKey: arrayKey,
+            skruvAfterCreate: /** @param {HTMLElement} e */ async (e) => {
+              e.textContent = "arrayKey"
+            },
+          },
+          "",
+        ),
+      ),
+    )
+
+    // Microsleep to allow the scheduled skruvAfterCreate to run
+    await wait(0)
+    const initialElements = [
+      ...document.documentElement.childNodes[0].childNodes,
+    ]
+    const arrayKeyedElem = document.documentElement.childNodes[1]
+    testKeys.forEach((k) => {
+      k.i++
+    })
+
+    render(
+      html(
+        body(
+          div({ skruvKey: testKeys[9] }, "Key9"),
+          div({ skruvKey: testKeys[1] }, "Key1-update"),
+          div({ skruvKey: testKeys[2] }, "Key2"),
+          div({ skruvKey: testKeys[3] }, "Key3"),
+          div({ skruvKey: testKeys[4] }, "Key4"),
+          div({ skruvKey: testKeys[5] }, "Key5"),
+          div({ skruvKey: testKeys[6] }, "Key6"),
+          div({ skruvKey: testKeys[7] }, "Key7"),
+          div({ skruvKey: testKeys[8] }, "Key8"),
+          div({ skruvKey: testKeys[0] }, "Key0"),
+        ),
+      ),
+    )
+
+    assert(
+      document.documentElement.childNodes[0].childNodes[1].textContent ===
+        "Key1-update",
+    )
+    assert(
+      initialElements[0] ===
+        document.documentElement.childNodes[0].childNodes[9],
+    )
+    assert(
+      initialElements[9] ===
+        document.documentElement.childNodes[0].childNodes[0],
+    )
+    assert.strictEqual(document.documentElement.childNodes.length, 1)
+
+    render(
+      html(
+        body(
+          div(),
+          div({ skruvKey: testKeys[2] }, "Key2"),
+          div({ skruvKey: testKeys[3] }, "Key3"),
+          div({ skruvKey: testKeys[4] }, "Key4"),
+          div({ skruvKey: testKeys[5] }, "Key5"),
+          div({ skruvKey: testKeys[6] }, "Key6"),
+          div({ skruvKey: testKeys[7] }, "Key7"),
+          div({ skruvKey: testKeys[8] }, "Key8"),
+          div(),
+        ),
+        div({ skruvKey: testKeys[9] }, "Key9-noupdate"),
+        div({ skruvKey: arrayKey }),
+      ),
+    )
+    assert(initialElements[9] === document.documentElement.childNodes[1])
+    assert.strictEqual(
+      document.documentElement.childNodes[1].textContent,
+      "Key9",
+    )
+    assert(document.documentElement.childNodes[2].textContent === "arrayKey")
+    assert(document.documentElement.childNodes[2] === arrayKeyedElem)
+    assert(
+      !initialElements.includes(
+        document.documentElement.childNodes[0].childNodes[0],
+      ),
+    )
+
+    arrayKey.push(2)
+    render(
+      html(
+        body(
+          div(),
+          div({ skruvKey: testKeys[2] }, "Key2"),
+          div({ skruvKey: testKeys[3] }, "Key3"),
+          div({ skruvKey: testKeys[4] }, "Key4"),
+          div({ skruvKey: testKeys[5] }, "Key5"),
+          div({ skruvKey: testKeys[6] }, "Key6"),
+          div({ skruvKey: testKeys[7] }, "Key7"),
+          div({ skruvKey: testKeys[8] }, "Key8"),
+          div(),
+        ),
+        div({ skruvKey: testKeys[9] }, "Key9-noupdate"),
+        div({ skruvKey: arrayKey }, "arrayKey-update"),
+      ),
+    )
+    assert(document.documentElement.childNodes[2] === arrayKeyedElem)
+    assert.strictEqual(
+      document.documentElement.childNodes[2].textContent,
+      "arrayKey-update",
+    )
+
+    // insertBefore test
+    render(
+      html(
+        body(
+          div(),
+          div({ skruvKey: testKeys[2] }, "Key2"),
+          div({ skruvKey: testKeys[4] }, "Key4"),
+          div({ skruvKey: testKeys[5] }, "Key5"),
+          div({ skruvKey: testKeys[6] }, "Key6"),
+          div({ skruvKey: testKeys[7] }, "Key7"),
+          div({ skruvKey: testKeys[8] }, "Key8"),
+          div(),
+        ),
+        div({ skruvKey: testKeys[9] }, "Key9-noupdate"),
+        div({ skruvKey: testKeys[3] }, "Key3"),
+        div({ skruvKey: arrayKey }, "arrayKey-update"),
+        elementFactory.skruvComment([
+          "Testing a comment, with special chars!<>\"&'",
+        ]),
+        elementFactory.skruvText(
+          div("text nodes are removed when rendering to html"),
+        ),
+        elementFactory.skruvHeader({ name: "X-My-Header", value: "1" }),
+        elementFactory.skruvHeader({ name: "X-My-Other-Header", value: "2" }),
+      ),
+    )
+    assert(document.documentElement.childNodes[2] === initialElements[3])
+    assert(document.documentElement.childNodes[3] === arrayKeyedElem)
+    assert.equal(
+      document.documentElement.innerHTML,
+      "<!DOCTYPE html><html><body><div></div><div>Key2</div><div>Key4</div><div>Key5</div><div>Key6</div><div>Key7</div><div>Key8</div><div></div></body><div>Key9</div><div>Key3</div><div>arrayKey-update</div><!--Testing a comment, with special chars!&lt;&gt;\"&'--><div>text nodes are removed when rendering to html</div></html>",
+    )
+    const headers = {}
+    toHTML(getDocumentElement(), "", headers)
+    assert.deepEqual(headers, {
+      "content-type": "text/html; charset=utf-8",
+      "X-My-Header": "1",
+      "X-My-Other-Header": "2",
+    })
+  })
+})
+
+isolated("key-error", () => {
+  const { div, ol, li } = elementFactory
+
+  test("primitive skruvKey on a child throws an explanatory error (child-loop get site)", () => {
+    assert.throws(
+      () =>
+        render(
+          div(
+            ol(
+              // @ts-expect-error: primitive skruvKey is the point of this test
+              li({ skruvKey: 42 }, "x"),
+              li("y"),
+            ),
+          ),
+        ),
+      /skruvKey must be an object or array/,
+    )
+  })
+
+  test("primitive skruvKey on the root throws an explanatory error (trailing set site)", () => {
+    assert.throws(
+      () =>
+        render(
+          // @ts-expect-error: primitive skruvKey is the point of this test
+          li({ skruvKey: "str-key" }, "x"),
+        ),
+      /skruvKey must be an object or array/,
+    )
+  })
+
+  test("object and array skruvKeys still render fine", () => {
+    render(
+      div(
+        ol(li({ skruvKey: { id: "a" } }, "A"), li({ skruvKey: [1, 2] }, "B")),
+      ),
+    )
+    assert.strictEqual(
+      document.documentElement.childNodes[0].childNodes.length,
+      2,
+    )
+  })
+})
+
+isolated("key-force", () => {
+  const { div, ol, li } = elementFactory
+
+  test("skruvKeyForce re-renders a keyed node whose key is unchanged", () => {
+    const keys = [{ id: "a" }, { id: "b" }]
+    let v = "A"
+    let force = false
+    const makeTree = () =>
+      div(
+        ol(
+          li(
+            { skruvKey: keys[0], ...(force ? { skruvKeyForce: true } : {}) },
+            v,
+          ),
+          li({ skruvKey: keys[1] }, "b"),
+        ),
+      )
+    render(makeTree())
+    const olEl = document.documentElement.childNodes[0]
+    assert.strictEqual(olEl.childNodes[0].textContent, "A")
+    v = "B"
+    render(makeTree()) // key unchanged, no force → skip: content stays stale
+    assert.strictEqual(olEl.childNodes[0].textContent, "A")
+    const liBefore = olEl.childNodes[0]
+    force = true
+    render(makeTree()) // skruvKeyForce → patched in place
+    assert.strictEqual(olEl.childNodes[0].textContent, "B")
+    assert.strictEqual(olEl.childNodes[0], liBefore)
+    assert.strictEqual(olEl.childNodes[1].textContent, "b")
+  })
+})
+
+isolated("key-lookup", () => {
+  const { div, ol, li, h2 } = elementFactory
+
+  test("rendering unkeyed children never calls WeakMap.get with undefined", () => {
+    const origGet = WeakMap.prototype.get
+    let undefGets = 0
+    /**
+     * @param {any} k
+     */
+    WeakMap.prototype.get = function (k) {
+      if (k === undefined) {
+        undefGets++
+      }
+      return origGet.call(this, k)
+    }
+    try {
+      const tree = div(h2("heading"), ol(li("a"), li("b")), "trailing text")
+      render(tree)
+      render(tree) // patch pass runs the child loop again
+      assert.strictEqual(document.documentElement.childNodes.length, 3)
+      assert.strictEqual(
+        document.documentElement.childNodes[1].childNodes.length,
+        2,
+      )
+    } finally {
+      WeakMap.prototype.get = origGet
+    }
+    assert.strictEqual(undefGets, 0)
+  })
+})
+
+isolated("key-syncify", () => {
+  const { html, head, body, ol, li } = elementFactory
+  /**
+   * @param {any} root
+   * @param {string} name
+   * @returns {any[]}
+   */
+  const findAll = (root, name) => {
+    const out = []
+    for (const c of root.childNodes) {
+      if (c.nodeName === name) {
+        out.push(c)
+      }
+      out.push(...findAll(c, name))
+    }
+    return out
+  }
+
+  test("syncify keeps stable skruvKey objects by reference so keyed nodes are reused across yields", async () => {
+    const keys = [{ id: "a" }, { id: "b" }]
+    const state = createState({ values: ["a", "b"] })
+    const app = html(
+      head(),
+      body(
+        ol(async function* () {
+          for await (const s of state) {
+            yield s.values.map((_v, i) => li({ skruvKey: keys[i] }, keys[i].id))
+          }
+        }),
+      ),
+    )
+    const dom = syncify(app)
+    await hydrationPromise
+    await wait(10)
+    render(dom)
+    await wait(10)
+    const lisBefore = findAll(document.documentElement, "li")
+    assert.strictEqual(lisBefore.length, 2)
+
+    // Change a rendered field (which is also a key field) and poke the state
+    // so the generator yields again.
+    keys[0].id = "A"
+    state.values[0] = "A"
+    await wait(20)
+
+    const lisAfter = findAll(document.documentElement, "li")
+    assert.strictEqual(lisAfter.length, 2)
+    // The keyed items must be the same DOM nodes, patched in place (not recreated)
+    assert.strictEqual(lisAfter[0], lisBefore[0])
+    assert.strictEqual(lisAfter[0].textContent, "A")
+    assert.strictEqual(lisAfter[1], lisBefore[1])
+    assert.strictEqual(lisAfter[1].textContent, "b")
+  })
+})
