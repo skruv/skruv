@@ -469,6 +469,9 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
           )
         ) {
           keySkipped.add(child)
+          // this copy is thrown away: syncify stops what it started for it
+          const thrownAway = /** @type {{ discarded?: () => void }} */ (child)
+          thrownAway.discarded?.()
           continue
         }
       } else {
