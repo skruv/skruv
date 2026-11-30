@@ -21,8 +21,9 @@ export type State<T> = T extends StateLeaf ? T : {
 } & StateMethods<T> & (T extends readonly (infer U)[] ? StateArrayWriters<U> : unknown);
 /**
  * Values the state handler does NOT wrap in a proxy. The runtime only proxies
- * plain `Object` and `Array` values (`value.constructor === Object | Array`),
- * so everything else is stored and returned as-is.
+ * plain objects and arrays (their prototype is some realm's `Object.prototype`
+ * or `Array.prototype`, so values from another realm count too), so
+ * everything else is stored and returned as-is.
  *
  * @typedef {string | number | boolean | bigint | symbol | null | undefined
  *   | ((...args: never[]) => unknown) | Date | RegExp
