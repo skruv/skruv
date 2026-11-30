@@ -110,6 +110,24 @@ const booleanAttributes = new Set(
   ),
 )
 /**
+ * Attributes where the text "false" is a real value ("true"/"false" keyword
+ * attributes), so `false` is written as "false" instead of removing them, like
+ * aria-* and data-*. Every other attribute is removed for false and null.
+ */
+const falseValueAttributes = new Set(
+  "contenteditable draggable preserveAlpha spellcheck writingsuggestions".split(
+    " ",
+  ),
+)
+/**
+ * Whether `false` is written as the text "false" for attribute `key`.
+ * @param {string} key
+ */
+const keepsFalse = (key) =>
+  key.startsWith("aria-") ||
+  key.startsWith("data-") ||
+  falseValueAttributes.has(key)
+/**
  * vnode -> the element it renders into now. A vnode can move to a new element
  * (e.g. when a sibling takes its old slot), so it is released only for that
  * element, not for one it used to render into.
@@ -335,11 +353,16 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
       attributesMap.set(el, oldAttributes)
     }
     for (const [key, value] of Object.entries(attributes)) {
-      // Functions are compared by identity: a source-string diff cannot see captured values and would keep stale closures
-      const same =
-        typeof value === "function" || typeof oldAttributes[key] === "function"
-          ? oldAttributes[key] === value
-          : `${oldAttributes[key]}` === `${value}`
+      // Functions are compared by identity: a source-string diff cannot see
+      // captured values and would keep stale closures. null, undefined and
+      // booleans too: they can remove the attribute, so "null" → null or
+      // "false" → false is a change
+      const old = oldAttributes[key]
+      const same = [value, old].some(
+        (v) => v == null || typeof v === "function" || typeof v === "boolean",
+      )
+        ? old === value
+        : `${old}` === `${value}`
       if (same) {
         continue
       }
@@ -395,8 +418,10 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
         // (defaultChecked/checked, …). Custom elements get every value as a property.
         Reflect.set(el, key, value)
       }
+      // null, undefined and false render nothing, as they do for children,
+      // except false where "false" is a real value (aria-*, data-*, …)
       const isBoolean = booleanAttributes.has(key)
-      if (value === undefined || (isBoolean && value === false)) {
+      if (value == null || (value === false && !keepsFalse(key))) {
         el.removeAttribute(key)
       } else {
         el.setAttribute(key, isBoolean ? "" : `${value}`)

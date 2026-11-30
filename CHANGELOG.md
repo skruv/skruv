@@ -16,6 +16,12 @@
   `--experimental-vm-modules` flag.
 - Dynamic imports are not run during SSR: they fail with an error marked
   `skruvSSRSkipped` (before, the commands ran them on the server).
+- `null` and `false` remove an attribute, as they render nothing as
+  children (before, they were written as the text `"null"` and `"false"`, so
+  `class: active && "active"` gave `class="false"`). Attributes where
+  `"false"` is a real value (`aria-*`, `data-*`, `contenteditable`,
+  `draggable`, `spellcheck`, `writingsuggestions`, `preserveAlpha`) still get
+  the text `"false"`. Write `String(value)` to keep the old output.
 
 ### Added
 

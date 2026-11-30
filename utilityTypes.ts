@@ -300,7 +300,9 @@ type JSXProps = { isSkruvDom?: false, children?: JSXChildren }
 /** The DOM interface for tag `N` from lib.dom's tag-name map `M`, or `F` for tags it does not list (custom elements, portal, …). */
 type TagElement<N, M, F> = N extends keyof M ? M[N] : F
 /** Attributes `A` of an element `T`, plus `on*` handlers for event map `M`, data-*, skruv's own and global attributes `G`. */
-type ElementAttributes<T, A, M, G> = A & EventHandlers<M & SkruvCustomEventMap, T> & DataAttributes & SkruvAdditionalAttributes<T> & G & JSXProps
+/** Attributes `A` where every value may also be `null` or `false`, which remove the attribute (`false` is the text "false" for aria-*, data-*, draggable, …). */
+type Removable<A> = { [K in keyof A]: A[K] | null | false }
+type ElementAttributes<T, A, M, G> = Removable<A & G & DataAttributes> & EventHandlers<M & SkruvCustomEventMap, T> & SkruvAdditionalAttributes<T> & JSXProps
 type HTMLAttributes<N, A> = ElementAttributes<TagElement<N, HTMLElementTagNameMap, HTMLElement>, A, HTMLElementEventMap, HTMLGlobalAttributes>
 type SVGAttributes<N, A> = ElementAttributes<TagElement<N, SVGElementTagNameMap, SVGElement>, A, SVGElementEventMap, SVGGlobalAttributes>
 type MathMLAttributes<N, A> = ElementAttributes<TagElement<N, MathMLElementTagNameMap, MathMLElement>, A, MathMLElementEventMap, MathMLGlobalAttributes>
