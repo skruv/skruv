@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A `skruvKey` object mutated in place could still be skipped and leave stale
+  content with `syncify` when the list's previous result had skipped that
+  item (e.g. after a `push`) and an ancestor re-rendered from that result
+  first. 0.9.0 fixed only the case where the item had been rendered.
+
 ## 0.9.0 (2026-11-30)
 
 ### Breaking changes

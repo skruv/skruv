@@ -374,3 +374,48 @@ isolated("key mutated in place under syncify", () => {
     )
   })
 })
+
+isolated("key mutated in place after a skipped render", () => {
+  const { html, head, body, main, ol, li, p } = elementFactory
+
+  test("a key skipped on the list's last yield still re-renders when mutated", async () => {
+    const state = createState({ todos: [{ text: "a", done: false }] })
+    const footer = async function* () {
+      for await (const s of state) {
+        yield p(`${s.todos.filter((t) => !t.done).length} left`)
+      }
+    }
+    const list = async function* () {
+      for await (const s of state) {
+        yield ol(
+          s.todos.map((t) =>
+            li({ skruvKey: t, class: t.done ? "done" : "open" }, t.text),
+          ),
+        )
+      }
+    }
+    const dom = syncify(html(head(), body(main(footer, list))))
+    await hydrationPromise
+    render(dom)
+    await wait(0)
+    // The push re-renders the list; the existing item's key is unchanged, so
+    // its vnode from this yield is skipped rather than rendered
+    state.todos.push({ text: "b", done: false })
+    await wait(0)
+    await wait(0)
+    const [item] = findAll(document.documentElement, "li")
+    const todo = state.todos[0]
+    assert.ok(todo)
+    todo.done = true
+    await wait(0)
+    await wait(0)
+    const [after, second] = findAll(document.documentElement, "li")
+    assert.strictEqual(after, item)
+    assert.strictEqual(after?.getAttribute("class"), "done")
+    assert.strictEqual(second?.getAttribute("class"), "open")
+    assert.strictEqual(
+      findAll(document.documentElement, "p")[0]?.textContent,
+      "1 left",
+    )
+  })
+})
