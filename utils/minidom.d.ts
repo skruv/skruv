@@ -2,6 +2,7 @@ declare const htmlNS = "http://www.w3.org/1999/xhtml";
 declare const svgNS = "http://www.w3.org/2000/svg";
 declare const mathmlNS = "http://www.w3.org/1998/Math/MathML";
 export declare class Element {
+    #private;
     /** @type {Element[]} */
     childNodes: Element[];
     /** @type {{ [key: string]: string; }} */
@@ -46,14 +47,14 @@ export declare class Element {
     isSvg: boolean;
     /** @type {string | undefined} */
     value: string | undefined;
-    /** @type {boolean | undefined} */
-    checked: boolean | undefined;
-    /** @type {boolean | undefined} */
-    selected: boolean | undefined;
-    /** @type {boolean | undefined} */
-    muted: boolean | undefined;
     /** @param {string} nodeName */
     constructor(nodeName?: string);
+    get checked(): boolean;
+    set checked(value: boolean);
+    get selected(): boolean;
+    set selected(value: boolean);
+    get muted(): boolean;
+    set muted(value: boolean);
     /**
      * @param {Element} newNode
      * @param {Element} oldNode
