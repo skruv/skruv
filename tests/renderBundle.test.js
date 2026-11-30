@@ -1,0 +1,173 @@
+import assert from "node:assert"
+import { execFile } from "node:child_process"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { after, before, describe, test } from "node:test"
+import { promisify } from "node:util"
+import * as esbuild from "esbuild-wasm"
+
+import { compileBundle, renderBundle } from "../utils/renderBundle.js"
+
+const root = resolve(import.meta.dirname, "..")
+const skruv = JSON.stringify(join(root, "skruv.js"))
+const syncifyPath = JSON.stringify(join(root, "utils/syncify.js"))
+
+/**
+ * An app module: `body` is the tree's body content (code), with `p`, `div`,
+ * `html`, `head`, `body` and syncify in scope.
+ * @param {string} setup code before the tree
+ * @param {string} content the body's children
+ */
+const app = (setup, content) => `
+import { elementFactory, render } from ${skruv}
+import { hydrationPromise, syncify } from ${syncifyPath}
+const { html, head, body, p, div } = elementFactory
+${setup}
+const dom = syncify(html(head(), body(${content})))
+export default async () => { await hydrationPromise; render(dom) }
+`
+
+/** @param {{ body: string }} page */
+const bodyOf = (page) => page.body.match(/<body>(.*)<\/body>/)?.[1]
+
+describe("renderBundle", () => {
+  /** @type {string} */
+  let dir = ""
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), "skruv-render-test-"))
+  })
+  after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  /**
+   * Bundle an app source like skruv-bundle does.
+   * @param {string} source
+   */
+  const bundleSource = async (source) => {
+    const entry = join(dir, `app-${Math.random().toString(36).slice(2)}.js`)
+    await writeFile(entry, source)
+    const result = await esbuild.build({
+      entryPoints: [entry],
+      bundle: true,
+      write: false,
+      format: "esm",
+      logLevel: "silent",
+    })
+    return result.outputFiles[0]?.text ?? ""
+  }
+  /**
+   * Bundle an app source and compile it for SSR.
+   * @param {string} source
+   */
+  const compile = async (source) =>
+    compileBundle(await bundleSource(source), "app.min.js")
+
+  test("renders the ssr example exactly like the checked-in skruv-ssg output", async () => {
+    const example = join(root, "examples/ssr")
+    const bundle = await compileBundle(
+      await readFile(join(example, "index.min.js"), "utf8"),
+    )
+    const page = await renderBundle(bundle, "https://skruv.io")
+    assert.strictEqual(
+      page.body,
+      await readFile(join(example, "index.html"), "utf8"),
+    )
+    assert.strictEqual(page.status, 200)
+  })
+
+  test("concurrent renders do not share location or state", async () => {
+    const bundle = await compile(
+      app(
+        `const slow = new Promise((r) => setTimeout(() => r(p("now " + location.pathname)), location.pathname === "/a" ? 40 : 5))`,
+        `p("path " + location.pathname), slow`,
+      ),
+    )
+    const [a, b] = await Promise.all([
+      renderBundle(bundle, "http://localhost/a"),
+      renderBundle(bundle, "http://localhost/b"),
+    ])
+    assert.strictEqual(bodyOf(a), "<p>path /a</p><p>now /a</p>")
+    assert.strictEqual(bodyOf(b), "<p>path /b</p><p>now /b</p>")
+  })
+
+  test("dynamic imports are not run; lazy parts stay empty and do not block hydration", async () => {
+    const bundle = await compile(
+      app(
+        `const url = "./lazy.js"
+const Lazy = () => import(url).then((m) => m.default())
+const LazyGen = async function* () { yield p("first"); yield (await import(url)).default() }
+const marked = import(url).then(() => "loaded", (e) => (e.skruvSSRSkipped ? "marked" : "unmarked"))`,
+        `p("before"), div(Lazy), div(LazyGen), p(marked), p("after")`,
+      ),
+    )
+    const page = await renderBundle(bundle, "http://localhost/")
+    assert.strictEqual(
+      bodyOf(page),
+      "<p>before</p><div></div><div><p>first</p></div><p>marked</p><p>after</p>",
+    )
+  })
+
+  test("an app failure rejects that render only, and the process keeps running", async () => {
+    // In a child process: the test runner reports unhandled rejections itself
+    await writeFile(
+      join(dir, "broken.min.js"),
+      await bundleSource(
+        app(
+          `const Broken = () => new Promise((_, reject) => setTimeout(() => reject(new Error("app bug")), 5))`,
+          `p("x"), Broken`,
+        ),
+      ),
+    )
+    await writeFile(
+      join(dir, "ok.min.js"),
+      await bundleSource(app("", `p("ok")`)),
+    )
+    const runner = join(dir, "runner.mjs")
+    await writeFile(
+      runner,
+      `import { readFile } from "node:fs/promises"
+import { compileBundle, renderBundle } from ${JSON.stringify(join(root, "utils/renderBundle.js"))}
+const load = async (name) => compileBundle(await readFile(${JSON.stringify(dir)} + "/" + name, "utf8"))
+// Compile first: a render's own promise must have a handler when it rejects
+const broken = await load("broken.min.js")
+const ok = await load("ok.min.js")
+const results = await Promise.allSettled([
+  renderBundle(broken, "http://localhost/"),
+  renderBundle(ok, "http://localhost/"),
+])
+await new Promise((r) => setTimeout(r, 20))
+console.log(JSON.stringify(results.map((r) => r.status === "fulfilled" ? r.value.body.match(/<body>(.*)<\\/body>/)[1] : "rejected: " + r.reason.message)))
+`,
+    )
+    const { stdout } = await promisify(execFile)(process.execPath, [runner])
+    assert.deepStrictEqual(JSON.parse(stdout), [
+      "rejected: app bug",
+      "<p>ok</p>",
+    ])
+  })
+
+  test("static imports and top-level await are compile errors", async () => {
+    await assert.rejects(
+      compileBundle('import x from "./other.js"\nexport default x', "a.js"),
+      /a\.js: the bundle must be self-contained .* "\.\/other\.js"/,
+    )
+    await assert.rejects(
+      compileBundle("await 1\nexport default 1", "b.js"),
+      /b\.js: top-level await is not supported/,
+    )
+  })
+
+  test("timers left by a render are cleared", async (t) => {
+    const bundle = await compile(
+      app(`setInterval(() => console.log("tick"), 1)`, `p("x")`),
+    )
+    // The context shares the host's console object, so the ticks can be counted
+    const log = t.mock.method(console, "log", () => {})
+    await renderBundle(bundle, "http://localhost/")
+    const ticks = log.mock.callCount()
+    await new Promise((r) => setTimeout(r, 30))
+    assert.strictEqual(log.mock.callCount(), ticks)
+  })
+})

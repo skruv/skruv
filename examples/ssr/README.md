@@ -37,13 +37,11 @@ section at the bottom.
    the browser executes it as an inline module.
 3. **The server** — anything that can run the bundle in a minidom environment and
    respond with the serialized document:
-   - `skruv-ssr ./index.min.js` (node, `utils/ssr.js`) — per request: fresh module
-     instance, `globalThis.location` + `globalThis.skruvSSRScript` set, await the
-     exported `doRender`, `toHTML(getDocumentElement())` → response.
-   - `server-vm.js` (node, this folder) — like `skruv-ssr`, but each request
-     runs in a **fresh `node:vm` context**, so the entire module graph is
-     fresh per request and garbage-collected after the response. Use it for
-     a long-lived server serving a reactive app — see below.
+   - `skruv-ssr ./index.min.js` (node, `utils/ssr.js`) — per request: a **fresh
+     `node:vm` context** with a minidom document, `location` and
+     `skruvSSRScript`; the bundle runs in it, the exported `doRender` is
+     awaited, and `toHTML` of that document is the response. See "Fresh realm
+     per request" below.
    - `skruv-ssr-dev ./index.ts index.min.js` — same, plus rebuild-on-change and
      live reload.
    - `skruv-ssg 'https://skruv.io/' index.min.js index.html` — no server at all:
@@ -112,33 +110,33 @@ document root.
 - SSG raw root: `render(skruvText('User-agent: *\n…'))` + `toHTML` produces exactly
   `User-agent: *\n…` — no doctype, no content-type header.
 
-## Long-lived servers: fresh realm per request
+## Fresh realm per request
 
-`skruv-ssr` (utils/ssr.js) re-imports the _bundle_ per request, so the app's
-module-scope state is fresh — but skruv's own modules (`syncify`'s
-`hydrationPromise`, waiting generators, result cache) resolve to the same
-cached instance, so they are **shared across concurrent requests**. And a
-reactive app's subscriptions never end (core design), so whatever they
-capture stays alive for the whole process.
+`skruv-ssr`, `skruv-ssr-dev` and `skruv-ssg` (all through
+`utils/renderBundle.js`) run every render in a **fresh `node:vm` context**: a
+fresh copy of the app and of skruv (state, syncify's hydration state, the
+minidom document from `getContext()`, `location`). Concurrent requests share
+nothing, and after the response the context is garbage collected, including
+a reactive app's never-ending subscriptions; timers the render left are
+cleared. An error in one render (e.g. a rejected promise nobody handles)
+fails that request with a 500, not the server.
 
-`server-vm.js` removes that entire class of problem: every request runs the
-bundle in a **fresh `node:vm` context** — a fresh copy of the whole module
-graph (app state, syncify, minidom document via `getContext()`). After the
-response the context is unreachable and the GC reclaims everything: no
-manual teardown, nothing leaks between requests. Verified against this
-folder's reactive bundle: back-to-back requests each render the pristine
-initial state, in ~2–3 ms per request.
-
-- Run: `PORT=8080 node --experimental-vm-modules server-vm.js ./index.min.js`
-  — `vm.SourceTextModule` is still an experimental API, hence the flag. The
-  bundle is compiled once at startup and reused per request via
-  `cachedData`.
-- The bundle must be **self-contained** (no import statements): the server's
-  linker throws on any import. `index.min.js` (built with `skruv-bundle`,
-  `npm run build-ssr`) satisfies this.
-- If the page only ever renders once (no reactive state), `skruv-ssr` is
-  already leak-free for it: the per-request re-import is enough and there is
-  no subscription to leak.
+- The bundle is turned into a classic script once at startup (with
+  `esbuild-wasm`) and reused for every request. It must be **self-contained**
+  (`skruv-bundle`, `npm run build-ssr` here): a static import is an error. It
+  must not use top-level await; await in the exported `doRender` instead.
+- It runs as a script rather than a `vm.SourceTextModule` because Node 26
+  never frees a context that ran a `SourceTextModule` (about 330 kB per
+  request), and scripts need no `--experimental-vm-modules` flag.
+- **Dynamic imports are not run on the server.** Each `import()` fails with
+  an error marked `skruvSSRSkipped`. A lazy part built on one, such as
+  `div(() => import("./chart.js").then((m) => m.default()))`, renders empty and
+  `hydrationPromise` does not wait for it; in the browser it loads after
+  hydration. An async generator keeps what it yielded before the import. Code
+  that awaits a dynamic import itself can check `globalThis.isSkruvSSR`.
+- Verified: back-to-back and concurrent requests each render their own
+  initial state and `location`, about 1–2 ms per request, with no memory
+  retained per request after GC.
 
 ## Adapting it
 

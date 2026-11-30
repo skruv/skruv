@@ -1,53 +1,70 @@
 #!/usr/bin/env node
-import { randomBytes } from "node:crypto"
+// skruv-ssr-dev <entry> <bundle.js>: like skruv-ssr, but bundles <entry> to
+// <bundle.js> with esbuild in watch mode, renders the latest build and
+// reloads the page after each rebuild. Port: $PORT, default 8000.
 import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import esbuild from "esbuild-wasm"
 
 import httpPlugin from "./esbuildHttpPlugin.js"
-import { getDocumentElement, Location, reset, toHTML } from "./minidom.js"
+import { compileBundle, renderBundle } from "./renderBundle.js"
 
-const input = globalThis?.process?.argv?.[2]
-const output = globalThis?.process?.argv?.[3]
+const [input, output] = process.argv.slice(2)
 
 if (!input || !output) {
   console.error("please supply one input file and one output path")
-  globalThis.process.exit(1)
+  process.exit(1)
 }
 
-/** @type {Array<Function>} */
+/** @type {Array<() => void>} */
 const listeners = []
 
+/** @type {(bundle: import("./renderBundle.js").CompiledBundle) => void} */
+let firstBuild = () => {}
+/** The latest successful build, compiled once per build. */
+let latest = new Promise(
+  /** @param {(bundle: import("./renderBundle.js").CompiledBundle) => void} resolve */
+  (resolve) => {
+    firstBuild = resolve
+  },
+)
+
 /** @type {esbuild.Plugin} */
-const SSEPlugin = {
-  name: "example",
+const reloadPlugin = {
+  name: "skruv-ssr-dev-reload",
   setup(build) {
-    build.onEnd((result) => {
+    build.onEnd(async (result) => {
       console.log(`build ended with ${result.errors.length} errors`)
-      listeners.forEach((l) => {
-        l()
-      })
+      if (!result.errors.length) {
+        const bundle = await compileBundle(
+          await readFile(output, "utf8"),
+          output,
+        )
+        latest = Promise.resolve(bundle)
+        firstBuild(bundle)
+      }
+      for (const listener of [...listeners]) {
+        listener()
+      }
     })
   },
 }
 
-;(async () => {
-  const ctx = await esbuild.context({
-    bundle: true,
-    minify: true,
-    format: "esm",
-    sourcemap: "inline",
-    entryPoints: [input],
-    jsx: "automatic",
-    jsxImportSource: "skruv",
-    banner: {
-      js: ' (() => new EventSource("/_skruv_sse_reload").addEventListener("reload", () => { location.reload() }))();',
-    },
-    plugins: [httpPlugin, SSEPlugin],
-    outfile: output,
-  })
-  await ctx.watch()
-})()
+const ctx = await esbuild.context({
+  bundle: true,
+  minify: true,
+  format: "esm",
+  sourcemap: "inline",
+  entryPoints: [input],
+  jsx: "automatic",
+  jsxImportSource: "skruv",
+  banner: {
+    js: ' (() => new EventSource("/_skruv_sse_reload").addEventListener("reload", () => { location.reload() }))();',
+  },
+  plugins: [httpPlugin, reloadPlugin],
+  outfile: output,
+})
+await ctx.watch()
 
 const server = createServer()
 server.on("request", async (req, res) => {
@@ -55,47 +72,43 @@ server.on("request", async (req, res) => {
     res.statusCode = 200
     res.setHeader("content-type", "text/event-stream; charset=utf-8")
     const listener = () => {
-      try {
-        res.write("retry: 1000\nevent: reload\ndata: reload\n\n\n")
-      } catch (_e) {
-        listeners.splice(listeners.indexOf(listener), 1)
-      }
+      res.write("retry: 1000\nevent: reload\ndata: reload\n\n\n")
     }
     listeners.push(listener)
+    res.on("close", () => {
+      listeners.splice(listeners.indexOf(listener), 1)
+    })
     setTimeout(() => {
-      try {
+      if (!res.writableEnded) {
         res.write("retry: 1000\nevent: ping\n\n\n")
-      } catch (_e) {
-        listeners.splice(listeners.indexOf(listener), 1)
       }
     }, 1000)
-  } else {
-    globalThis.location = new Location(
-      new URL(req.url ?? "/", `http://${req.headers.host}`),
-    )
-    globalThis.skruvSSRScript = await readFile(output, "utf8")
-    // Force reexecution for each run by appending a query-string
-    const frontend = await import(
-      `${process.cwd()}/${output}?${randomBytes(32).toString("hex")}`
-    )
-    // TODO: Should not be needed when top-level-await is properly supported
-    if (frontend.default instanceof Function) {
-      await frontend.default()
-    }
-    /** @type {Record<string, string>} */
-    const headers = {}
-    const responseBody = toHTML(getDocumentElement(), "", headers)
-    reset()
-    res.statusCode = parseInt(headers.status, 10) || 200
+    return
+  }
+  let url
+  try {
+    url = new URL(req.url ?? "/", `http://${req.headers.host || "localhost"}`)
+  } catch {
+    res.statusCode = 400
+    res.end("Invalid URL")
+    return
+  }
+  try {
+    const { body, status, headers } = await renderBundle(await latest, url)
+    res.statusCode = status
     for (const key in headers) {
       res.setHeader(key, headers[key])
     }
-    res.end(responseBody)
+    res.end(body)
+  } catch (e) {
+    console.error(e)
+    res.statusCode = 500
+    res.end("SSR internal error")
   }
 })
 
-server.listen(process.env.PORT || 8000)
-
+const port = process.env.PORT || 8000
+server.listen(port)
 console.log(
-  `listening on http://127.0.0.1:${process.env.PORT || 8000}. Change port with the environment variable PORT`,
+  `listening on http://127.0.0.1:${port}. Change port with the environment variable PORT`,
 )

@@ -297,9 +297,22 @@ Set `jsxImportSource` in `tsconfig.json`:
   `export default` a function that does so. See
   [examples/ssr/index.js](./examples/ssr/index.js) and the
   [SSR walkthrough](./examples/ssr/README.md).
-- For a long-running server with reactive state,
-  [examples/ssr/server-vm.js](./examples/ssr/server-vm.js) runs each request in
-  a new `node:vm` context so that nothing is shared between requests.
+- Each render runs in a new `node:vm` context: the app, skruv and the document
+  are fresh for every request, nothing is shared between concurrent requests,
+  and the context is garbage collected afterwards (timers it left are
+  cleared). An error in one render fails that request (500), not the server.
+- The bundle must be self-contained (built with `skruv-bundle`) and must not
+  use top-level await. These commands need `esbuild-wasm` (an optional peer
+  dependency), which turns the bundle into a script once at startup.
+- Dynamic imports (`import()`) are not run on the server. A lazy part that
+  depends on one, e.g. `div(() => import("./chart.js").then((m) => m.default()))`,
+  is left empty and hydration does not wait for it; the browser loads it after
+  hydration. Code that awaits a dynamic import itself can check
+  `globalThis.isSkruvSSR` first. On the server such an import fails with an
+  error that has `skruvSSRSkipped: true`, which `syncify` treats as "no
+  result".
+- `utils/renderBundle.js` exports `compileBundle` and `renderBundle`, to
+  render a bundle from your own server.
 
 ### minidom (`utils/minidom.js`)
 

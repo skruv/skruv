@@ -1,39 +1,47 @@
 #!/usr/bin/env node
-import { randomBytes } from "node:crypto"
+// skruv-ssr <bundle.js>: an HTTP server that renders the bundle for each
+// request, each in a fresh node:vm context (see renderBundle.js).
+// Port: $PORT, default 8000.
 import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
 
-import { getDocumentElement, Location, reset, toHTML } from "./minidom.js"
+import { compileBundle, renderBundle } from "./renderBundle.js"
 
-const input = globalThis?.process?.argv?.[2]
+const input = process.argv[2]
+
+if (!input) {
+  console.error("usage: skruv-ssr <bundle.js>  (port: $PORT, default 8000)")
+  process.exit(1)
+}
+// Compiled once; each request reuses the compiled code
+const bundle = await compileBundle(await readFile(input, "utf8"), input)
 
 const server = createServer()
 server.on("request", async (req, res) => {
-  globalThis.location = new Location(
-    new URL(req.url ?? "/", `http://${req.headers.host}`),
-  )
-  globalThis.skruvSSRScript = await readFile(input, "utf8")
-  // Force reexecution for each run by appending a query-string
-  const frontend = await import(
-    `${process.cwd()}/${input}?${randomBytes(32).toString("hex")}`
-  )
-  // TODO: Should not be needed when top-level-await is properly supported
-  if (frontend.default instanceof Function) {
-    await frontend.default()
+  let url
+  try {
+    url = new URL(req.url ?? "/", `http://${req.headers.host || "localhost"}`)
+  } catch {
+    res.statusCode = 400
+    res.end("Invalid URL")
+    return
   }
-  /** @type {Record<string, string>} */
-  const headers = {}
-  const responseBody = toHTML(getDocumentElement(), "", headers)
-  reset()
-  res.statusCode = parseInt(headers.status, 10) || 200
-  for (const key in headers) {
-    res.setHeader(key, headers[key])
+  try {
+    const { body, status, headers } = await renderBundle(bundle, url)
+    res.statusCode = status
+    for (const key in headers) {
+      res.setHeader(key, headers[key])
+    }
+    res.end(body)
+  } catch (e) {
+    console.error(e)
+    res.statusCode = 500
+    res.end("SSR internal error")
   }
-  res.end(responseBody)
 })
 
-server.listen(process.env.PORT || 8000)
-
+const port = process.env.PORT || 8000
+server.listen(port)
 console.log(
-  `listening on http://127.0.0.1:${process.env.PORT || 8000}. Change port with the environment variable PORT`,
+  `listening on http://127.0.0.1:${port}. Change port with the environment variable PORT`,
 )

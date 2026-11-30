@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- **`skruv-ssr`, `skruv-ssr-dev` and `skruv-ssg`** render each page in a new
+  `node:vm` context (through the new `utils/renderBundle.js`), so the app,
+  skruv and the document are fresh for every request and nothing is shared
+  between concurrent requests (before, e.g. `location` read after an `await`
+  could be another request's). The bundle must be self-contained (built with
+  `skruv-bundle`; a static import is an error) and must not use top-level
+  await. `esbuild-wasm` is now needed for all three. `examples/ssr/server-vm.js`
+  is removed: `skruv-ssr` does what it did, without its memory growth (a
+  context that ran a `vm.SourceTextModule` is never freed in Node 26) or the
+  `--experimental-vm-modules` flag.
+- Dynamic imports are not run during SSR: they fail with an error marked
+  `skruvSSRSkipped` (before, the commands ran them on the server).
+
+### Added
+
+- `utils/renderBundle.js`: `compileBundle(source)` and
+  `renderBundle(bundle, url)`, to render a bundle from your own server.
+- `syncify`: an async source that fails with an error marked
+  `skruvSSRSkipped` renders nothing and does not hold up `hydrationPromise`,
+  so a lazy part built on a dynamic import is left empty on the server and
+  loads in the browser.
+- SSR: an error in one render fails that request (500) instead of stopping
+  the server, and timers a render leaves are cleared.
+
 ### Fixed
 
 - A `skruvKey` object mutated in place could still be skipped and leave stale
