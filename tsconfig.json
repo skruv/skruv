@@ -21,5 +21,10 @@
     "types": ["node"]
   },
   "include": ["types/global.d.ts", "utilityTypes.ts", "*", "**/*"],
-  "exclude": ["examples/jsx/index.min.js", "node_modules", "examples/todo/*"]
+  "exclude": [
+    "examples/jsx/index.min.js",
+    "node_modules",
+    "examples/todo/*",
+    "scripts"
+  ]
 }

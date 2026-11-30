@@ -5,7 +5,9 @@
 - `npm test` runs the tests (`node --test`; only files named `*.test.js` are picked up).
 - `npm run typecheck` runs `tsc`. It emits `.d.ts` files next to the sources; run
   `npm run cleanup` first if it complains that it would overwrite input files.
-- `npm run lint` checks with Biome, `npm run lint-fix` applies fixes.
+- `npm run lint` checks with Biome, `npm run lint-fix` applies fixes. Biome runs
+  from its WebAssembly build through `scripts/biome.js` (like esbuild uses
+  `esbuild-wasm`), so there is no native binary to install.
 - `npm run pre-release` is the gate: cleanup, build, test, lint-fix, typecheck and
   the bundle size report. CI runs it and fails if any file changed afterwards, so
   commit the regenerated `*.d.ts`, `*.min.js`, `*.map` and `examples/ssr/index.html`
