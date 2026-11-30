@@ -1,78 +1,281 @@
 import assert from "node:assert"
-import test from "node:test"
-
+import { test } from "node:test"
+import { elementFactory, render } from "../skruv.js"
+import addLoader from "../utils/generators/addLoader.js"
 import wait from "../utils/generators/waitPromise.js"
-import { hydrationPromise, syncify } from "../utils/syncify.js"
+import { HTMLElement } from "../utils/minidom.js"
+import { createState } from "../utils/state.js"
+import { hydrationPromise, reset, syncify } from "../utils/syncify.js"
+import isolated from "./isolated.js"
 
-const internalFunc1 = () => {}
-const internalFunc2 = () => {}
+isolated("syncify", () => {
+  const internalFunc1 = () => {}
+  const internalFunc2 = () => {}
 
-const a = {
-  a: new Promise((resolve) => resolve("a")),
-  b: async function* () {
-    await wait(10)
-    yield "b"
-  },
-  ai: (async function* () {
-    await wait(10)
-    yield "ai"
-  })(),
-  d: [
-    () => [
-      async () => [
-        async function* () {
-          yield {
-            c: [
-              {
-                skruvFinished: false,
-              },
-            ],
-          }
-          await wait(10)
-          yield {
-            a: wait(10, "a"),
-          }
-        },
+  const a = {
+    a: new Promise((resolve) => resolve("a")),
+    b: async function* () {
+      await wait(10)
+      yield "b"
+    },
+    ai: (async function* () {
+      await wait(10)
+      yield "ai"
+    })(),
+    d: [
+      () => [
+        async () => [
+          async function* () {
+            yield {
+              c: [
+                {
+                  skruvFinished: false,
+                },
+              ],
+            }
+            await wait(10)
+            yield {
+              a: wait(10, "a"),
+            }
+          },
+        ],
       ],
     ],
-  ],
-  func: async () => "func",
-  _a: internalFunc1,
-  onclick: internalFunc2,
-  c: "c",
-  1: 1,
-  arr: ["arr"],
-  f: false,
-  n: null,
-}
-
-test("syncify", async () => {
-  assert.strictEqual(syncify(a).a, undefined)
-  assert.strictEqual(syncify(a).c, "c")
-  assert.strictEqual(syncify(a).f, false)
-  assert.strictEqual(syncify(a).n, null)
-  assert.strictEqual(syncify(a).onclick, internalFunc2)
-  await hydrationPromise
-  assert.strictEqual(syncify(a).a, "a")
-  assert.strictEqual(syncify(a).c, "c")
-  assert.strictEqual(syncify(a).f, false)
-  assert.strictEqual(syncify(a).n, null)
-  assert.strictEqual(syncify(a).func, "func")
-  assert.strictEqual(syncify(a).onclick, internalFunc2)
-  assert.strictEqual(syncify(a).b, "b")
-  assert.strictEqual(syncify(a).ai, "ai")
-  assert.strictEqual(syncify(a).d[0][0]?.[0]?.a, "a")
-  const newObj = {
-    i: async function* () {
-      let i = 0
-      yield i
-      while (true) {
-        yield i++
-      }
-    },
+    func: async () => "func",
+    _a: internalFunc1,
+    onclick: internalFunc2,
+    c: "c",
+    1: 1,
+    arr: ["arr"],
+    f: false,
+    n: null,
   }
-  // Attach a re-render callback to the synced copy
-  Object.assign(syncify(newObj), { r: () => false })
-  await wait(1)
-  assert.strictEqual(syncify(newObj).i, 0)
+
+  test("syncify", async () => {
+    assert.strictEqual(syncify(a).a, undefined)
+    assert.strictEqual(syncify(a).c, "c")
+    assert.strictEqual(syncify(a).f, false)
+    assert.strictEqual(syncify(a).n, null)
+    assert.strictEqual(syncify(a).onclick, internalFunc2)
+    await hydrationPromise
+    assert.strictEqual(syncify(a).a, "a")
+    assert.strictEqual(syncify(a).c, "c")
+    assert.strictEqual(syncify(a).f, false)
+    assert.strictEqual(syncify(a).n, null)
+    assert.strictEqual(syncify(a).func, "func")
+    assert.strictEqual(syncify(a).onclick, internalFunc2)
+    assert.strictEqual(syncify(a).b, "b")
+    assert.strictEqual(syncify(a).ai, "ai")
+    assert.strictEqual(syncify(a).d[0][0]?.[0]?.a, "a")
+    const newObj = {
+      i: async function* () {
+        let i = 0
+        yield i
+        while (true) {
+          yield i++
+        }
+      },
+    }
+    // Attach a re-render callback to the synced copy
+    Object.assign(syncify(newObj), { r: () => false })
+    await wait(1)
+    assert.strictEqual(syncify(newObj).i, 0)
+  })
+})
+
+isolated("syncify-lifecycle", () => {
+  const sleep = /** @param {number} ms */ (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms))
+
+  test("syncify deep-copies the tree; the original tree is not mutated", async () => {
+    const calls = { n: 0 }
+    const fn = async () => {
+      calls.n++
+      await sleep(10)
+      return "done"
+    }
+    const tree = { isSkruvDom: true, t: "div", c: [{ id: "x" }, fn] }
+    const copy = syncify(tree)
+    assert.notStrictEqual(copy, tree)
+    assert.notStrictEqual(copy.c, tree.c)
+    assert.notStrictEqual(copy.c[0], tree.c[0])
+    assert.strictEqual(tree.c[1], fn) // original keeps the raw async function
+    await sleep(50)
+    assert.strictEqual(copy.c[1], "done") // result lands in the copy
+    assert.strictEqual(tree.c[1], fn) // …not in the original
+  })
+
+  test("async sources run once: a second syncify pass reuses the cached result", async () => {
+    const calls = { n: 0 }
+    const fn = async () => {
+      calls.n++
+      await sleep(10)
+      return "done"
+    }
+    const tree = { isSkruvDom: true, t: "div", c: [{ id: "x" }, fn] }
+    syncify(tree)
+    await sleep(50)
+    assert.strictEqual(calls.n, 1)
+    const copy2 = syncify(tree)
+    assert.strictEqual(calls.n, 1) // async work not re-run
+    assert.strictEqual(copy2.c[1], "done") // cached result, available immediately
+  })
+
+  test("reset() restores the pre-hydration state and async work runs again", async () => {
+    const calls = { n: 0 }
+    const fn = async () => {
+      calls.n++
+      await sleep(10)
+      return "done"
+    }
+    const tree = { isSkruvDom: true, t: "div", c: [{ id: "x" }, fn] }
+    syncify(tree)
+    await sleep(50)
+    assert.strictEqual(calls.n, 1)
+    reset()
+    const copy3 = syncify(tree)
+    await sleep(50)
+    assert.strictEqual(calls.n, 2) // re-ran after reset (fresh result cache + lifecycle)
+    assert.strictEqual(copy3.c[1], "done")
+  })
+})
+
+isolated("generator", () => {
+  const { html, body, div } = elementFactory
+
+  const state = createState({ str: "" })
+
+  /** @type {HTMLElement | any} */
+  let elem = new HTMLElement()
+
+  test("update on state update: Array", async () => {
+    render(
+      syncify(
+        html(
+          body(async function* () {
+            for await (const currentState of state) {
+              yield div(
+                {
+                  skruvAfterCreate: (e) => {
+                    elem = e
+                  },
+                },
+                currentState.str,
+              )
+            }
+          }),
+        ),
+      ),
+    )
+    await hydrationPromise
+    state.str = "test"
+    await wait(1)
+    assert.strictEqual(
+      document.documentElement.childNodes[0].childNodes[0].childNodes[0]
+        .textContent,
+      "test",
+    )
+    state.str = "test2"
+    await wait(1)
+    assert.strictEqual(
+      document.documentElement.childNodes[0].childNodes[0].childNodes[0]
+        .textContent,
+      "test2",
+    )
+    assert.strictEqual(elem.nodeName, "div")
+  })
+})
+
+isolated("generator_attribute", () => {
+  const { html, body } = elementFactory
+
+  const state = createState({ str: "" })
+
+  test("update on state update: Array", async () => {
+    render(
+      syncify(
+        html(
+          body(async function* () {
+            for await (const currentState of state) {
+              yield {
+                class: currentState.str,
+              }
+            }
+          }),
+        ),
+      ),
+    )
+    await hydrationPromise
+    state.str = "test"
+    await wait(1)
+    assert.strictEqual(
+      document.documentElement.children[0].getAttribute("class"),
+      "test",
+    )
+    state.str = "test2"
+    await wait(1)
+    assert.strictEqual(
+      document.documentElement.children[0].getAttribute("class"),
+      "test2",
+    )
+  })
+})
+
+isolated("loader", () => {
+  const { body, div, html } = elementFactory
+
+  test("loader", async () => {
+    render(
+      syncify(
+        html(
+          body(
+            addLoader(
+              async function* () {
+                await wait(500)
+                yield div("finished!")
+              },
+              div({ skruvFinished: false }, "Loading content"),
+            ),
+          ),
+        ),
+      ),
+    )
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      "<!DOCTYPE html><html><body></body></html>",
+    )
+    await wait(400)
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      "<!DOCTYPE html><html><body><div>Loading content</div></body></html>",
+    )
+    await hydrationPromise
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      "<!DOCTYPE html><html><body><div>finished!</div></body></html>",
+    )
+  })
+})
+
+isolated("loader-example", () => {
+  const sectionHTML = () => {
+    const main = document.documentElement.childNodes[1].childNodes[0]
+    return /** @type {any} */ (main.childNodes[3]).innerHTML
+  }
+
+  test("examples/loader: the canvas shows while loading, then the content replaces it", async () => {
+    await import("../examples/loader/index.js")
+    await wait(400)
+    assert.match(sectionHTML(), /^<section><canvas[^>]*><\/canvas><\/section>$/)
+    await wait(2400)
+    assert.strictEqual(
+      sectionHTML(),
+      "<section><p>Content loaded (load 1).</p></section>",
+    )
+    // "Load again" starts a new load, so the loader shows again
+    const main = document.documentElement.childNodes[1].childNodes[0]
+    main.childNodes[2].dispatchEvent(new Event("click"))
+    await wait(400)
+    assert.match(sectionHTML(), /^<section><canvas/)
+  })
 })

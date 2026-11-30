@@ -1,0 +1,237 @@
+import "../utils/minidom.js"
+import assert from "node:assert"
+import { readFile } from "node:fs/promises"
+import { test } from "node:test"
+import { elementFactory, render } from "../skruv.js"
+import isolated from "./isolated.js"
+
+isolated("attr-omit", () => {
+  const { div, input, select, option } = elementFactory
+
+  /**
+   * @param {any} root
+   * @param {string} name
+   * @returns {any[]}
+   */
+  const findAll = (root, name) => {
+    const out = []
+    for (const c of root.childNodes) {
+      if (c.nodeName === name) {
+        out.push(c)
+      }
+      out.push(...findAll(c, name))
+    }
+    return out
+  }
+  /** @param {string} n */
+  const $$ = (n) => findAll(document.documentElement, n)
+
+  test("checked/selected/value: omit-then-re-add with the same value restores the attribute", () => {
+    let step = 1
+    const makeTree = () =>
+      step === 2
+        ? div(
+            input({ id: "cb", type: "checkbox" }),
+            input({ id: "tx", type: "text" }),
+            select(
+              { id: "sel" },
+              option({ value: "1" }),
+              option({ value: "2" }),
+            ),
+          )
+        : div(
+            input({ id: "cb", type: "checkbox", checked: true }),
+            input({ id: "tx", type: "text", value: "x" }),
+            select(
+              { id: "sel" },
+              option({ value: "1", selected: true }),
+              option({ value: "2" }),
+            ),
+          )
+    render(makeTree())
+    const cb = $$("input")[0]
+    const tx = $$("input")[1]
+    const opt1 = $$("option")[0]
+    assert.strictEqual(cb.getAttribute("checked"), "")
+    assert.strictEqual(tx.getAttribute("value"), "x")
+    assert.strictEqual(opt1.getAttribute("selected"), "")
+    // omit all three (minidom's getAttribute returns undefined for missing attributes)
+    step = 2
+    render(makeTree())
+    assert.strictEqual(cb.getAttribute("checked"), undefined)
+    assert.strictEqual(tx.getAttribute("value"), undefined)
+    assert.strictEqual(opt1.getAttribute("selected"), undefined)
+    // re-add the same values
+    step = 3
+    render(makeTree())
+    assert.strictEqual(cb, $$("input")[0])
+    assert.strictEqual(cb.getAttribute("checked"), "")
+    assert.strictEqual(tx.getAttribute("value"), "x")
+    assert.strictEqual(opt1.getAttribute("selected"), "")
+  })
+})
+
+isolated("boolean-attributes", () => {
+  const { html, body, button, input, video, div } = elementFactory
+
+  test("boolean attributes: true sets an empty attribute, false removes it", () => {
+    /** @param {boolean} on */
+    const tree = (on) =>
+      html(
+        body(
+          button({ disabled: on }, "b"),
+          input({ type: "checkbox", checked: on, required: on }),
+          video({ muted: on, autoplay: on, controls: on }),
+        ),
+      )
+    render(tree(false))
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      '<!DOCTYPE html><html><body><button>b</button><input type="checkbox"/><video></video></body></html>',
+    )
+    render(tree(true))
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      '<!DOCTYPE html><html><body><button disabled="">b</button><input type="checkbox" checked="" required=""/><video muted="" autoplay="" controls=""></video></body></html>',
+    )
+    render(tree(false))
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      '<!DOCTYPE html><html><body><button>b</button><input type="checkbox"/><video></video></body></html>',
+    )
+  })
+
+  test("checked and muted also set the live property", () => {
+    render(
+      html(
+        body(
+          input({ type: "checkbox", checked: true }),
+          video({ muted: true }),
+        ),
+      ),
+    )
+    /** @type {any} */
+    const [cb, vid] = document.documentElement.childNodes[0].childNodes
+    assert.strictEqual(cb.checked, true)
+    assert.strictEqual(vid.muted, true)
+    render(
+      html(
+        body(
+          input({ type: "checkbox", checked: false }),
+          video({ muted: false }),
+        ),
+      ),
+    )
+    assert.strictEqual(cb.checked, false)
+    assert.strictEqual(vid.muted, false)
+  })
+
+  test('attributes where "false" is a value keep it', () => {
+    render(
+      html(
+        body(
+          div({
+            "aria-expanded": false,
+            spellcheck: false,
+            "data-flag": false,
+          }),
+        ),
+      ),
+    )
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      '<!DOCTYPE html><html><body><div aria-expanded="false" spellcheck="false" data-flag="false"></div></body></html>',
+    )
+  })
+
+  test("the boolean attribute set in skruv.js matches the attributes typed as boolean", async () => {
+    const types = await readFile(
+      new URL("../utilityTypes.ts", import.meta.url),
+      "utf8",
+    )
+    const core = await readFile(new URL("../skruv.js", import.meta.url), "utf8")
+    // Typed as exactly boolean: these get on/off semantics at runtime. aria-* and
+    // spellcheck are "true"/"false" keyword attributes, written as strings.
+    const typed = new Set(
+      [...types.matchAll(/^\s+'([\w-]+)'\?: boolean \| (?:undefined|false)$/gm)]
+        .map((m) => m[1])
+        .filter((name) => !name.startsWith("aria-") && name !== "spellcheck"),
+    )
+    const list = core.match(
+      /const booleanAttributes = new Set\(\s*"([^"]+)"/,
+    )?.[1]
+    assert.ok(list, "booleanAttributes not found in skruv.js")
+    assert.deepStrictEqual([...typed].sort(), list.split(" ").sort())
+  })
+})
+
+isolated("listener-rebind", () => {
+  const { div, button } = elementFactory
+
+  /**
+   * @param {any} root
+   * @param {string} name
+   * @returns {any[]}
+   */
+  const findAll = (root, name) => {
+    const out = []
+    for (const c of root.childNodes) {
+      if (c.nodeName === name) {
+        out.push(c)
+      }
+      out.push(...findAll(c, name))
+    }
+    return out
+  }
+  /** @param {string} n */
+  const $$ = (n) => findAll(document.documentElement, n)
+
+  test("listener rebind: same-source new capture, changed source, and removal", () => {
+    let snap = 0
+    let step = 1
+    /** @type {any[]} */
+    const fired = []
+    const makeTree = () => {
+      const aSnap = snap // snapshot at render time: same source, different capture
+      return div(
+        button({ id: "a", onclick: () => fired.push(`A:${aSnap}`) }, "A"),
+        step === 1
+          ? button({ id: "b", onclick: () => fired.push("B1") }, "B")
+          : button({ id: "b", onclick: () => fired.push("B2") }, "B"),
+        step === 1
+          ? button({ id: "c", onclick: () => fired.push("C") }, "C")
+          : button({ id: "c" }, "C"),
+      )
+    }
+    render(makeTree())
+    const [a1, b1, c1] = $$("button")
+    snap = 1
+    step = 2
+    render(makeTree())
+    const [a2, b2, c2] = $$("button")
+    assert.strictEqual(a2, a1)
+    assert.strictEqual(b2, b1)
+    assert.strictEqual(c2, c1)
+    // A: same source, different captured value → rebound to the new closure
+    a2.dispatchEvent({ type: "click" })
+    // B: different source → old listener swapped for the new one
+    b2.dispatchEvent({ type: "click" })
+    // C: handler removed → nothing attached
+    c2.dispatchEvent({ type: "click" })
+    assert.deepStrictEqual(fired, ["A:1", "B2"])
+    assert.strictEqual(a2.eventListeners.click.length, 1)
+    assert.strictEqual(b2.eventListeners.click.length, 1)
+    assert.strictEqual(c2.eventListeners.click, undefined)
+  })
+
+  test("listener with unchanged identity is not duplicated", () => {
+    const handler = () => {}
+    const makeTree = () => div(button({ id: "a", onclick: handler }, "A"))
+    render(makeTree())
+    const before = $$("button")[0]
+    render(makeTree())
+    const after = $$("button")[0]
+    assert.strictEqual(after, before)
+    assert.strictEqual(after.eventListeners.click.length, 1)
+  })
+})

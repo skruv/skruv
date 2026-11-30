@@ -1,4 +1,7 @@
 const htmlNS = "http://www.w3.org/1999/xhtml"
+const svgNS = "http://www.w3.org/2000/svg"
+const atomNS = "http://www.w3.org/2005/Atom"
+const sitemapNS = "https://www.sitemaps.org/schemas/sitemap/0.9"
 /**
  * skruvKey object -> the DOM node rendered for it.
  * @type {WeakMap<object, ChildNode>}
@@ -11,13 +14,13 @@ const keyed = new WeakMap()
  */
 const keyCopies = new WeakMap()
 /**
- * Validate a skruvKey before it is used as a WeakMap key. Keys must be
- * objects/arrays (undefined = unkeyed, allowed); anything else gets an
- * explanatory error instead of the engine's opaque weak-map message.
+ * The DOM node rendered for a skruvKey (undefined = unkeyed). Keys must be
+ * objects/arrays; anything else gets an explanatory error instead of the
+ * engine's opaque weak-map message.
  * @param {object|undefined} key
- * @returns {object|undefined}
+ * @returns {ChildNode|undefined}
  */
-const assertKey = (key) => {
+const getKey = (key) => {
   if (key === undefined) {
     return undefined
   }
@@ -26,17 +29,7 @@ const assertKey = (key) => {
       `skruvKey must be an object or array, got ${typeof key}: ${`${key}`}`,
     )
   }
-  return key
-}
-/**
- * Look up a skruvKey in the keyed map without ever calling WeakMap.get with
- * undefined (forbidden by the spec; only lenient engines tolerate it).
- * @param {object|undefined} key
- * @returns {ChildNode|undefined}
- */
-const getKey = (key) => {
-  const checked = assertKey(key)
-  return checked === undefined ? undefined : keyed.get(checked)
+  return keyed.get(key)
 }
 /** @type {WeakMap<Node, object>} */
 const oldKeys = new WeakMap()
@@ -52,22 +45,27 @@ const owners = new WeakMap()
 /** @type {Record<string, Element>} */
 const domCache = {}
 /**
- * Elements that exist in multiple namespaces are prefixed with their type
- * (see README): `svgA` `svgScript` `svgStyle` `svgTitle` `atomTitle`
- * `atomLink` `atomSummary` `atomSource`. Maps the prefixed name to
- * `[localName, namespace]`.
- * @type {{ [name: string]: [string, string?] }}
+ * Element name -> `[localName, namespace]` for the elements that switch
+ * namespace. Names that exist in several namespaces are prefixed (see README):
+ * `svgA` `svgScript` `svgStyle` `svgTitle` `atomTitle` `atomLink`
+ * `atomSummary` `atomSource`.
+ * @type {Map<string, [string, string]>}
  */
-const prefixed = {
-  svgA: ["a", "http://www.w3.org/2000/svg"],
-  svgScript: ["script", "http://www.w3.org/2000/svg"],
-  svgStyle: ["style", "http://www.w3.org/2000/svg"],
-  svgTitle: ["title", "http://www.w3.org/2000/svg"],
-  atomTitle: ["title", "http://www.w3.org/2005/Atom"],
-  atomLink: ["link", "http://www.w3.org/2005/Atom"],
-  atomSummary: ["summary", "http://www.w3.org/2005/Atom"],
-  atomSource: ["source", "http://www.w3.org/2005/Atom"],
-}
+const namespaced = new Map([
+  ["svg", ["svg", svgNS]],
+  ["math", ["math", "http://www.w3.org/1998/Math/MathML"]],
+  ["feed", ["feed", atomNS]],
+  ["urlset", ["urlset", sitemapNS]],
+  ["sitemapindex", ["sitemapindex", sitemapNS]],
+  ["svgA", ["a", svgNS]],
+  ["svgScript", ["script", svgNS]],
+  ["svgStyle", ["style", svgNS]],
+  ["svgTitle", ["title", svgNS]],
+  ["atomTitle", ["title", atomNS]],
+  ["atomLink", ["link", atomNS]],
+  ["atomSummary", ["summary", atomNS]],
+  ["atomSource", ["source", atomNS]],
+])
 /**
  * Builds the liveness check behind a node's `r` callback: is `node`, rendered
  * into `parent`, still part of the page?
@@ -149,7 +147,7 @@ export const render = (
   }
   const txtNode = typeof current === "string" || typeof current === "number"
   // For prefixed names (svgA, atomTitle, …) the tag is the local name
-  const tag = prefixed[current.t] ? prefixed[current.t][0] : current.t
+  const [tag, tagNS] = namespaced.get(current.t) ?? [current.t]
   if (
     forceFull ||
     !currentNode ||
@@ -160,22 +158,7 @@ export const render = (
     if (txtNode) {
       currentNode = document.createTextNode(`${current}`)
     } else {
-      if (current.t === "svg") {
-        ns = "http://www.w3.org/2000/svg"
-      }
-      if (current.t === "math") {
-        ns = "http://www.w3.org/1998/Math/MathML"
-      }
-      if (current.t === "feed") {
-        ns = "http://www.w3.org/2005/Atom"
-      }
-      if (current.t === "urlset" || current.t === "sitemapindex") {
-        ns = "https://www.sitemaps.org/schemas/sitemap/0.9"
-      }
-      const prefixNs = prefixed[current.t]?.[1]
-      if (prefixNs) {
-        ns = prefixNs
-      }
+      ns = tagNS ?? ns
       // Keyed by (namespace, tag): the same local name is a different element across namespaces (a, script, style, …)
       const cachedNode =
         domCache[`${ns}:${current.t}`] || document.createElementNS(ns, tag)
@@ -286,17 +269,16 @@ export const render = (
       oldAttributes[key] = value
     }
   }
-  /** @type {string[]} */
-  const attrNames = el.getAttributeNames()
-  for (const key of attrNames.filter(
-    (e) => !Object.keys(attributes).includes(e),
-  )) {
-    el.removeAttribute(key)
+  const newKeys = new Set(Object.keys(attributes))
+  for (const key of el.getAttributeNames()) {
+    if (!newKeys.has(key)) {
+      el.removeAttribute(key)
+    }
   }
   // Keys omitted from the new attributes: detach listeners and clear the record so a later re-add is re-applied, not skipped as "unchanged"
   if (oldAttributes) {
     for (const key of Object.keys(oldAttributes)) {
-      if (Object.keys(attributes).includes(key)) {
+      if (newKeys.has(key)) {
         continue
       }
       const oldVal = oldAttributes[key]
@@ -321,7 +303,9 @@ export const render = (
   for (let i = 0; i < children.length; i++) {
     let forceFull = false
     if (children[i]?.c) {
-      const keyedNode = getKey(children[i].c[0]?.skruvKey)
+      // c[0] is the attributes object (if the child has any)
+      const attrs = children[i].c[0]
+      const keyedNode = getKey(attrs?.skruvKey)
       if (keyedNode) {
         if (keyedNode !== el.childNodes[i]) {
           if (keyedNode === el.childNodes[i + 1]) {
@@ -337,24 +321,18 @@ export const render = (
             el.appendChild(keyedNode)
           }
         }
-        // c[0] is the attributes object
-        forceFull = children[i].c[0].skruvKey !== oldKeys.get(el.childNodes[i])
-        if (!forceFull) {
-          const lastKeyCopy = keyCopies.get(el.childNodes[i])
-          if (lastKeyCopy) {
-            let noChange = true
-            // c[0] is the attributes object
-            for (const k in children[i].c[0].skruvKey) {
-              // c[0] is the attributes object
-              if (children[i].c[0].skruvKey[k] !== lastKeyCopy[k]) {
-                noChange = false
-              }
-            }
-            // c[0] is the attributes object
-            if (noChange && !children[i].c[0].skruvKeyForce) {
-              continue
-            }
-          }
+        // Same key object, unchanged contents since last render: skip it
+        forceFull = attrs.skruvKey !== oldKeys.get(el.childNodes[i])
+        const lastKeyCopy = keyCopies.get(el.childNodes[i])
+        if (
+          !forceFull &&
+          !attrs.skruvKeyForce &&
+          lastKeyCopy &&
+          Object.keys(attrs.skruvKey).every(
+            (k) => attrs.skruvKey[k] === lastKeyCopy[k],
+          )
+        ) {
+          continue
         }
       } else {
         forceFull = keyCopies.has(el.childNodes[i])
@@ -362,10 +340,12 @@ export const render = (
     }
     render(children[i], el.childNodes[i] ?? null, el, ns, forceFull)
   }
-  if (attributes.skruvKey) {
-    keyed.set(/** @type {object} */ (assertKey(attributes.skruvKey)), el)
-    oldKeys.set(el, attributes.skruvKey)
-    keyCopies.set(el, { ...attributes.skruvKey })
+  const key = attributes.skruvKey
+  if (key) {
+    getKey(key) // throws for primitive keys
+    keyed.set(key, el)
+    oldKeys.set(el, key)
+    keyCopies.set(el, { ...key })
   }
 }
 
