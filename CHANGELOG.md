@@ -38,6 +38,14 @@
   suspended, and several instances (e.g. two `style` elements) all update.
 - minidom: `checked`, `selected` and `muted` coerce to booleans like in a
   browser and reflect the attribute until set.
+- `skruv-bundle`: the CSS minification of `` css`…` `` templates finds them
+  with a scanner instead of a text search. Text that only looks like a tag (in
+  comments, strings, regular expressions, or names like `mycss`) is ignored,
+  templates with `${…}` are minified (the expressions are kept), and a
+  template that is not valid CSS is left as written with a warning. Before,
+  any of these stopped the minification of every template in the file.
+- `skruv-bundle`: imports of JSON and other non-JS files work (they were
+  parsed as TSX). JS files keep JSX support, as before.
 
 ## 0.8.0 (2026-11-29)
 
