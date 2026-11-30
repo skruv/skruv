@@ -3,6 +3,10 @@
 ## Workflow
 
 - `npm test` runs the tests (`node --test`; only files named `*.test.js` are picked up).
+- `npm run test-browser` loads every example in a headless Chrome
+  (`scripts/browser-check.js`, no dependencies; set `CHROME` if it is not
+  `google-chrome`, `chromium` or `chromium-browser` on the PATH) and checks it
+  renders, still responds, and logs no errors. CI runs it after `pre-release`.
 - `npm run typecheck` runs `tsc`. It emits `.d.ts` files next to the sources; run
   `npm run cleanup` first if it complains that it would overwrite input files.
 - `npm run lint` checks with Biome, `npm run lint-fix` applies fixes.
