@@ -157,11 +157,49 @@ test("focus is kept when the items around the focused one swap", () =>
   keyedFocus(["a", "b", "c", "d"], ["c", "b", "a", "d"], "b"))
 test("focus is kept when a keyed list is reversed around the focused item", () =>
   keyedFocus(["a", "b", "c", "d", "e"], ["e", "d", "c", "b", "a"], "c"))
-test(
-  "focus is kept when a keyed item is added right before the focused one",
-  () => keyedFocus(["a", "b", "c"], ["a", "z", "b", "c"], "b"),
-  { known: true },
-)
+test("focus is kept when a keyed item is added right before the focused one", () =>
+  keyedFocus(["a", "b", "c"], ["a", "z", "b", "c"], "b"))
+test("focus is kept when two keyed items are added right before the focused one", () =>
+  keyedFocus(["a", "b", "c"], ["a", "y", "z", "b", "c"], "b"))
+test("focus is kept in the last item when an item before it is removed", () =>
+  keyedFocus(["a", "b", "c"], ["a", "c"], "c"))
+test("focus is kept in the last item when every item before it is removed", () =>
+  keyedFocus(["a", "b", "c"], ["c"], "c"))
+test("focus is kept when items before it are both added and removed", () =>
+  keyedFocus(["a", "b", "c", "d"], ["a", "z", "d"], "d"))
+
+test("a keyed item that is removed while others move is gone from the page", () => {
+  /** @type {Record<string, string>} */
+  const wrong = {}
+  for (const [before, after] of [
+    ["abc", "ca"],
+    ["abcd", "da"],
+    ["bca", "ab"],
+  ]) {
+    /** @type {Record<string, { id: string }>} */
+    const keys = {}
+    /** @param {string} ids */
+    const view = (ids) =>
+      ol(
+        [...ids].map((id) => {
+          keys[id] ??= { id }
+          return li({ skruvKey: keys[id] }, id)
+        }),
+      )
+    const { el, wrapper } = mount("ol")
+    render(view(before), el, wrapper)
+    render(view(after), el, wrapper)
+    const shown = wrapper.textContent ?? ""
+    wrapper.remove()
+    if (shown !== after) {
+      wrong[`${before} → ${after}`] = shown
+    }
+  }
+  assert(
+    !Object.keys(wrong).length,
+    `wrong items shown: ${JSON.stringify(wrong)}`,
+  )
+})
 
 test("a nested state change re-renders a keyed item in place, keeping focus", async () => {
   reset()

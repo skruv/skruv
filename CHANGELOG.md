@@ -15,6 +15,15 @@
 
 ### Fixed
 
+- Keyed lists: an item removed while other items moved could stay on the
+  page (e.g. `[a, b, c]` → `[c, a]` showed `c a b`; 108 of the reorders of up
+  to four items were wrong, in 0.8 and 0.9.0 alike). Nodes left over are now
+  removed after every keyed node is in place.
+- Keyed lists: a node that only shifts because items before it are added or
+  removed is no longer taken out of the page and put back, which lost focus
+  (and the caret) in an input inside it and restarted iframes and CSS
+  animations. E.g. adding an item right before the one being edited, or
+  deleting an item above the last one.
 - minidom: `appendChild`, `insertBefore`, `removeChild` and `replaceChild`
   return a node like the DOM's (the inserted node, or the node taken out for
   `removeChild` and `replaceChild`). They returned `undefined`, so
