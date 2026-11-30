@@ -1,3 +1,4 @@
+// Experimental: not part of skruv's API and not published to npm. See README.md.
 import { fetchGenerator } from "./fetcher.js"
 
 /**

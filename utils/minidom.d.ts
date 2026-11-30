@@ -218,6 +218,7 @@ export declare class EventSource {
      */
     constructor(_url: URL | string, _init?: EventSourceInit);
     addEventListener(): void;
+    removeEventListener(): void;
     close(): void;
 }
 export declare const reset: () => void;

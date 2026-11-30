@@ -1,0 +1,8 @@
+# npm reads this instead of .gitignore when it exists: keep both in sync
+node_modules/
+*.gz
+*.br
+
+# Experimental modules are not published (see experimental/README.md)
+experimental/
+tests/experimental.test.*

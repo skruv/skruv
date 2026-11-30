@@ -657,6 +657,7 @@ export class EventSource {
   }
 
   addEventListener() {}
+  removeEventListener() {}
   close() {}
 }
 Object.assign(globalThis, { EventSource })

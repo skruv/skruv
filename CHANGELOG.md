@@ -4,6 +4,13 @@
 
 ### Breaking changes
 
+- **`channel`, `fetcher` and `router`** moved from `utils/generators/` to
+  `experimental/` and are no longer published to npm: they are experimental
+  (`fetcher` and `router` are written for a PostgREST backend). To keep using
+  them, copy them from the repository into your project.
+- **`combineGensSettled`** yields once every generator has yielded at least
+  once, whatever the value. Before, it waited until every value was truthy, so
+  a generator yielding `0`, `""` or `false` held it back.
 - **`skruv-ssr`, `skruv-ssr-dev` and `skruv-ssg`** render each page in a new
   `node:vm` context (through the new `utils/renderBundle.js`), so the app,
   skruv and the document are fresh for every request and nothing is shared
@@ -49,6 +56,26 @@
 
 ### Fixed
 
+- Generator helpers (`utils/generators/`):
+  - `fromCallback` dropped values that arrived while the consumer was busy
+    (three calls in a row yielded only the first); they are now queued. Its
+    `setup` also gets a `done` function, which ends the iteration (or, with
+    an error, throws it to the consumer after the queued values), and an
+    `AbortSignal` that aborts when the iteration ends. It may return a
+    cleanup function, called at the same time.
+  - `combineGens` and `combineGensSettled` never closed their sources, so a
+    removed component built on them kept its state subscriptions. Ending them
+    now closes every source, and they end once all sources have ended
+    (before, they never ended). A source that throws closes the others and
+    the error is thrown to the consumer (before, it was an unhandled
+    rejection).
+  - `fromCallback`, `combineGens`, `combineGensSettled`, `waitGen` and
+    `interval` end at once on `return()`: as async generators, they only
+    noticed it after their next value, so `untilAborted` over
+    `interval(2000)` took up to two seconds to end.
+  - `channel` (now in `experimental/`) removes its listener when the
+    iteration ends, and the last subscriber to a url closes its
+    `EventSource`.
 - A `skruvKey` object mutated in place could still be skipped and leave stale
   content with `syncify` when the list's previous result had skipped that
   item (e.g. after a `push`) and an ancestor re-rendered from that result
