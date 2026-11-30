@@ -333,3 +333,44 @@ isolated("key-syncify", () => {
     assert.strictEqual(lisAfter[1].textContent, "b")
   })
 })
+
+isolated("key mutated in place under syncify", () => {
+  const { html, head, body, main, ol, li, p } = elementFactory
+
+  test("a sibling generator rendering first does not make the key look unchanged", async () => {
+    const state = createState({ todos: [{ text: "a", done: false }] })
+    // footer comes first: its yield re-renders main, and with it the list's
+    // previous (cached) vnode, before the list generator yields
+    const footer = async function* () {
+      for await (const s of state) {
+        yield p(`${s.todos.filter((t) => !t.done).length} left`)
+      }
+    }
+    const list = async function* () {
+      for await (const s of state) {
+        yield ol(
+          s.todos.map((t) =>
+            li({ skruvKey: t, class: t.done ? "done" : "open" }, t.text),
+          ),
+        )
+      }
+    }
+    const dom = syncify(html(head(), body(main(footer, list))))
+    await hydrationPromise
+    render(dom)
+    await wait(0)
+    const [item] = findAll(document.documentElement, "li")
+    const todo = state.todos[0]
+    assert.ok(todo)
+    todo.done = true
+    await wait(0)
+    await wait(0)
+    const [after] = findAll(document.documentElement, "li")
+    assert.strictEqual(after, item)
+    assert.strictEqual(after?.getAttribute("class"), "done")
+    assert.strictEqual(
+      findAll(document.documentElement, "p")[0]?.textContent,
+      "0 left",
+    )
+  })
+})
