@@ -5,7 +5,7 @@ import addLoader from "../utils/generators/addLoader.js"
 import wait from "../utils/generators/waitPromise.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, reset, syncify } from "../utils/syncify.js"
-import isolated, { mini } from "./isolated.js"
+import isolated, { findAll, mini } from "./isolated.js"
 
 isolated("syncify", () => {
   const internalFunc1 = () => {}
@@ -292,5 +292,86 @@ isolated("loader-example", () => {
     main.childNodes[2].dispatchEvent(new Event("click"))
     await advance(t, 400)
     assert.match(sectionHTML(), /^<section><canvas/)
+  })
+})
+
+isolated("syncify-reused-components", () => {
+  const { html, head, body, main, div, p, footer } = elementFactory
+  const texts = () =>
+    findAll(document.documentElement, "p").map((el) => el.textContent)
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await wait(0)
+    }
+  }
+
+  test("a function component re-yielded by a parent generator is called again", async () => {
+    const state = createState({ count: 0 })
+    const Count = () => p(`count=${state.count}`)
+    const dom = syncify(
+      html(
+        head(),
+        body(
+          main(async function* () {
+            for await (const s of state) {
+              yield div(p(`parent=${s.count}`), Count)
+            }
+          }),
+        ),
+      ),
+    )
+    await hydrationPromise
+    render(dom)
+    await settle()
+    state.count = 5
+    await settle()
+    assert.deepStrictEqual(texts(), ["parent=5", "count=5"])
+  })
+
+  test("an async component keeps updating after its parent re-yields it", async () => {
+    reset()
+    const state = createState({ a: 0, b: 0 })
+    const B = async function* () {
+      for await (const b of state.getGenerator("b")) {
+        yield p(`b=${b}`)
+      }
+    }
+    const dom = syncify(
+      html(
+        head(),
+        body(
+          main(async function* () {
+            for await (const a of state.getGenerator("a")) {
+              yield div(p(`a=${a}`), B)
+            }
+          }),
+        ),
+      ),
+    )
+    await hydrationPromise
+    render(dom)
+    await settle()
+    state.a = 1
+    await settle()
+    state.b = 7
+    await settle()
+    assert.deepStrictEqual(texts(), ["a=1", "b=7"])
+  })
+
+  test("an async component used in two places updates both", async () => {
+    reset()
+    const state = createState({ n: 0 })
+    const N = async function* () {
+      for await (const n of state.getGenerator("n")) {
+        yield p(`n=${n}`)
+      }
+    }
+    const dom = syncify(html(head(), body(main(N), footer(N))))
+    await hydrationPromise
+    render(dom)
+    await settle()
+    state.n = 3
+    await settle()
+    assert.deepStrictEqual(texts(), ["n=3", "n=3"])
   })
 })
