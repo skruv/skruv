@@ -67,6 +67,12 @@ map the package's paths with an import map:
 
 ### Todo list (state, scoped CSS and syncify) — [source](./examples/todo/index.js)
 
+A whole app in one file. `createState` holds the list, and the `ol` is an
+async generator that yields new items whenever the list changes; the title
+and the heading follow the first todo through `getGenerator(0)`. Adding and
+removing todos only change the state, never call `render`. The page loads
+`index.js` as it is, with an import map for the `skruv` imports.
+
 {% include_relative examples/todo/index.md %}
 
 ### The same app with only the core — [source](./examples/todo-core/index.js)
@@ -78,14 +84,20 @@ A plain object as state and a `doRender()` call after each change, instead of
 
 ### Scoped CSS — [source](./examples/scopedcss/index.js)
 
+Two `css` templates, each returning a class. One styles the whole page
+through `:scope` on `<html>`; the other is put on the first `div`, so its `p`
+rule colours "Hello" but not "World!" in the second. See
+[Scoped CSS](#scoped-css-utilscssjs).
+
 {% include_relative examples/scopedcss/index.md %}
 
 ### JSX — [source](./examples/jsx/index.tsx)
 
-The one example with a build step: browsers cannot run JSX or TypeScript, so
-`index.tsx` is bundled to `index.min.js` with `skruv-bundle` (in this repo,
-`npm run build-jsx`), and the page loads that file. After changing
-`index.tsx`, rebuild before reloading. The other examples load their source
+A page written in JSX with a typed function component (`props.a` and
+`children`). It is the one example with a build step: browsers cannot run
+JSX or TypeScript, so `index.tsx` is bundled to `index.min.js` with
+`skruv-bundle` (in this repo, `npm run build-jsx`), and the page loads that
+file. After changing `index.tsx`, rebuild before reloading. The other examples load their source
 directly. See [JSX](#jsx) for the setup.
 
 {% include_relative examples/jsx/index.md %}
