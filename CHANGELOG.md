@@ -37,6 +37,10 @@
   content with `syncify` when the list's previous result had skipped that
   item (e.g. after a `push`) and an ancestor re-rendered from that result
   first. 0.9.0 fixed only the case where the item had been rendered.
+- State: plain objects and arrays made in another realm (an iframe, or JSON
+  from `fetch` during SSR, which runs in a `node:vm` context) are reactive.
+  They were stored as plain values, so changes inside them did not wake
+  loops; a Map or Set from another realm now gets its warning too.
 - `syncify`: a component with a stable identity that a parent generator
   yields again no longer keeps every earlier copy of the parent alive until
   it produces another result (forever for a promise or async function, or

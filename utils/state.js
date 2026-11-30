@@ -9,20 +9,49 @@
  */
 
 /**
+ * Whether `proto` is some realm's `Object.prototype`: the end of a prototype
+ * chain. Checked structurally, not against this realm's `Object`, so values
+ * from another realm (an iframe, or a vm context such as SSR, where `fetch`
+ * results come from the server's realm) count as plain too.
+ * @param {unknown} proto
+ */
+const isObjectPrototype = (proto) =>
+  proto !== null &&
+  typeof proto === "object" &&
+  Object.getPrototypeOf(proto) === null
+
+/**
  * Only plain objects and plain arrays are proxied; everything else (Date, Map,
- * class instances, ...) is stored as-is.
+ * class instances, null-prototype objects, ...) is stored as-is.
  *
  * @param {unknown} v
  * @returns {v is Dict}
  */
 const isPlainObject = (v) =>
-  typeof v === "object" && v !== null && v.constructor === Object
+  typeof v === "object" &&
+  v !== null &&
+  !Array.isArray(v) &&
+  isObjectPrototype(Object.getPrototypeOf(v))
 
 /**
+ * An array whose prototype is some realm's `Array.prototype` (not a subclass).
  * @param {unknown} v
  * @returns {v is unknown[]}
  */
-const isPlainArray = (v) => Array.isArray(v) && v.constructor === Array
+const isPlainArray = (v) => {
+  if (!Array.isArray(v)) return false
+  const proto = Object.getPrototypeOf(v)
+  return (
+    Array.isArray(proto) && // only an Array.prototype is itself an array
+    isObjectPrototype(Object.getPrototypeOf(proto))
+  )
+}
+
+/**
+ * The built-in kind of `v` (`Map`, `Set`, ...), from any realm.
+ * @param {object} v
+ */
+const builtinTag = (v) => Object.prototype.toString.call(v).slice(8, -1)
 
 /**
  * Every proxy created by this module, mapped to its own handler. Lets us tell
@@ -175,8 +204,8 @@ const checkReplace = (target, key, value) => {
 const nonReactiveKind = (v) => {
   if (typeof v !== "object" || v === null) return undefined
   if (Object.getPrototypeOf(v) === null) return "null-prototype object"
-  if (v instanceof Map) return "Map"
-  if (v instanceof Set) return "Set"
+  const tag = builtinTag(v)
+  if (tag === "Map" || tag === "Set") return tag
   const ctor = v.constructor
   if (
     typeof ctor === "function" &&
@@ -417,8 +446,9 @@ class Handler {
         return existing
       }
       const subProxy = new Handler()
-      // check arrays for objects or arrays
-      const children = value.map((child, key) => {
+      // check arrays for objects or arrays. Array.from, not value.map: map
+      // would build the copy with the value's own realm's Array
+      const children = Array.from(value, (child, key) => {
         const newValue = this.recurse(`${String(path)}[${key}]`, child)
         adopt(newValue, subProxy)
         return newValue
