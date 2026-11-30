@@ -160,6 +160,26 @@ const process = (value, result) => {
 }
 
 /**
+ * End an async source that failed. A failure marked `skruvSSRSkipped` (the
+ * SSR utilities do this for dynamic imports, which they do not run) means
+ * "no result on the server": its place stays empty and hydration does not
+ * wait for it. Any other failure is passed on.
+ * @param {object} value the async source
+ * @param {unknown} error
+ */
+const fail = (value, error) => {
+  finished.add(value)
+  placements.delete(value)
+  if (!isRecord(error) || error.skruvSSRSkipped !== true) {
+    throw error
+  }
+  waitingGens.delete(value)
+  if (hydrating && !waitingGens.size) {
+    hydrationResolve()
+  }
+}
+
+/**
  * Walk a new result of an async source in its latest place.
  * @param {object} value the async source
  * @param {unknown} result
@@ -238,7 +258,7 @@ const walk = (value, key, parent, cbparent, root) => {
         finished.add(value)
         placements.delete(value)
       }
-      hydrate()
+      hydrate().catch((error) => fail(value, error))
       return null
     }
     if (isPromiseSource(value)) {
@@ -255,7 +275,7 @@ const walk = (value, key, parent, cbparent, root) => {
         finished.add(value)
         placements.delete(value)
       }
-      hydrate()
+      hydrate().catch((error) => fail(value, error))
       return null
     }
     if (typeof value === "function") {

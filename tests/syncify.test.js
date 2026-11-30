@@ -465,3 +465,35 @@ isolated("syncify-async-function-components", () => {
     assert.ok(main(async () => li("x")))
   })
 })
+
+isolated("syncify-ssr-skipped-sources", () => {
+  const { html, head, body, main, div, p } = elementFactory
+
+  test("a source that fails with skruvSSRSkipped stays empty and does not block hydration", async () => {
+    const skipped = () =>
+      Object.assign(new Error("dynamic import of ./lazy.js is not run"), {
+        skruvSSRSkipped: true,
+      })
+    const Lazy = () => Promise.reject(skipped()).then(() => p("never"))
+    const LazyGen = async function* () {
+      yield p("first")
+      throw skipped()
+    }
+    const dom = syncify(
+      html(head(), body(main(p("before"), div(Lazy), div(LazyGen)))),
+    )
+    await hydrationPromise
+    render(dom)
+    await wait(0)
+    assert.deepStrictEqual(
+      findAll(document.documentElement, "div").map(
+        (el) => el.childNodes.length,
+      ),
+      [0, 1],
+    )
+    assert.deepStrictEqual(
+      findAll(document.documentElement, "p").map((el) => el.textContent),
+      ["before", "first"],
+    )
+  })
+})
