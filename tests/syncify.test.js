@@ -1,5 +1,7 @@
 import assert from "node:assert"
 import { test } from "node:test"
+import { setFlagsFromString } from "node:v8"
+import { runInNewContext } from "node:vm"
 import { elementFactory, render } from "../skruv.js"
 import addLoader from "../utils/generators/addLoader.js"
 import wait from "../utils/generators/waitPromise.js"
@@ -373,5 +375,68 @@ isolated("syncify-reused-components", () => {
     state.n = 3
     await settle()
     assert.deepStrictEqual(texts(), ["n=3", "n=3"])
+  })
+})
+
+isolated("syncify-reused-components-retention", () => {
+  const { html, head, body, main, div, p } = elementFactory
+  setFlagsFromString("--expose-gc")
+  const gc = /** @type {() => void} */ (runInNewContext("gc"))
+  /**
+   * Re-yield a parent (built by `parentOf`, around a reused component) many
+   * times, each yield with a fresh handler (kept by reference in that yield's
+   * copy), and count how many of those copies are still reachable afterwards.
+   * @param {(onclick: () => void, n: number) => ReturnType<typeof div>} parentOf
+   */
+  const retainedCopies = async (parentOf) => {
+    const state = createState({ n: 0 })
+    /** @type {WeakRef<() => void>[]} */
+    const refs = []
+    const parent = async function* () {
+      for await (const s of state) {
+        const handler = () => {}
+        refs.push(new WeakRef(handler))
+        yield parentOf(handler, s.n)
+      }
+    }
+    render(syncify(html(head(), body(main(parent)))))
+    await wait(0)
+    for (let i = 1; i <= 50; i++) {
+      state.n = i
+      await wait(0)
+    }
+    await wait(0)
+    gc()
+    await wait(0)
+    gc()
+    assert.strictEqual(
+      findAll(document.documentElement, "p")[0]?.textContent,
+      "n=50",
+    )
+    return refs.filter((ref) => ref.deref()).length
+  }
+
+  test("a resolved promise component does not keep old parent copies", async () => {
+    const Child = Promise.resolve(p("loaded"))
+    const retained = await retainedCopies((onclick, n) =>
+      div({ onclick }, p(`n=${n}`), Child),
+    )
+    assert.ok(retained <= 2, `${retained} of 51 parent copies retained`)
+    assert.ok(
+      findAll(document.documentElement, "p").some(
+        (el) => el.textContent === "loaded",
+      ),
+    )
+  })
+
+  test("an idle async generator component does not keep old parent copies", async () => {
+    const Child = async function* () {
+      yield p("ready")
+      await new Promise(() => {})
+    }
+    const retained = await retainedCopies((onclick, n) =>
+      div({ onclick }, p(`n=${n}`), Child),
+    )
+    assert.ok(retained <= 2, `${retained} of 51 parent copies retained`)
   })
 })

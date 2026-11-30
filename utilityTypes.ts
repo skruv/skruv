@@ -311,6 +311,8 @@ export type SkruvVnode<N, A, C> = {
   t: N
   c: [(A | C)?, ...C[]]
   r?: () => boolean
+  /** Whether `r` would still render, without rendering (set by `render`) */
+  alive?: () => boolean
 }
 /** @deprecated Use `SkruvVnode` */
 export type HTMLVnode<N, A, C> = SkruvVnode<N, A, C>

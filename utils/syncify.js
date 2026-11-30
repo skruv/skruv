@@ -23,6 +23,8 @@ let generatorResults = new WeakMap()
  * @type {WeakMap<object, Set<Placement>>}
  */
 let placements = new WeakMap()
+/** Async sources that will not produce another result. @type {WeakSet<object>} */
+let finished = new WeakSet()
 let hydrationResolve = () => {}
 export let hydrationPromise = new Promise((resolve) => {
   hydrationResolve = () => {
@@ -44,6 +46,7 @@ export const reset = () => {
   hydrating = true
   generatorResults = new WeakMap()
   placements = new WeakMap()
+  finished = new WeakSet()
   hydrationResolve = () => {}
   hydrationPromise = new Promise((resolve) => {
     hydrationResolve = () => {
@@ -98,6 +101,18 @@ const isUnfinished = (result) =>
  */
 const place = (value, placement) => {
   const places = placements.get(value) ?? new Set()
+  // Drop places whose vnode a newer one has replaced: they would only be
+  // dropped when the source yields again, which may be never
+  for (const old of places) {
+    const vnode =
+      /** @type {{ isSkruvDom?: boolean, alive?: () => boolean }} */ (
+        old.cbparent
+      )
+    // Plain containers can be a cbparent too; only vnodes have `alive`
+    if (vnode.isSkruvDom === true && vnode.alive?.() === false) {
+      places.delete(old)
+    }
+  }
   places.add(placement)
   placements.set(value, places)
 }
@@ -199,8 +214,9 @@ const walk = (value, key, parent, cbparent, root) => {
     generatorResults.has(value) &&
     !(walkingResult && isSyncFunction(value))
   ) {
-    // An async source that already runs: show its latest result here too
-    if (key && parent && cbparent) {
+    // An async source that already runs: show its latest result here too (a
+    // finished one writes nothing more, so there is no place to record)
+    if (key && parent && cbparent && !finished.has(value)) {
       place(value, { key, parent, cbparent })
     }
     return generatorResults.get(value)
@@ -219,6 +235,8 @@ const walk = (value, key, parent, cbparent, root) => {
             break
           }
         }
+        finished.add(value)
+        placements.delete(value)
       }
       hydrate()
       return null
@@ -234,6 +252,8 @@ const walk = (value, key, parent, cbparent, root) => {
           value,
           await (typeof value === "function" ? value() : value),
         )
+        finished.add(value)
+        placements.delete(value)
       }
       hydrate()
       return null

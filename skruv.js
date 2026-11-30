@@ -137,9 +137,10 @@ export const render = (
   const txtNode = typeof current === "string" || typeof current === "number"
   // Anything that is not text is a vnode. Typed by what render reads: the
   // element types in utilityTypes.ts are too deep to instantiate here.
-  const vnode = /** @type {{ t: string, c: unknown[], r?: () => boolean }} */ (
-    current
-  )
+  const vnode =
+    /** @type {{ t: string, c: unknown[], r?: () => boolean, alive?: () => boolean }} */ (
+      current
+    )
   if (
     !globalThis?.isSkruvSSR &&
     vnode.t?.toLowerCase() === "skruvtext" &&
@@ -208,6 +209,9 @@ export const render = (
       render(vnode, el, parentNode, ns)
       return true
     }
+    // Whether r would still render, without rendering: lets syncify drop
+    // places that a newer vnode has taken over before their source yields again
+    vnode.alive = () => owners.get(el) === vnode && rendered()
   }
   // This needs to come after the .r callback is registered since it should apply to child nodes, not the current node.
   if (vnode.t === "foreignObject") {
