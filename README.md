@@ -301,6 +301,22 @@ Set `jsxImportSource` in `tsconfig.json`:
   are fresh for every request, nothing is shared between concurrent requests,
   and the context is garbage collected afterwards (timers it left are
   cleared). An error in one render fails that request (500), not the server.
+- A render that has not finished after 10 seconds fails (a 500 from
+  `skruv-ssr`, an error from `skruv-ssg`) and its context is released.
+  Change it with `--render-timeout=<duration>` on any of the three commands,
+  e.g. `--render-timeout=30s` or `500ms`; `0` turns it off.
+- Each render's context has minidom's DOM plus the server's own `console`,
+  `fetch`, `Headers`, `Request`, `Response`, `URLSearchParams`, `TextEncoder`,
+  `TextDecoder`, `AbortController`, `AbortSignal`, timers, `queueMicrotask`,
+  `structuredClone`, `atob`, `btoa`, `crypto` and `performance`. Objects these
+  return belong to the server's realm, not the page's, so on the server they
+  fail checks against the page's own built-ins:
+  `(await res.json()).constructor === Object` and
+  `new TextEncoder().encode(s) instanceof Uint8Array` are `false`, and
+  `createState` keeps such an object as a plain, non-reactive value (changes
+  inside it do not wake loops). `res instanceof Response` works, because
+  `Response` is the server's too. Where it matters, copy the data into the
+  page's realm first, e.g. `JSON.parse(JSON.stringify(data))`.
 - The bundle must be self-contained (built with `skruv-bundle`) and must not
   use top-level await. These commands need `esbuild-wasm` (an optional peer
   dependency), which turns the bundle into a script once at startup.
@@ -311,8 +327,9 @@ Set `jsxImportSource` in `tsconfig.json`:
   `globalThis.isSkruvSSR` first. On the server such an import fails with an
   error that has `skruvSSRSkipped: true`, which `syncify` treats as "no
   result".
-- `utils/renderBundle.js` exports `compileBundle` and `renderBundle`, to
-  render a bundle from your own server.
+- `utils/renderBundle.js` exports `compileBundle` and
+  `renderBundle(bundle, url, { timeout })`, to render a bundle from your own
+  server.
 
 ### minidom (`utils/minidom.js`)
 

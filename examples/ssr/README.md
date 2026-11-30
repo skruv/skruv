@@ -134,6 +134,22 @@ fails that request with a 500, not the server.
   `hydrationPromise` does not wait for it; in the browser it loads after
   hydration. An async generator keeps what it yielded before the import. Code
   that awaits a dynamic import itself can check `globalThis.isSkruvSSR`.
+- **Render timeout:** a render that has not finished after 10 s (e.g. a
+  promise that never settles keeps `hydrationPromise` pending) fails, and its
+  context is released. `--render-timeout=<duration>` changes it (`500ms`,
+  `30s`, `2m`; `0` for none). The limit also stops a synchronous endless loop
+  while the bundle evaluates. Without a timeout, `skruv-ssg` on a page that
+  can never finish exits with Node's "unsettled top-level await" (code 13),
+  since nothing else is left to run.
+- **Globals come from the server's realm.** The context provides the server's
+  own `fetch`, `Response`, `TextEncoder`, `crypto`, timers and so on (see the
+  main README for the list). What they return is not from the page's realm:
+  `(await res.json()).constructor === Object` and
+  `new TextEncoder().encode(s) instanceof Uint8Array` are `false` on the
+  server, and `createState` treats such an object as a plain, non-reactive
+  value. `res instanceof Response` works. Copy data into the page's realm
+  (`JSON.parse(JSON.stringify(data))`) when it is stored in state and changed
+  during the render.
 - Verified: back-to-back and concurrent requests each render their own
   initial state and `location`, about 1–2 ms per request, with no memory
   retained per request after GC.

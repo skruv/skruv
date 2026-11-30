@@ -5,14 +5,20 @@
 import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
 
-import { compileBundle, renderBundle } from "./renderBundle.js"
+import {
+  compileBundle,
+  parseCommandLine,
+  renderBundle,
+} from "./renderBundle.js"
 
-const input = process.argv[2]
-
-if (!input) {
-  console.error("usage: skruv-ssr <bundle.js>  (port: $PORT, default 8000)")
-  process.exit(1)
-}
+const {
+  positionals: [input = ""],
+  renderTimeout,
+} = parseCommandLine(
+  process.argv.slice(2),
+  "skruv-ssr [--render-timeout=10s] <bundle.js>  (port: $PORT, default 8000)",
+  1,
+)
 // Compiled once; each request reuses the compiled code
 const bundle = await compileBundle(await readFile(input, "utf8"), input)
 
@@ -27,7 +33,9 @@ server.on("request", async (req, res) => {
     return
   }
   try {
-    const { body, status, headers } = await renderBundle(bundle, url)
+    const { body, status, headers } = await renderBundle(bundle, url, {
+      timeout: renderTimeout,
+    })
     res.statusCode = status
     for (const key in headers) {
       res.setHeader(key, headers[key])
