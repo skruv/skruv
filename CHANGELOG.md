@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-11-30)
+
+Migration checklist: [Upgrading from 0.8](./UPGRADING.md#upgrading-from-08).
+
+The deprecated `@skruv/jsx`, `@skruv/jsx-react` and `@skruv/liten` packages
+require skruv 0.8: remove them before upgrading, or npm refuses to install
+skruv 0.9 next to them.
 
 ### Breaking changes
 
@@ -40,9 +46,31 @@
   `"false"` is a real value (`aria-*`, `data-*`, `contenteditable`,
   `draggable`, `spellcheck`, `writingsuggestions`, `preserveAlpha`) still get
   the text `"false"`. Write `String(value)` to keep the old output.
+- **Scoped CSS (`utils/css.js`)** uses native CSS `@scope` instead of
+  rewriting selectors, so it no longer parses CSS and the bundled CSSOM
+  parser (`utils/cssom.js`) is removed. Requires Chrome/Edge 118, Safari 17.4
+  or Firefox 146. Class names are unchanged. Differences from the rewritten
+  selectors: selectors other than `:scope` no longer get the class's
+  specificity (`p` was `.skruv-css-scope-… p`), so a more specific global
+  rule now wins over them; between equally specific rules the closer scope
+  wins; and at-rules that cannot be nested (`@keyframes`,
+  `@font-face`, `@import`) are ignored inside a scoped stylesheet; put them in
+  a plain `style` element.
+- **`skruvAfterCreate`** runs once per element: the first time skruv renders
+  it (a new element, or one taken over from server-rendered HTML). It used to
+  run again whenever a render passed a different function, so an inline arrow
+  ran on every render.
+- **JSX children are type-checked** (TypeScript): an element's children must
+  be renderable (no plain objects or symbols); they were typed `any`. A
+  component that passes its `children` prop on to an element should type it
+  as `JSXChildren` (new export of `skruv/utilityTypes`). Children are not
+  checked against the element's content model.
 
 ### Added
 
+- `skruvExternalChildren: true`: another library owns the element's
+  children (e.g. one attached in `skruvAfterCreate`). skruv sets the
+  element's attributes but never adds, changes or removes its children.
 - Teardown: `skruvOnRemove: (element) => {}` is called after skruv removes
   the element or an ancestor of it. Async components (generator functions and
   async functions) get an `AbortSignal` that aborts as soon as the component
@@ -64,6 +92,14 @@
 - SSR: a render that has not finished after 10 seconds fails and releases its
   context; `--render-timeout=<duration>` (`500ms`, `30s`, `2m`, `0` for none)
   on `skruv-ssr`, `skruv-ssr-dev` and `skruv-ssg` changes it.
+- State: a console warning when assigning to a key replaces an object or
+  array that a `for await` loop still iterates over (directly or a value
+  inside it), e.g. `state.list = null`. That loop gets no more updates.
+
+### Changed
+
+- The optional `esbuild-wasm` peer dependency (used by `skruv-bundle`) is
+  `^0.28.2`.
 
 ### Fixed
 
@@ -88,17 +124,19 @@
     `interval` end at once on `return()`: as async generators, they only
     noticed it after their next value, so `untilAborted` over
     `interval(2000)` took up to two seconds to end.
-  - `channel` (now in `experimental/`) removes its listener when the
-    iteration ends, and the last subscriber to a url closes its
-    `EventSource`.
-- minidom: `getAttribute` returns `null` for a missing attribute, like a
-  browser (it returned `undefined`, and the value of an inherited member for
-  names such as `constructor`).
 - `syncify`: async components inside a list item that a new yield replaces,
   or inside a result no place could show, no longer keep running
   (an inline one was started again on every yield of the list, so a list of
   52 items had 1,377 running after 50 pushes) or keep that copy in memory
   (a module-level one).
+- `syncify`: a component with a stable identity that a parent generator
+  yields again no longer keeps every earlier copy of the parent alive until
+  it produces another result (forever for a promise or async function, or
+  for an async generator that has finished or is idle).
+- `syncify`: a component with a stable identity (e.g. a module-level function
+  or async generator function) that a parent generator yields again no longer
+  freezes. Function components are called again, and an async component
+  updates every place it is used.
 - An attributes object made in another realm (an iframe, or JSON fetched
   during SSR, which runs in a `node:vm` context) is used as the element's
   attributes; it was taken for a child, and rendering failed.
@@ -106,71 +144,12 @@
   from `fetch` during SSR, which runs in a `node:vm` context) are reactive.
   They were stored as plain values, so changes inside them did not wake
   loops; a Map or Set from another realm now gets its warning too.
-- `syncify`: a component with a stable identity that a parent generator
-  yields again no longer keeps every earlier copy of the parent alive until
-  it produces another result (forever for a promise or async function, or
-  for an async generator that has finished or is idle).
 - Types: an async function (or any function returning a promise) is accepted
   as a child, as it already was at runtime and in JSX, and any thenable is
   accepted where a `Promise` was required. What it resolves to is still
   checked against the element's content model.
-
-## 0.9.0 (2026-11-30)
-
-### Breaking changes
-
-- **Scoped CSS (`utils/css.js`)** uses native CSS `@scope` instead of
-  rewriting selectors, so it no longer parses CSS and the bundled CSSOM
-  parser (`utils/cssom.js`) is removed. Requires Chrome/Edge 118, Safari 17.4
-  or Firefox 146. Class names are unchanged. Differences from the rewritten
-  selectors: selectors other than `:scope` no longer get the class's
-  specificity (`p` was `.skruv-css-scope-… p`), so a more specific global
-  rule now wins over them; between equally specific rules the closer scope
-  wins; and at-rules that cannot be nested (`@keyframes`,
-  `@font-face`, `@import`) are ignored inside a scoped stylesheet; put them in
-  a plain `style` element.
-- **`skruvAfterCreate`** runs once per element: the first time skruv renders
-  it (a new element, or one taken over from server-rendered HTML). It used to
-  run again whenever a render passed a different function, so an inline arrow
-  ran on every render.
-- **JSX children are type-checked** (TypeScript): an element's children must
-  be renderable (no plain objects or symbols); they were typed `any`. A
-  component that passes its `children` prop on to an element should type it
-  as `JSXChildren` (new export of `skruv/utilityTypes`). Children are not
-  checked against the element's content model.
-- **Fetcher types** (`utils/generators/fetcher.js`): `JSONValue` includes
-  `null` and no longer allows `any` inside objects and arrays, and
-  `fetchSingle` resolves to `FetchResult | undefined`.
-
-### Added
-
-- State: a console warning when assigning to a key replaces an object or
-  array that a `for await` loop still iterates over (directly or a value
-  inside it), e.g. `state.list = null`. That loop gets no more updates.
-
-### Changed
-
-- The optional `esbuild-wasm` peer dependency (used by `skruv-bundle`) is
-  `^0.28.2`.
-
-### Fixed
-
-- A `skruvKey` object mutated in place could be skipped and leave stale
-  content with `syncify`, when an ancestor re-rendered from an older result
-  first (e.g. a sibling generator yielding before the list).
-- `syncify`: a component with a stable identity (e.g. a module-level function
-  or async generator function) that a parent generator yields again no longer
-  freezes. Function components are called again, and an async component
-  updates every place it is used.
 - `cssTextGenerator` no longer loses a stylesheet registered while it is
   suspended, and several instances (e.g. two `style` elements) all update.
-- minidom: `checked`, `selected` and `muted` coerce to booleans like in a
-  browser and reflect the attribute until set.
-- minidom: `contains()` and `isConnected` follow the tree (`contains` always
-  returned `true`), so during SSR an async component stops when an ancestor,
-  not just its parent, is removed.
-- `fetchGenerator`: an update event that arrives before the first request no
-  longer fetches `undefined`.
 - `skruv-bundle`: the CSS minification of `` css`…` `` templates finds them
   with a scanner instead of a text search. Text that only looks like a tag (in
   comments, strings, regular expressions, or names like `mycss`) is ignored,
@@ -179,10 +158,24 @@
   any of these stopped the minification of every template in the file.
 - `skruv-bundle`: imports of JSON and other non-JS files work (they were
   parsed as TSX). JS files keep JSX support, as before.
+- minidom: `getAttribute` returns `null` for a missing attribute, like a
+  browser (it returned `undefined`, and the value of an inherited member for
+  names such as `constructor`).
+- minidom: `checked`, `selected` and `muted` coerce to booleans like in a
+  browser and reflect the attribute until set.
+- minidom: `contains()` and `isConnected` follow the tree (`contains` always
+  returned `true`), so during SSR an async component stops when an ancestor,
+  not just its parent, is removed.
+- minidom: `location.assign()` and `location.replace()` threw ("Class
+  constructor Location cannot be invoked without 'new'"), so an app that
+  navigated with them failed during SSR. They navigate in place, resolving
+  relative URLs like a browser.
+- minidom: `insertBefore(node, null)` inserted the node before the last
+  child; like the DOM, it now appends.
 
 ## 0.8.0 (2026-11-29)
 
-Migration checklist: [Upgrading from 0.7](./README.md#upgrading-from-07) in the README.
+Migration checklist: [Upgrading from 0.7](./UPGRADING.md#upgrading-from-07).
 
 `@skruv/jsx`, `@skruv/jsx-react` and `@skruv/liten` were released as 0.8.0 at the
 same time: deprecated packages that re-export skruv's `skruv/jsx-runtime`,

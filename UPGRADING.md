@@ -1,0 +1,131 @@
+# Upgrading skruv
+
+What to change when moving to a new version of skruv, newest first. For every
+change, see [CHANGELOG.md](./CHANGELOG.md).
+
+## Upgrading from 0.8
+
+[CHANGELOG.md](./CHANGELOG.md) lists every change in 0.9.0. The ones that can
+need code changes, most common first:
+
+- **Remove `@skruv/jsx`, `@skruv/jsx-react` and `@skruv/liten` first.** These
+  deprecated packages require skruv 0.8, so npm refuses to install skruv 0.9
+  next to them (`ERESOLVE`). Use `"jsxImportSource": "skruv"` (or
+  `"skruv/react"`) and `skruv/liten` instead; see
+  [Upgrading from 0.7](#upgrading-from-07).
+- **A key no longer skips a node.** A keyed node used to be skipped when its
+  key was the same object with unchanged fields; now its attributes and
+  children are always diffed, so it never shows stale content.
+  - `skruvKeyForce` has no effect any more; remove it.
+  - Fields that were added to a key only so its node would update can go.
+  - Content another library added to a keyed element (e.g. in
+    `skruvAfterCreate`) used to survive because the node was skipped. It is
+    now removed on the next render unless the element has
+    `skruvExternalChildren: true`.
+- **`null` and `false` remove an attribute.** `class: active && "active"` now
+  works (it wrote `class="false"`). For the text `"null"` or `"false"`, write
+  `String(value)`. Attributes where `"false"` is a real value (`aria-*`,
+  `data-*`, `contenteditable`, `draggable`, `spellcheck`,
+  `writingsuggestions`, `preserveAlpha`) still get the text `"false"`.
+- **Scoped CSS uses native `@scope`.**
+  - It needs Chrome/Edge 118, Safari 17.4 or Firefox 146.
+  - Selectors other than `:scope` no longer get the scope class's specificity,
+    so a more specific global rule now wins over them.
+  - Move `@keyframes`, `@font-face` and `@import` into a plain `style` element.
+  - `utils/cssom.js` is removed. Class names are unchanged, and `css.js` no
+    longer needs minidom to load in Node.
+- **`skruvAfterCreate` runs once per element.** Code that relied on it running
+  again on re-renders belongs in the render or the state logic.
+- **SSR (`skruv-ssr`, `skruv-ssr-dev`, `skruv-ssg`)** renders each request in
+  a fresh `node:vm` context:
+  - The bundle must be self-contained (built with `skruv-bundle`) and must not
+    use top-level await. All three commands need `esbuild-wasm`.
+  - `examples/ssr/server-vm.js` is removed; use `skruv-ssr`, or
+    `renderBundle` from `utils/renderBundle.js` in your own server.
+  - Dynamic imports are not run on the server: a lazy part is left empty and
+    loads in the browser. Code that awaits one itself can check
+    `globalThis.isSkruvSSR`.
+  - Objects from the server's `fetch`, `TextEncoder` and other host APIs fail
+    identity checks against the page's built-ins
+    (`(await res.json()).constructor === Object` is `false`). Copy them first
+    (`JSON.parse(JSON.stringify(data))`) where your code checks identity.
+- **Generator helpers (`utils/generators/`):**
+  - `combineGensSettled` yields once every generator has yielded, whatever the
+    value; it used to wait until every value was truthy.
+  - `combineGens` and `combineGensSettled` end once all their sources have
+    ended, so a `for await` loop over them now finishes instead of waiting
+    forever. An error from a source is thrown to the loop (it was an
+    unhandled rejection).
+  - `channel`, `fetcher` and `router` are no longer published. They are in
+    the repository's [`experimental/`](./experimental/README.md) folder; copy
+    them into your project to keep using them.
+- **Tests with minidom:**
+  - `checked`, `selected` and `muted` coerce to booleans.
+  - `getAttribute` returns `null` for a missing attribute (it returned
+    `undefined`).
+- **TypeScript:** JSX children are type-checked. A component that passes its
+  `children` prop on to an element should type it as `JSXChildren` (from
+  `skruv/utilityTypes`).
+
+Workarounds you can remove:
+
+- **`cond ? "x" : undefined` for attributes.** `cond && "x"` works now.
+- **Cleanup at a component's next update.** Async components get an
+  `AbortSignal` that aborts as soon as they are removed; iterate state with
+  `untilAborted(state, signal)`, and use `skruvOnRemove` for elements. See
+  [Component lifecycle](./README.md#component-lifecycle).
+
+## Upgrading from 0.7
+
+Make the changes below, then the ones in
+[Upgrading from 0.8](#upgrading-from-08). [CHANGELOG.md](./CHANGELOG.md) lists
+every change and the release it shipped in. The ones from 0.8.0 that can need
+code changes, most common first:
+
+- **Boolean attributes take booleans.** `false` removes the attribute and
+  `true` writes it, but any other value turns it on, so `checked: "true"` and
+  `checked: "false"` are now both checked. Write `checked: todo.done`, not
+  `checked: todo.done ? "true" : undefined`. Attributes where `"false"` is a
+  real value (`aria-*`, `data-*`, `draggable`, `spellcheck`) still get the
+  text `"false"`.
+- **`0` and `""` render as text.** `count && span(count)` now shows `0` when
+  `count` is `0`; write `count > 0 && span(count)`.
+- **Assigning an array updates it in place, like objects.** A reference to the
+  old array (`const old = state.list; state.list = [9]`) now shows the new
+  contents; read `state.list.toJSON` first if you need a snapshot.
+- **Array items keep their identity.** A reference to an item follows it
+  through `splice`, `sort` and `reverse` (it used to show whatever moved into
+  its slot). Assigning a value from another part of the state copies it.
+- **JSX:** set `"jsxImportSource": "skruv"` (was `@skruv/jsx`) or
+  `"skruv/react"` (was `@skruv/jsx-react`) and remove those packages. With
+  `skruv/react`:
+  - `onChange` listens for `input`, as in React.
+  - camelCase SVG attributes (`viewBox`) are kept as written.
+  - `class`, `for` and `onclick` are type errors.
+- **liten:** `import { e, r } from "skruv/liten"` instead of `@skruv/liten`.
+- **Event handlers are compared by function identity** (0.7 compared their
+  source text). An inline handler now sees the current values on every render,
+  and a handler whose key is dropped is removed.
+- **Tests and SSR with minidom:**
+  - `FormData` and form `reset()` follow browser rules: unchecked boxes are
+    left out, a checkbox without a value submits `"on"`, and `"false"` no
+    longer means unchecked.
+  - `dispatchEvent` passes the event itself (with `target` and
+    `currentTarget`).
+  - Assertions written against the old behaviour need updating.
+- **TypeScript:**
+  - `checked` and `selected` accept only booleans, and `loop` no longer
+    accepts numbers.
+  - `syncify` returns `Syncified<T>`.
+  - Handlers' `e.currentTarget` is the DOM element type.
+  - Assign objects and arrays in state with `setState(state, key, value)`.
+
+Workarounds you can remove:
+
+- **Positional lists under `syncify`.** Object `skruvKey`s now work there; a
+  `createState` item makes a good key.
+- **Walking a form's children in minidom tests.** Use `new FormData(form)` and
+  `form.reset()`, as in the browser.
+- **Long import maps.** `"skruv/utils/": "./node_modules/skruv/utils/"` covers
+  every utility (see [Quick start](./README.md#quick-start)), and Node resolves the same
+  `skruv/...` imports through the package's `exports` map.
