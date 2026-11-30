@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-11-30)
 
 ### Breaking changes
 
@@ -18,12 +18,25 @@
   it (a new element, or one taken over from server-rendered HTML). It used to
   run again whenever a render passed a different function, so an inline arrow
   ran on every render.
+- **JSX children are type-checked** (TypeScript): an element's children must
+  be renderable (no plain objects or symbols); they were typed `any`. A
+  component that passes its `children` prop on to an element should type it
+  as `JSXChildren` (new export of `skruv/utilityTypes`). Children are not
+  checked against the element's content model.
+- **Fetcher types** (`utils/generators/fetcher.js`): `JSONValue` includes
+  `null` and no longer allows `any` inside objects and arrays, and
+  `fetchSingle` resolves to `FetchResult | undefined`.
 
 ### Added
 
 - State: a console warning when assigning to a key replaces an object or
   array that a `for await` loop still iterates over (directly or a value
   inside it), e.g. `state.list = null`. That loop gets no more updates.
+
+### Changed
+
+- The optional `esbuild-wasm` peer dependency (used by `skruv-bundle`) is
+  `^0.28.2`.
 
 ### Fixed
 
@@ -38,6 +51,11 @@
   suspended, and several instances (e.g. two `style` elements) all update.
 - minidom: `checked`, `selected` and `muted` coerce to booleans like in a
   browser and reflect the attribute until set.
+- minidom: `contains()` and `isConnected` follow the tree (`contains` always
+  returned `true`), so during SSR an async component stops when an ancestor,
+  not just its parent, is removed.
+- `fetchGenerator`: an update event that arrives before the first request no
+  longer fetches `undefined`.
 - `skruv-bundle`: the CSS minification of `` css`…` `` templates finds them
   with a scanner instead of a text search. Text that only looks like a tag (in
   comments, strings, regular expressions, or names like `mycss`) is ignored,
