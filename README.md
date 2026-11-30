@@ -165,7 +165,15 @@ argument is a plain object it holds the attributes; everything else is a child.
     children (e.g. one attached with `skruvAfterCreate`). skruv still sets the
     element's attributes but never adds, changes or removes its children, and
     ignores children given in the tree. Without it, children skruv did not
-    render are removed on the next render.
+    render are removed on the next render. To show skruv content next to
+    the library's, give the library an element of its own:
+
+    ```js
+    div(
+      span(state.label), // skruv's content, updated on every render
+      div({ skruvExternalChildren: true, skruvAfterCreate: mountChart }),
+    )
+    ```
   - `skruvOnRemove: (element) => {}`: called (in a microtask) after skruv
     removes the element or an ancestor of it, for example to detach that
     library. See [Component lifecycle](#component-lifecycle).
@@ -207,7 +215,10 @@ ol(rows.map((row) => li({ skruvKey: row, skruvRenderOnce: true }, row.label)))
   server-rendered HTML.
 - After that, a parent's render leaves the element, its attributes and its
   children as they are, so nothing in it is diffed. Its own async children
-  still update it, and a keyed element still moves.
+  still update it, and a keyed element still moves. When one of them yields,
+  the element is diffed like any other, which removes children another
+  library added to it; give that library its own element with
+  `skruvExternalChildren` (see [Attributes](#attributes)).
 - To show new content, give it a new element: a new key (e.g. a new object
   for a changed row), or leave the flag off while it can change. Event
   handlers keep the functions from the first render, so read live state in
