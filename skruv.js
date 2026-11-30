@@ -314,8 +314,14 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
   /** @type {Record<string, unknown>} */
   let attributes = {}
   let oldAttributes = attributesMap.get(el)
-  if (children[0]?.constructor === Object && !children[0]?.isSkruvDom) {
-    attributes = /** @type {Record<string, unknown>} */ (children[0])
+  // A plain object first is the attributes: its prototype is some realm's
+  // Object.prototype (one whose own prototype is null), so an object made in
+  // another realm (an iframe, or JSON fetched during SSR) counts too
+  // (text and booleans have prototypes whose own prototype is not null)
+  const first = children[0]
+  const proto = first && Object.getPrototypeOf(first)
+  if (proto && !Object.getPrototypeOf(proto) && !first.isSkruvDom) {
+    attributes = /** @type {Record<string, unknown>} */ (first)
     children = children.slice(1)
     if (!oldAttributes) {
       oldAttributes = {}

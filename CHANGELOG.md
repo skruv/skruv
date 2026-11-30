@@ -55,6 +55,9 @@
   (an inline one was started again on every yield of the list, so a list of
   52 items had 1,377 running after 50 pushes) or keep that copy in memory
   (a module-level one).
+- An attributes object made in another realm (an iframe, or JSON fetched
+  during SSR, which runs in a `node:vm` context) is used as the element's
+  attributes; it was taken for a child, and rendering failed.
 - State: plain objects and arrays made in another realm (an iframe, or JSON
   from `fetch` during SSR, which runs in a `node:vm` context) are reactive.
   They were stored as plain values, so changes inside them did not wake

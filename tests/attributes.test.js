@@ -2,6 +2,7 @@ import "../utils/minidom.js"
 import assert from "node:assert"
 import { readFile } from "node:fs/promises"
 import { test } from "node:test"
+import { runInNewContext } from "node:vm"
 import { elementFactory, render } from "../skruv.js"
 import isolated, { findAll, mini } from "./isolated.js"
 
@@ -202,5 +203,27 @@ isolated("listener-rebind", () => {
     const after = $$("button")[0]
     assert.strictEqual(after, before)
     assert.strictEqual(after.eventListeners.click.length, 1)
+  })
+})
+
+isolated("attributes-other-realms", () => {
+  const { html, body, div, ul } = elementFactory
+
+  test("an attributes object made in another realm is used as attributes", () => {
+    // e.g. JSON fetched during SSR (the server's realm) or from an iframe
+    const attrs = runInNewContext('({ id: "x", class: "y", "data-n": 1 })')
+    assert.notStrictEqual(attrs.constructor, Object) // really from another realm
+    render(html(body(div(attrs, "text"))))
+    const [el] = findAll(document.documentElement, "div")
+    assert.strictEqual(el?.getAttribute("id"), "x")
+    assert.strictEqual(el?.getAttribute("class"), "y")
+    assert.strictEqual(el?.getAttribute("data-n"), "1")
+    assert.strictEqual(el?.textContent, "text")
+  })
+
+  test("an array of children is still flattened, not taken as attributes", () => {
+    // an array of children is flattened, not taken as attributes
+    render(html(body(ul([elementFactory.li("a"), elementFactory.li("b")]))))
+    assert.strictEqual(findAll(document.documentElement, "li").length, 2)
   })
 })
