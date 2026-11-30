@@ -216,6 +216,11 @@ There is no mount/unmount API.
 - A function component that was stopped starts again, with a new signal,
   when an enclosing async source yields it again (e.g. a module-level
   component that is hidden and shown again).
+- An inline component in a keyed list item is a new one on every yield of
+  the list. When the item is skipped as unchanged, the new one is stopped at
+  once and the one on screen keeps running, but it was still started. In
+  long lists, use a module-level component (`li({ skruvKey: t }, Badge)`),
+  which is only started once.
 - JSX calls function components itself, with their props as the first
   argument, so `<Clock />` gets props, not a signal. The generator it returns
   is closed with `return()` and stops at its next update. To get a signal,

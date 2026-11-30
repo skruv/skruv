@@ -193,6 +193,29 @@ const release = (vnode) => {
 }
 
 /**
+ * A copy that render threw away without rendering it (a keyed item skipped as
+ * unchanged, or a result no place could show): release it and every vnode in
+ * it that never rendered, so the async sources started for it stop and their
+ * places do not keep it alive. Vnodes that rendered (render sets `alive`) are
+ * live content shared with the page, e.g. a cached result; they are left as
+ * they are, and so is everything below them.
+ * @param {unknown} value
+ */
+const discard = (value) => {
+  if (Array.isArray(value)) {
+    for (const child of value) {
+      discard(child)
+    }
+    return
+  }
+  if (!isRecord(value) || value.isSkruvDom !== true || value.alive) {
+    return
+  }
+  release(value)
+  discard(value.c)
+}
+
+/**
  * Start a run of an async source at a place, with a new controller.
  * @param {object} value the async source
  * @param {Placement} placement
@@ -249,6 +272,10 @@ const process = (value, result) => {
     if (placement.cbparent.r && !placement.cbparent.r()) {
       places.delete(placement)
     }
+  }
+  if (!places.size) {
+    // no place showed it: what was started for it can stop
+    discard(result)
   }
   return places.size > 0
 }
@@ -422,9 +449,11 @@ const walk = (value, key, parent, cbparent, root) => {
         }
         return true
       }
-      // render calls this when the vnode no longer renders anything
+      // render calls these when the vnode no longer renders anything, or
+      // when it throws the vnode away without rendering it
       const vnode = newVal
       newVal.released = () => release(vnode)
+      newVal.discarded = () => discard(vnode)
     } else if (cbparent?.r) {
       cb = cbparent
     }

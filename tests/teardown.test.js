@@ -1,6 +1,8 @@
 import "../utils/minidom.js"
 import assert from "node:assert"
 import { test } from "node:test"
+import { setFlagsFromString } from "node:v8"
+import { runInNewContext } from "node:vm"
 import { elementFactory, render } from "../skruv.js"
 import untilAborted from "../utils/generators/untilAborted.js"
 import wait from "../utils/generators/waitPromise.js"
@@ -283,6 +285,133 @@ isolated("teardown during hydration", () => {
       wait(50).then(() => false),
     ])
     assert.strictEqual(resolved, true)
+  })
+})
+
+isolated("teardown of skipped keyed items", () => {
+  const { html, head, body, main, ul, li, p, span } = elementFactory
+
+  test("inline components in keyed items skipped as unchanged are stopped", async () => {
+    const state = createState({ todos: [{ text: "a" }, { text: "b" }] })
+    let running = 0
+    const badge = () =>
+      async function* (/** @type {AbortSignal} */ signal) {
+        running++
+        try {
+          yield span("live")
+          await new Promise((resolve) =>
+            signal.addEventListener("abort", resolve),
+          )
+        } finally {
+          running--
+        }
+      }
+    const list = async function* () {
+      for await (const s of state) {
+        yield ul(s.todos.map((t) => li({ skruvKey: t }, t.text, badge())))
+      }
+    }
+    render(syncify(html(head(), body(main(list)))))
+    await settle()
+    for (let i = 0; i < 10; i++) {
+      state.todos.push({ text: `x${i}` })
+      await settle()
+    }
+    // one live badge per item; before, every list yield started one per item
+    assert.strictEqual(running, state.todos.length)
+    assert.strictEqual(
+      findAll(document.documentElement, "span").length,
+      state.todos.length,
+    )
+  })
+
+  test("a stable component in skipped keyed items does not keep their copies alive", async () => {
+    setFlagsFromString("--expose-gc")
+    const gc = /** @type {() => void} */ (runInNewContext("gc"))
+    const state = createState({
+      todos: [{ text: "a" }, { text: "b" }, { text: "c" }],
+      n: 0,
+    })
+    const Badge = async function* (/** @type {AbortSignal} */ signal) {
+      yield span("live")
+      await new Promise((resolve) => signal.addEventListener("abort", resolve))
+    }
+    /** @type {WeakRef<() => void>[]} */
+    const refs = []
+    const list = async function* () {
+      for await (const s of state) {
+        yield [
+          ul(
+            s.todos.map((t) => {
+              // a handler per yield, kept by reference in that yield's copy
+              const onclick = () => {}
+              refs.push(new WeakRef(onclick))
+              return li({ skruvKey: t, onclick }, t.text, Badge)
+            }),
+          ),
+          p(`n=${s.n}`),
+        ]
+      }
+    }
+    render(syncify(html(head(), body(main(list)))))
+    await settle()
+    for (let i = 1; i <= 30; i++) {
+      state.n = i
+      await settle()
+    }
+    gc()
+    await settle()
+    gc()
+    const retained = refs.filter((ref) => ref.deref()).length
+    // the rendered copies (3 items) plus at most one yield in flight
+    assert.ok(
+      retained <= 6,
+      `${retained} of ${refs.length} item copies retained`,
+    )
+  })
+
+  test("a keyed item re-rendered from a cached result keeps its component", async () => {
+    const state = createState({ todos: [{ text: "a", done: false }] })
+    /** @type {AbortSignal[]} */
+    const signals = []
+    const badge = () =>
+      async function* (/** @type {AbortSignal} */ signal) {
+        signals.push(signal)
+        yield span("live")
+        await new Promise((resolve) =>
+          signal.addEventListener("abort", resolve),
+        )
+      }
+    // the footer yields first and re-renders main from the list's cached result
+    const footer = async function* () {
+      for await (const s of state) {
+        yield p(`${s.todos.filter((t) => !t.done).length} left`)
+      }
+    }
+    const list = async function* () {
+      for await (const s of state) {
+        yield ul(
+          s.todos.map((t) =>
+            li(
+              { skruvKey: t, class: t.done ? "done" : "open" },
+              t.text,
+              badge(),
+            ),
+          ),
+        )
+      }
+    }
+    render(syncify(html(head(), body(main(footer, list)))))
+    await settle()
+    const todo = state.todos[0]
+    assert.ok(todo)
+    todo.done = true
+    await settle()
+    const [item] = findAll(document.documentElement, "li")
+    assert.strictEqual(item?.getAttribute("class"), "done")
+    assert.strictEqual(findAll(document.documentElement, "span").length, 1)
+    // the component of the item on screen is still running
+    assert.strictEqual(signals.filter((s) => !s.aborted).length, 1)
   })
 })
 

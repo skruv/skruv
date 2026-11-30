@@ -50,6 +50,11 @@
 - minidom: `getAttribute` returns `null` for a missing attribute, like a
   browser (it returned `undefined`, and the value of an inherited member for
   names such as `constructor`).
+- `syncify`: async components inside a keyed item that is skipped as
+  unchanged, or inside a result no place could show, no longer keep running
+  (an inline one was started again on every yield of the list, so a list of
+  52 items had 1,377 running after 50 pushes) or keep that copy in memory
+  (a module-level one).
 - State: plain objects and arrays made in another realm (an iframe, or JSON
   from `fetch` during SSR, which runs in a `node:vm` context) are reactive.
   They were stored as plain values, so changes inside them did not wake
