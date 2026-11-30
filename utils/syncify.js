@@ -7,10 +7,22 @@
  * A syncified object or array that async results are written into by key.
  * @typedef {Record<string, unknown>} Container
  */
+/**
+ * Where an async source's results go: `parent[key]`, re-rendered through
+ * `cbparent`.
+ * @typedef {{ key: string, parent: Container, cbparent: Rerenderable }} Placement
+ */
 
 let hydrating = true
 /** Async source -> its latest syncified result (`null` until it resolves). @type {WeakMap<object, unknown>} */
 let generatorResults = new WeakMap()
+/**
+ * Async source -> every place it is used. A source that appears again (the
+ * same generator function re-yielded by a parent, or used twice) keeps
+ * running once and updates each place; places whose element is gone drop out.
+ * @type {WeakMap<object, Set<Placement>>}
+ */
+let placements = new WeakMap()
 let hydrationResolve = () => {}
 export let hydrationPromise = new Promise((resolve) => {
   hydrationResolve = () => {
@@ -19,12 +31,19 @@ export let hydrationPromise = new Promise((resolve) => {
     resolve("")
   }
 })
+/**
+ * True while walking a new result of an async source: function children in it
+ * are called again instead of reusing their cached result, because the result
+ * was rebuilt for new state.
+ */
+let walkingResult = false
 /** Async sources that have not produced their first result during hydration. @type {Set<object>} */
 let waitingGens = new Set()
 
 export const reset = () => {
   hydrating = true
   generatorResults = new WeakMap()
+  placements = new WeakMap()
   hydrationResolve = () => {}
   hydrationPromise = new Promise((resolve) => {
     hydrationResolve = () => {
@@ -73,15 +92,38 @@ const isUnfinished = (result) =>
   result.c[0].skruvFinished === false
 
 /**
- * Store a new result for an async source and re-render through `cbparent`.
+ * Record that an async source is used at `parent[key]`.
  * @param {object} value the async source
- * @param {string} key
- * @param {Container} parent
- * @param {Rerenderable} cbparent
- * @param {unknown} result
- * @returns {boolean} false once the target is gone, to stop the source
+ * @param {Placement} placement
  */
-const process = (value, key, parent, cbparent, result) => {
+const place = (value, placement) => {
+  const places = placements.get(value) ?? new Set()
+  places.add(placement)
+  placements.set(value, places)
+}
+
+/**
+ * The most recent place an async source was used (nested async parts of its
+ * results re-render through it).
+ * @param {object} value the async source
+ * @returns {Placement | undefined}
+ */
+const latestPlacement = (value) => {
+  /** @type {Placement | undefined} */
+  let latest
+  for (const placement of placements.get(value) ?? []) {
+    latest = placement
+  }
+  return latest
+}
+
+/**
+ * Store a new result for an async source and re-render each place it is used.
+ * @param {object} value the async source
+ * @param {unknown} result
+ * @returns {boolean} false once every place is gone, to stop the source
+ */
+const process = (value, result) => {
   if (hydrating && !isUnfinished(result)) {
     waitingGens.delete(value)
     if (!waitingGens.size) {
@@ -89,13 +131,50 @@ const process = (value, key, parent, cbparent, result) => {
     }
   }
   generatorResults.set(value, result)
-  parent[key] = result
-  if (cbparent.r) {
-    return cbparent.r()
-  } else {
-    return true
+  const places = placements.get(value)
+  if (!places) {
+    return false
+  }
+  for (const placement of places) {
+    placement.parent[placement.key] = result
+    if (placement.cbparent.r && !placement.cbparent.r()) {
+      places.delete(placement)
+    }
+  }
+  return places.size > 0
+}
+
+/**
+ * Walk a new result of an async source in its latest place.
+ * @param {object} value the async source
+ * @param {unknown} result
+ * @returns {boolean} false once every place is gone, to stop the source
+ */
+const processResult = (value, result) => {
+  const placement = latestPlacement(value)
+  if (!placement) {
+    return false
+  }
+  const outer = walkingResult
+  walkingResult = true
+  try {
+    return process(
+      value,
+      walk(result, placement.key, placement.parent, placement.cbparent, false),
+    )
+  } finally {
+    walkingResult = outer
   }
 }
+
+/**
+ * A plain (not async) function child, as opposed to an async source.
+ * @param {unknown} value
+ */
+const isSyncFunction = (value) =>
+  typeof value === "function" &&
+  !isAsyncIterableSource(value) &&
+  !isPromiseSource(value)
 
 /**
  * The untyped core of `syncify`.
@@ -117,8 +196,13 @@ const walk = (value, key, parent, cbparent, root) => {
   }
   if (
     (typeof value === "object" || typeof value === "function") &&
-    generatorResults.has(value)
+    generatorResults.has(value) &&
+    !(walkingResult && isSyncFunction(value))
   ) {
+    // An async source that already runs: show its latest result here too
+    if (key && parent && cbparent) {
+      place(value, { key, parent, cbparent })
+    }
     return generatorResults.get(value)
   }
   if (key && parent && cbparent) {
@@ -127,18 +211,11 @@ const walk = (value, key, parent, cbparent, root) => {
         waitingGens.add(value)
       }
       generatorResults.set(value, null)
+      place(value, { key, parent, cbparent })
       const hydrate = async () => {
         const iterable = typeof value === "function" ? value() : value
         for await (const result of iterable) {
-          if (
-            !process(
-              value,
-              key,
-              parent,
-              cbparent,
-              walk(result, key, parent, cbparent, false),
-            )
-          ) {
+          if (!processResult(value, result)) {
             break
           }
         }
@@ -151,19 +228,11 @@ const walk = (value, key, parent, cbparent, root) => {
         waitingGens.add(value)
       }
       generatorResults.set(value, null)
+      place(value, { key, parent, cbparent })
       const hydrate = async () => {
-        process(
+        processResult(
           value,
-          key,
-          parent,
-          cbparent,
-          walk(
-            await (typeof value === "function" ? value() : value),
-            key,
-            parent,
-            cbparent,
-            false,
-          ),
+          await (typeof value === "function" ? value() : value),
         )
       }
       hydrate()
@@ -180,6 +249,8 @@ const walk = (value, key, parent, cbparent, root) => {
         // Kept as-is; Syncified<T> maps these keys to their original type
         return value
       }
+      // Cached for repeated syncify calls on the same tree, but called again
+      // whenever an enclosing async source yields (see walkingResult)
       const newValue = walk(value(), key, parent, cbparent, false)
       generatorResults.set(value, newValue)
       return newValue
