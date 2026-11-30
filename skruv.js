@@ -314,11 +314,23 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
   // (its attributes are its first child, as elementFactory puts them; a
   // child vnode or text there has no skruvRenderOnce)
   const attrs = /** @type {any} */ (vnode.c[0])
-  if (previousOwner && !own && attrs?.skruvRenderOnce === true) {
-    if (previousOwner !== vnode) {
-      discardUnrendered(vnode)
+  if (attrs?.skruvRenderOnce === true) {
+    // Without a key, elements are matched by position, and a skipped element
+    // could be showing another item's content
+    if (!attrs.skruvKey) {
+      throw new TypeError(
+        `skruvRenderOnce needs a skruvKey (an object or array) on <${vnode.t}>`,
+      )
     }
-    return
+    // Skipped only for the key it was rendered with (a parent's keyed diff
+    // already gives another key a new element, but a render into this
+    // element directly does not)
+    if (previousOwner && !own && oldKeys.get(el) === attrs.skruvKey) {
+      if (previousOwner !== vnode) {
+        discardUnrendered(vnode)
+      }
+      return
+    }
   }
   owners.set(el, vnode)
   rendersInto.set(vnode, el)

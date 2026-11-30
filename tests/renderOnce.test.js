@@ -18,11 +18,21 @@ const text = (node) => mini(node).textContent
 
 isolated("skruvRenderOnce", () => {
   const { html, body, main, ol, li, p, span } = elementFactory
+  // Any object works as the key of an element outside a list. Each test
+  // makes its own: keys map to elements at module level, so a key reused
+  // across tests would bring back an earlier test's element
 
   test("the first render renders; later renders from a parent leave the element as it is", () => {
+    const key = {}
     /** @param {string} label */
     const view = (label) =>
-      html(body(main(p({ skruvRenderOnce: true, title: label }, label))))
+      html(
+        body(
+          main(
+            p({ skruvKey: key, skruvRenderOnce: true, title: label }, label),
+          ),
+        ),
+      )
     render(view("one"))
     const [el] = findAll(document.documentElement, "p")
     assert.strictEqual(text(el), "one")
@@ -35,13 +45,52 @@ isolated("skruvRenderOnce", () => {
   })
 
   test("a new element in its place (another tag) is rendered", () => {
-    render(html(body(main(p({ skruvRenderOnce: true }, "p")))))
-    render(html(body(main(span({ skruvRenderOnce: true }, "span")))))
+    const key = {}
+    render(html(body(main(p({ skruvKey: key, skruvRenderOnce: true }, "p")))))
+    render(
+      html(body(main(span({ skruvKey: key, skruvRenderOnce: true }, "span")))),
+    )
     assert.strictEqual(
       text(findAll(document.documentElement, "span")[0]),
       "span",
     )
     assert.strictEqual(findAll(document.documentElement, "p").length, 0)
+  })
+
+  test("it throws without a skruvKey", () => {
+    assert.throws(
+      () => render(html(body(main(p({ skruvRenderOnce: true }, "x"))))),
+      {
+        name: "TypeError",
+        message: "skruvRenderOnce needs a skruvKey (an object or array) on <p>",
+      },
+    )
+  })
+
+  test("a render straight into the element with another key renders it", () => {
+    const { div } = elementFactory
+    const wrapper = document.createElement("div")
+    const el = document.createElement("div")
+    wrapper.appendChild(el)
+    const first = {}
+    const second = {}
+    render(
+      div({ skruvKey: first, skruvRenderOnce: true }, "first"),
+      el,
+      wrapper,
+    )
+    render(
+      div({ skruvKey: first, skruvRenderOnce: true }, "again"),
+      el,
+      wrapper,
+    )
+    assert.strictEqual(text(el), "first")
+    render(
+      div({ skruvKey: second, skruvRenderOnce: true }, "second"),
+      el,
+      wrapper,
+    )
+    assert.strictEqual(text(el), "second")
   })
 
   test("keyed items move without being diffed, and new items render", () => {
@@ -73,6 +122,7 @@ isolated("skruvRenderOnce", () => {
   })
 
   test("its own async children still update it", async () => {
+    const key = {}
     reset()
     const state = createState({ n: 0, label: "first" })
     const counter = async function* () {
@@ -82,7 +132,7 @@ isolated("skruvRenderOnce", () => {
     }
     const view = async function* () {
       for await (const s of state.getGenerator("label")) {
-        yield main(p({ skruvRenderOnce: true }, s, counter))
+        yield main(p({ skruvKey: key, skruvRenderOnce: true }, s, counter))
       }
     }
     render(syncify(html(body(view))))
@@ -102,6 +152,7 @@ isolated("skruvRenderOnce", () => {
   })
 
   test("components started for a skipped copy are stopped, not leaked", async () => {
+    const key = {}
     reset()
     const state = createState({ n: 0 })
     let running = 0
@@ -110,7 +161,7 @@ isolated("skruvRenderOnce", () => {
         yield main(
           span(`${s.n}`),
           p(
-            { skruvRenderOnce: true },
+            { skruvKey: key, skruvRenderOnce: true },
             // inline: a new component on every yield of the parent
             async function* (/** @type {AbortSignal} */ signal) {
               running++
@@ -144,6 +195,7 @@ isolated("skruvRenderOnce", () => {
   })
 
   test("removing it runs skruvOnRemove and stops its async children", async () => {
+    const key = {}
     reset()
     const state = createState({ show: true })
     let removed = 0
@@ -164,6 +216,7 @@ isolated("skruvRenderOnce", () => {
           s.show &&
             p(
               {
+                skruvKey: key,
                 skruvRenderOnce: true,
                 skruvOnRemove: () => {
                   removed++
