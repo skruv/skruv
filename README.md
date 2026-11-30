@@ -204,7 +204,9 @@ argument is a plain object it holds the attributes; everything else is a child.
   not recreated), so its state, such as input values and child elements, is
   kept. Moving a node takes it out of the page and puts it back, so a focused
   element inside it loses focus, and iframes and CSS animations in it restart.
-  Use keys on list items that can be reordered or filtered.
+  Only nodes that change order with their siblings are moved: a node that
+  just shifts because items before it are added or removed stays in the
+  page. Use keys on list items that can be reordered or filtered.
 - A key only decides which node is reused. The node's attributes and
   children are then diffed like any other node's, so what it shows is always
   up to date, whether or not it depends on the key.

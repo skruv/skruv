@@ -506,52 +506,85 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
     el.replaceChildren()
     return
   }
-  if (el.childNodes.length > children.length) {
-    for (let i = el.childNodes.length - 1; i >= children.length; i--) {
-      removeNode(el, /** @type {ChildNode} */ (el.childNodes[i]))
-    }
+  /** The keys of the new children, built when a keyed node is first met */
+  /** @type {Set<unknown> | undefined} */
+  let childKeys
+  /**
+   * Whether a keyed node's key is among the new children (so it stays).
+   * @param {ChildNode} node
+   */
+  const stays = (node) => {
+    childKeys ??= new Set(
+      children.map(
+        (c) =>
+          /** @type {Record<string, unknown> | undefined} */ (c?.c?.[0])
+            ?.skruvKey,
+      ),
+    )
+    return childKeys.has(oldKeys.get(node))
   }
   for (let i = 0; i < children.length; i++) {
     let forceFull = false
     const child = children[i]
-    if (child?.c) {
-      // c[0] is the attributes object (if the child has any)
-      const attrs = /** @type {Record<string, unknown> | undefined} */ (
-        child.c[0]
-      )
-      const keyedNode = getKey(attrs?.skruvKey)
-      if (attrs && keyedNode) {
-        if (keyedNode !== el.childNodes[i]) {
-          if (keyedNode === el.childNodes[i + 1]) {
-            removeNode(el, /** @type {ChildNode} */ (el.childNodes[i]))
-          } else if (
-            el.childNodes[i] &&
-            getKey(
-              /** @type {Record<string, unknown> | undefined} */ (
-                children[i + 1]?.c?.[0]
-              )?.skruvKey,
-            ) === el.childNodes[i]
-          ) {
-            el.insertBefore(keyedNode, el.childNodes[i])
-          } else if (el.childNodes[i]) {
-            removed.add(el.childNodes[i])
-            el.replaceChild(keyedNode, el.childNodes[i])
-          } else {
-            el.appendChild(keyedNode)
-          }
+    // c[0] is the attributes object (if the child has any)
+    const attrs = /** @type {Record<string, unknown> | undefined} */ (
+      child?.c?.[0]
+    )
+    const keyedNode = getKey(attrs?.skruvKey)
+    if (attrs && keyedNode) {
+      // Keyed nodes whose key is gone are removed first, so the nodes after
+      // them that stay move up without being taken out of the page
+      for (
+        let node = el.childNodes[i];
+        node !== keyedNode && node && oldKeys.has(node) && !stays(node);
+        node = el.childNodes[i]
+      ) {
+        removeNode(el, node)
+      }
+      if (keyedNode !== el.childNodes[i]) {
+        if (keyedNode === el.childNodes[i + 1]) {
+          removeNode(el, /** @type {ChildNode} */ (el.childNodes[i]))
+        } else if (
+          el.childNodes[i] &&
+          getKey(
+            /** @type {Record<string, unknown> | undefined} */ (
+              children[i + 1]?.c?.[0]
+            )?.skruvKey,
+          ) === el.childNodes[i]
+        ) {
+          el.insertBefore(keyedNode, el.childNodes[i])
+        } else if (el.childNodes[i]) {
+          removed.add(el.childNodes[i])
+          el.replaceChild(keyedNode, el.childNodes[i])
+        } else {
+          el.appendChild(keyedNode)
         }
-        // The node now belongs to another key: render a new one. Otherwise
-        // the keyed node is reused and, like any node, diffed against the new
-        // vnode: a key decides which node is reused, never whether its
-        // contents are up to date
-        forceFull = attrs.skruvKey !== oldKeys.get(el.childNodes[i])
-      } else {
-        // An unkeyed or new-keyed child does not take over a keyed node, which
-        // its key may still bring back
-        forceFull = oldKeys.has(el.childNodes[i])
+      }
+      // The node now belongs to another key: render a new one. Otherwise
+      // the keyed node is reused and, like any node, diffed against the new
+      // vnode: a key decides which node is reused, never whether its
+      // contents are up to date
+      forceFull = attrs.skruvKey !== oldKeys.get(el.childNodes[i])
+    } else {
+      // A new or unkeyed child never takes over a keyed node. One whose key
+      // is gone is replaced; one that stays (its key comes later, e.g. an
+      // item was inserted before it) gets the new node in front of it, so
+      // it is not taken out of the page (which loses focus, restarts
+      // iframes, …)
+      const current = el.childNodes[i]
+      if (current && oldKeys.has(current)) {
+        if (stays(current)) {
+          el.insertBefore(document.createTextNode(""), current)
+        }
+        forceFull = true
       }
     }
     render(child, el.childNodes[i] ?? null, el, ns, forceFull)
+  }
+  // Nodes left over are removed last, once every keyed node that stays is in
+  // place, so none of those is taken out of the page on the way
+  for (let i = el.childNodes.length - 1; i >= children.length; i--) {
+    removeNode(el, /** @type {ChildNode} */ (el.childNodes[i]))
   }
 }
 

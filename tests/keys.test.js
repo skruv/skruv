@@ -536,3 +536,145 @@ isolated("keyed elements without children", () => {
     assert.equal(second, elA)
   })
 })
+
+isolated("keyed nodes that stay are not taken out of the page", () => {
+  const { div, ol, li } = elementFactory
+
+  /**
+   * Renders a keyed list, then a new one, and lists the keyed nodes that left
+   * the list during the second render (taking a node out of the page loses
+   * focus and restarts iframes, so nodes that only shift must stay in it).
+   * @param {string} before
+   * @param {string} after "*" is an unkeyed text child
+   */
+  const moved = (before, after) => {
+    /** @type {Record<string, { id: string }>} */
+    const keys = {}
+    /** @param {string} ids */
+    const view = (ids) =>
+      div(
+        ol(
+          // text in an <ol> is not valid HTML, but skruv must still render it
+          /** @type {any} */ (
+            [...ids].map((id) => {
+              keys[id] ??= { id }
+              return id === "*" ? "text" : li({ skruvKey: keys[id] }, id)
+            })
+          ),
+        ),
+      )
+    render(view(before))
+    const list = /** @type {any} */ (
+      mini(document.documentElement).childNodes[0]
+    )
+    /** @type {string[]} */
+    const left = []
+    /** @param {any} node */
+    const note = (node) => {
+      if (node?.parentNode === list && node.nodeName === "li") {
+        left.push(node.textContent)
+      }
+    }
+    for (const name of ["appendChild", "insertBefore", "removeChild"]) {
+      const original = list[name].bind(list)
+      list[name] = (/** @type {any} */ node, /** @type {any} */ ref) => {
+        note(node)
+        return original(node, ref)
+      }
+    }
+    const replace = list.replaceChild.bind(list)
+    list.replaceChild = (/** @type {any} */ node, /** @type {any} */ old) => {
+      note(node)
+      note(old)
+      return replace(node, old)
+    }
+    render(view(after))
+    const order = list.childNodes
+      .map((/** @type {any} */ n) =>
+        n.nodeName === "li" ? n.textContent : "*",
+      )
+      .join("")
+    assert.equal(order, after)
+    // a and the others that are not in `after` are removed: only what stays counts
+    return left.filter((id) => after.includes(id)).join("")
+  }
+
+  for (const [before, after] of [
+    ["abc", "azbc"],
+    ["abc", "ayzbc"],
+    ["abc", "zbc"],
+    ["abc", "c"],
+    ["abc", "ac"],
+    ["abc", "bc"],
+    ["abcd", "azd"],
+    ["abc", "a*bc"],
+    ["ab", "zab"],
+    ["ab", "abz"],
+  ]) {
+    test(`${before} → ${after} moves nothing that stays`, () => {
+      assert.equal(moved(before, after), "")
+    })
+  }
+
+  test("a swap moves only what has to move", () => {
+    // b and c keep their place relative to each other; only a moves
+    assert.equal(moved("abc", "bca"), "a")
+  })
+})
+
+isolated("keyed lists, random changes", () => {
+  const { div, ol, li } = elementFactory
+
+  test("order and node identity hold over 500 random changes", () => {
+    let seed = 42
+    const random = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    /** @type {{ id: number }[]} */
+    const pool = Array.from({ length: 12 }, (_, id) => ({ id }))
+    /** @param {(({ id: number }) | string)[]} items */
+    const view = (items) =>
+      div(
+        ol(
+          // text in an <ol> is not valid HTML, but skruv must still render it
+          /** @type {any} */ (
+            items.map((k) =>
+              typeof k === "string" ? k : li({ skruvKey: k }, `${k.id}`),
+            )
+          ),
+        ),
+      )
+    /** @type {(({ id: number }) | string)[]} */
+    let items = []
+    render(view(items))
+    const list = mini(document.documentElement).childNodes[0]
+    /** @type {Map<object, unknown>} */
+    const nodes = new Map()
+    for (let round = 0; round < 500; round++) {
+      // a random subset of the pool in random order, sometimes with text
+      const next = pool
+        .filter(() => random() < 0.6)
+        .sort(() => random() - 0.5)
+        .flatMap((k) => (random() < 0.1 ? ["t", k] : [k]))
+      render(view(next))
+      const shown = list.childNodes.map((n) => n.textContent).join(",")
+      const expected = next
+        .map((k) => (typeof k === "string" ? k : `${k.id}`))
+        .join(",")
+      assert.equal(shown, expected, `round ${round}`)
+      next.forEach((k, i) => {
+        if (typeof k === "string") {
+          return
+        }
+        const node = list.childNodes[i]
+        // an item that was shown last round is still the same node
+        if (items.includes(k)) {
+          assert.equal(node, nodes.get(k), `round ${round}: item ${k.id}`)
+        }
+        nodes.set(k, node)
+      })
+      items = next
+    }
+  })
+})
