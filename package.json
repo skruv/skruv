@@ -78,11 +78,11 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@types/node": "^26.6.11",
-    "esbuild-wasm": "^0.25.10",
+    "esbuild-wasm": "^0.28.2",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "esbuild-wasm": "^0.25.10"
+    "esbuild-wasm": "^0.28.2"
   },
   "peerDependenciesMeta": {
     "esbuild-wasm": {
