@@ -4777,8 +4777,8 @@ export type AnySitemapContent = AnySitemapElement | StringChild | AnySitemapCont
 
 /** A value, a list of values (flattened when rendered) or nothing (null/undefined render nothing). */
 type ContentResult<T> = T | T[] | null | undefined
-/** A value or an async source of values; `syncify` resolves the async forms (any async iterable, e.g. a state generator). */
-export type AsyncContent<T> = ContentResult<T> | ContentResult<T>[] | AsyncIterable<ContentResult<T>> | Promise<ContentResult<T>> | (() => AsyncIterable<ContentResult<T>>) | (() => ContentResult<T>)
+/** A value or an async source of values; `syncify` resolves the async forms (any async iterable, e.g. a state generator, any thenable, or a function returning one of them, e.g. an async function). */
+export type AsyncContent<T> = ContentResult<T> | ContentResult<T>[] | AsyncIterable<ContentResult<T>> | PromiseLike<ContentResult<T>> | (() => AsyncIterable<ContentResult<T>>) | (() => PromiseLike<ContentResult<T>>) | (() => ContentResult<T>)
 
 export interface SkruvMathHTMLElement extends SkruvMathMathMLElement { }
 export interface SkruvSvgHTMLElement extends SkruvSvgSVGElement { }

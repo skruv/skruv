@@ -12,6 +12,10 @@
   yields again no longer keeps every earlier copy of the parent alive until
   it produces another result (forever for a promise or async function, or
   for an async generator that has finished or is idle).
+- Types: an async function (or any function returning a promise) is accepted
+  as a child, as it already was at runtime and in JSX, and any thenable is
+  accepted where a `Promise` was required. What it resolves to is still
+  checked against the element's content model.
 
 ## 0.9.0 (2026-11-30)
 
