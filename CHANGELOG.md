@@ -19,6 +19,12 @@
   run again whenever a render passed a different function, so an inline arrow
   ran on every render.
 
+### Added
+
+- State: a console warning when assigning to a key replaces an object or
+  array that a `for await` loop still iterates over (directly or a value
+  inside it), e.g. `state.list = null`. That loop gets no more updates.
+
 ### Fixed
 
 - A `skruvKey` object mutated in place could be skipped and leave stale

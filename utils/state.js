@@ -115,6 +115,54 @@ const checkKey = (key) => {
 }
 
 /**
+ * Whether anyone iterates over `v` or a state value inside it.
+ *
+ * @param {unknown} v
+ * @param {Set<unknown>} [seen]
+ * @returns {boolean}
+ */
+const hasSubscribers = (v, seen = new Set()) => {
+  const handler = handlerOf(v)
+  if (!handler || seen.has(v)) return false
+  seen.add(v)
+  if (handler._subscribers > 0) return true
+  return Object.values(/** @type {Dict} */ (v)).some((child) =>
+    hasSubscribers(child, seen),
+  )
+}
+
+/** @param {unknown} v */
+const describe = (v) => {
+  if (v === null) return "null"
+  if (Array.isArray(v)) return "an array"
+  if (typeof v === "object") return "an object"
+  return `a ${typeof v}`
+}
+
+/**
+ * Warn when assigning to a key replaces the state object or array stored
+ * there (instead of updating it in place) while something still iterates
+ * over it: those loops wait on the old value and never see another update.
+ *
+ * @param {Dict} target
+ * @param {PropertyKey} key
+ * @param {unknown} value
+ */
+const checkReplace = (target, key, value) => {
+  if (isPlainArray(target)) return // array slots get new elements by design
+  const old = target[key]
+  if (!handlerOf(old)) return
+  const merges =
+    (isPlainObject(old) && isPlainObject(value)) ||
+    (isPlainArray(old) && isPlainArray(value))
+  if (merges || !hasSubscribers(old)) return
+  warnOnce(
+    `replace:${String(key)}`,
+    `state.${String(key)} changed from ${describe(old)} to ${describe(value)} while a for await loop iterates over it (or over a value inside it). That loop keeps waiting on the old value and gets no more updates. Iterate over the parent or use getGenerator("${String(key)}"), or keep the type (e.g. [] or {} instead of null).`,
+  )
+}
+
+/**
  * What kind of value this is, if it is an object that is stored as-is but that
  * a developer might expect to be reactive (Map, Set, null-prototype objects and
  * user-defined classes). Other native objects (Date, RegExp, Promise, DOM
@@ -155,6 +203,7 @@ const nonReactiveKind = (v) => {
 const iterate = (handler, read) => {
   let seen = -1
   let closed = false
+  handler._subscribers++
   /** @type {Set<() => void>} */
   const parked = new Set()
 
@@ -176,6 +225,7 @@ const iterate = (handler, read) => {
       return { done: false, value: read() }
     },
     return: async () => {
+      if (!closed) handler._subscribers--
       closed = true
       for (const wake of parked) {
         handler._waiters.delete(wake)
@@ -208,6 +258,13 @@ class Handler {
    * @type {Set<() => void>}
    */
   _waiters = new Set()
+  /**
+   * Open iterators over this level (`for await` loops that have not ended).
+   * Used only to warn when a value someone iterates is replaced.
+   *
+   * @type {number}
+   */
+  _subscribers = 0
 
   /** Notify waiters on this level and all parents. */
   _resolve() {
@@ -233,6 +290,7 @@ class Handler {
     }
     checkKey(key)
     if (target[key] !== value) {
+      checkReplace(target, key, value)
       target[key] = this.recurse(key, value, target)
     }
     return true
