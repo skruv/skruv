@@ -8,7 +8,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
 
 [Github](https://github.com/skruv/skruv) • [NPM](https://npmjs.com/skruv)
 
-- The core (`skruv.js`) is one file of about 390 lines: 4.1 kB minified, 1.7 kB
+- The core (`skruv.js`) is one file of about 500 lines: 4.7 kB minified, 1.9 kB
   with brotli.
 - Optional modules, imported only if you use them:
   - reactive state (`utils/state.js`)
@@ -285,6 +285,23 @@ such stylesheets, each wrapped in a native `@scope` rule for elements with its
 class (`:scope` is the element itself). Put `style(cssTextGenerator)` in the
 head and the class on an element. Needs `@scope` support: Chrome/Edge 118,
 Safari 17.4, Firefox 146.
+
+`skruv-bundle` minifies the CSS in `` css`…` `` templates (and in templates
+tagged with a `/*css*/` comment) at build time. A template it cannot minify
+is left as written, with a build warning; the app works either way. It finds
+the templates with a small scanner rather than a full parser, and the
+scanner reads JSX text as if it were code. In files with JSX this means:
+
+- A `` css`…` `` later on the same line as a JSX closing tag (`</p>`), or as a
+  `'` or `"` in JSX text, is not found, so it is not minified. Start the
+  template on a new line.
+- A lone backtick in JSX text pairs with the next backtick in the file, so
+  later templates are not found, and code between two backticks can be
+  taken for a template (it is then usually left as written, with a warning).
+  Write the backtick as ``{"`"}``.
+- Visible text such as ``<p>use css`color: red`</p>`` is taken for a
+  template. It cannot contain braces in JSX, so it is not valid CSS and is
+  left as written, with a warning.
 
 ## Generator helpers (`utils/generators/`)
 

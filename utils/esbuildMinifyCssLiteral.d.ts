@@ -10,8 +10,10 @@ export type Template = {
  * member, `` x.css`…` ``) and the comment tags `` /*css*\/`…` `` and
  * `` /* css *\/`…` ``. A small scanner skips comments, strings, regular
  * expressions and other templates, so text that only looks like a tag is
- * ignored. JSX text is scanned as code; a quote in it (`Don't`) ends at the
- * end of the line, like an unterminated string.
+ * ignored. JSX text is scanned as code (see README "Scoped CSS"): a closing
+ * tag's `/` (`</p>`) starts a regular expression and a quote (`Don't`) a
+ * string, each to the end of the line, so a template later on that line is
+ * missed; a lone backtick pairs with the next backtick in the file.
  * @param {string} src
  * @returns {Template[]}
  */
