@@ -430,3 +430,65 @@ isolated("skruvAfterCreate", () => {
     assert.notStrictEqual(calls[0], calls[1])
   })
 })
+
+isolated("browser mode", () => {
+  const { html, body, div, p, skruvComment, skruvHeader, skruvText } =
+    elementFactory
+
+  /**
+   * Runs the test as in a browser: minidom marks every render as SSR.
+   * @param {import("node:test").TestContext} t
+   */
+  const asBrowser = (t) => {
+    globalThis.isSkruvSSR = false
+    t.after(() => {
+      globalThis.isSkruvSSR = true
+    })
+  }
+
+  test("SSR-only elements are skipped in the browser", (t) => {
+    asBrowser(t)
+    render(
+      html(
+        body(
+          p("a"),
+          skruvComment("comment"),
+          skruvHeader({ name: "X-Test", value: "1" }),
+          skruvText(div("raw")),
+          p("b"),
+        ),
+      ),
+    )
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      "<!DOCTYPE html><html><body><p>a</p><p>b</p></body></html>",
+    )
+  })
+
+  test("a skruvText given to render itself renders its content, and can re-render", (t) => {
+    asBrowser(t)
+    const section = document.createElement("section")
+    const container = document.createElement("div")
+    section.appendChild(container)
+    const vnode = skruvText(div("inside"))
+    render(vnode, container)
+    assert.strictEqual(container.textContent, "inside")
+    // re-rendering is possible while it is in place, not once it is removed
+    assert.strictEqual(vnode.r?.(), true)
+    section.removeChild(container)
+    assert.strictEqual(vnode.r?.(), false)
+  })
+
+  test("a vnode's re-render gives up once another vnode owns its element", () => {
+    const section = document.createElement("section")
+    const container = document.createElement("div")
+    section.appendChild(container)
+    const first = div("first")
+    first.r = () => true // re-renderable, as syncify marks async parts
+    render(first, container)
+    assert.strictEqual(first.r(), true)
+    render(div("second"), container)
+    assert.strictEqual(first.r(), false)
+    assert.strictEqual(container.textContent, "second")
+  })
+})

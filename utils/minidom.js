@@ -132,9 +132,14 @@ export class Element {
 
   /**
    * @param {Element} newNode
-   * @param {Element} oldNode
+   * @param {Element | null} oldNode
    */
   insertBefore(newNode, oldNode) {
+    // Like the DOM: no reference node means at the end
+    if (!oldNode) {
+      this.appendChild(newNode)
+      return
+    }
     if (newNode.parentNode) {
       newNode.parentNode.childNodes.splice(
         newNode.parentNode.childNodes.indexOf(newNode),
@@ -436,15 +441,18 @@ export class Location extends URL {
     }
   }
 
-  /** @param {string|URL} url */
+  /**
+   * Navigates the location in place; relative URLs resolve against it.
+   * @param {string|URL} url
+   */
   assign(url) {
-    this.constructor(url)
+    this.href = new URL(url, this.href).href
   }
 
   reload() {}
   /** @param {string|URL} url */
   replace(url) {
-    this.constructor(url)
+    this.assign(url)
   }
 }
 
