@@ -397,3 +397,36 @@ isolated("custom-events", () => {
     assert.deepStrictEqual(details, [["todo-added", { id: 1 }]])
   })
 })
+
+isolated("skruvAfterCreate", () => {
+  const { html, body, div, p } = elementFactory
+
+  test("runs once per element, not on every render with a new function", async () => {
+    /** @type {unknown[]} */
+    const calls = []
+    const tree = /** @param {number} n */ (n) =>
+      html(
+        body(
+          div(
+            {
+              skruvAfterCreate: (/** @type {Element} */ el) => {
+                calls.push(el)
+              },
+            },
+            `${n}`,
+          ),
+        ),
+      )
+    render(tree(1))
+    render(tree(2))
+    render(tree(3))
+    await wait(0)
+    assert.strictEqual(calls.length, 1)
+    // A new element (different tag in that slot, then back) runs it again
+    render(html(body(p("x"))))
+    render(tree(4))
+    await wait(0)
+    assert.strictEqual(calls.length, 2)
+    assert.notStrictEqual(calls[0], calls[1])
+  })
+})

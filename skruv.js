@@ -234,8 +234,13 @@ export const render = (
         continue
       }
       if (key === "skruvAfterCreate") {
-        // Run after we have processed all the attributes and children
-        setTimeout(() => /** @type {(el: Element) => void} */ (value)(el), 0)
+        // Once per element: only the first time skruv renders into it (a new
+        // element, or one taken over from server-rendered HTML), not when a
+        // re-render passes a new function. Runs after the attributes and
+        // children are processed.
+        if (!previousOwner) {
+          setTimeout(() => /** @type {(el: Element) => void} */ (value)(el), 0)
+        }
         oldAttributes[key] = value
         continue
       }
