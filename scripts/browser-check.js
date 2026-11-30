@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Loads every example in a real headless Chrome and checks that it renders,
-// still works, and logs no errors. No dependencies: node:http serves the
+// still works, and logs no errors, then runs the real-browser tests in
+// tests/browser/ (keyed moves and focus, teardown). No dependencies: node:http serves the
 // repo, and Chrome is driven over the DevTools protocol with Node's built-in
 // WebSocket. Uses $CHROME, or the first of google-chrome, chromium and
 // chromium-browser on the PATH.
@@ -15,8 +16,12 @@ import { delimiter, extname, join, resolve, sep } from "node:path"
 
 /**
  * A page to load: `ready` is evaluated in the page until it is true; then
- * `act` runs and `after` is evaluated until it is true.
- * @typedef {{ page: string, ready: string, act?: string, after?: string }} Check
+ * `act` runs and `after` is evaluated until it is true. `results` is
+ * evaluated last, for a test page: a list of named results, each failed one
+ * with an `error`, and `known` for an open issue that is reported without
+ * failing the run.
+ * @typedef {{ page: string, ready: string, act?: string, after?: string, results?: string }} Check
+ * @typedef {{ name: string, error?: string, known?: boolean }} Result
  */
 
 // The todo, todo-core and SSR examples are the same app: adding a todo puts
@@ -59,6 +64,11 @@ const checks = [
     page: "examples/ssr/index-nobuild.html",
     ready: h1Is("Write todos"),
     ...addTodo,
+  },
+  {
+    page: "tests/browser/index.html",
+    ready: "Array.isArray(globalThis.skruvBrowserTests)",
+    results: "globalThis.skruvBrowserTests",
   },
 ]
 
@@ -259,14 +269,32 @@ try {
         problem = `no update: ${check.after}`
       }
     }
+    /** @type {Result[]} */
+    const results =
+      !problem && check.results ? ((await evaluate(check.results)) ?? []) : []
     await sleep(100) // late errors
     if (!problem && errors.length) {
       problem = `errors: ${errors.join("; ")}`
     }
-    failed ||= Boolean(problem)
+    const failures = results.filter((r) => r.error && !r.known)
+    failed ||= Boolean(problem) || failures.length > 0
+    const ok = !problem && !failures.length
     console.log(
-      `${problem ? "✖" : "✔"} ${check.page}${problem ? ` (${problem})` : ""}`,
+      `${ok ? "✔" : "✖"} ${check.page}${problem ? ` (${problem})` : ""}`,
     )
+    for (const { name, error, known } of results) {
+      if (known) {
+        console.log(
+          error
+            ? `  ⚠ ${name} (known issue: ${error})`
+            : `  ✔ ${name} (marked as a known issue, but passes: unmark it)`,
+        )
+      } else {
+        console.log(
+          `  ${error ? "✖" : "✔"} ${name}${error ? ` (${error})` : ""}`,
+        )
+      }
+    }
   }
   ws.close()
 } catch (e) {
