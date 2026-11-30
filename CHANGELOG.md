@@ -41,6 +41,8 @@
 
 ## 0.8.0 (2026-11-29)
 
+Migration checklist: [Upgrading from 0.7](./README.md#upgrading-from-07) in the README.
+
 `@skruv/jsx`, `@skruv/jsx-react` and `@skruv/liten` were released as 0.8.0 at the
 same time: deprecated packages that re-export skruv's `skruv/jsx-runtime`,
 `skruv/react/jsx-runtime` and `skruv/liten`. The standalone liten repository is
