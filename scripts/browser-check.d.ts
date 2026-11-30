@@ -4,4 +4,10 @@ export type Check = {
     ready: string;
     act?: string;
     after?: string;
+    results?: string;
+};
+export type Result = {
+    name: string;
+    error?: string;
+    known?: boolean;
 };

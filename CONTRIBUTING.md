@@ -6,7 +6,11 @@
 - `npm run test-browser` loads every example in a headless Chrome
   (`scripts/browser-check.js`, no dependencies; set `CHROME` if it is not
   `google-chrome`, `chromium` or `chromium-browser` on the PATH) and checks it
-  renders, still responds, and logs no errors. CI runs it after `pre-release`.
+  renders, still responds, and logs no errors. It then runs
+  `tests/browser/checks.js`: behaviour only a real browser shows, such as focus
+  through keyed moves, and teardown of removed elements and async components.
+  A test there marked `known` is an open issue: it is reported with ⚠ and does
+  not fail the run. CI runs `test-browser` after `pre-release`.
 - `npm run typecheck` runs `tsc`. It emits `.d.ts` files next to the sources; run
   `npm run cleanup` first if it complains that it would overwrite input files.
 - `npm run lint` checks with Biome, `npm run lint-fix` applies fixes.
