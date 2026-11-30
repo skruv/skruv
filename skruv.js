@@ -14,6 +14,13 @@ const keyed = new WeakMap()
  */
 const keyCopies = new WeakMap()
 /**
+ * Keyed vnodes that were skipped as unchanged. Like a render, a skip means the
+ * vnode has seen the key, so re-rendering it later from a cached async result
+ * must not refresh the key copy either.
+ * @type {WeakSet<object>}
+ */
+const keySkipped = new WeakSet()
+/**
  * The DOM node rendered for a skruvKey (undefined = unkeyed). Keys must be
  * objects/arrays; anything else gets an explanatory error instead of the
  * engine's opaque weak-map message.
@@ -355,6 +362,7 @@ export const render = (
             ([k, v]) => v === lastKeyCopy[k],
           )
         ) {
+          keySkipped.add(child)
           continue
         }
       } else {
@@ -368,10 +376,11 @@ export const render = (
     getKey(key) // throws for primitive keys, so key is an object below
     keyed.set(key, el)
     oldKeys.set(el, key)
-    // Re-rendering the same vnode (an ancestor re-rendered from a cached async
-    // result) shows what the key held when that vnode was made, not now: keep
-    // the old copy so a key mutated in place still re-renders the next new vnode
-    if (previousOwner !== vnode) {
+    // Re-rendering a vnode that was already rendered or skipped (an ancestor
+    // re-rendered from a cached async result) shows what the key held when
+    // that vnode was made, not now: keep the old copy so a key mutated in
+    // place still re-renders the next new vnode
+    if (previousOwner !== vnode && !keySkipped.has(vnode)) {
       keyCopies.set(el, { ...key })
     }
   }
