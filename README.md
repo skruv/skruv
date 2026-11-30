@@ -8,7 +8,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
 
 [Github](https://github.com/skruv/skruv) • [NPM](https://npmjs.com/skruv)
 
-- The core (`skruv.js`) is one file of about 370 lines: 4.4 kB minified, 1.7 kB
+- The core (`skruv.js`) is one file of about 390 lines: 4.1 kB minified, 1.7 kB
   with brotli.
 - Optional modules, imported only if you use them:
   - reactive state (`utils/state.js`)
@@ -28,7 +28,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
 ```js
 import { elementFactory, render } from "skruv"
 import { createState } from "skruv/utils/state.js"
-import { hydrationPromise, syncify } from "skruv/utils/syncify.js"
+import { syncify } from "skruv/utils/syncify.js"
 
 const { html, body, button, p } = elementFactory
 const state = createState({ count: 0 })
@@ -45,9 +45,9 @@ const tree = html(
   ),
 )
 
-const dom = syncify(tree) // resolves async parts and wires up re-rendering
-await hydrationPromise // wait for the first results
-render(dom) // renders into document.documentElement
+// syncify resolves the async parts and wires up re-rendering; render writes
+// into document.documentElement and async parts fill in as they resolve
+render(syncify(tree))
 ```
 
 To use it in the browser without a build step, serve the page over http and
@@ -147,8 +147,10 @@ argument is a plain object it holds the attributes; everything else is a child.
   `""` to clear a value.
 - **skruv attributes:**
   - `skruvKey`, `skruvKeyForce`: see [Keys](#keys).
-  - `skruvAfterCreate: (element) => {}`: called after the element is created,
-    for example to attach another library.
+  - `skruvAfterCreate: (element) => {}`: called once per element, after
+    skruv first renders it (a new element, or one taken over from
+    server-rendered HTML), for example to attach another library. Later
+    renders do not call it again, even with a new function.
   - `skruvWaitForNotEmpty: true`: keep the old children until new ones are
     ready (avoids flicker when an async child is replaced).
   - `skruvFinished: false`: marks an async result as incomplete (e.g. a loading
@@ -164,6 +166,10 @@ argument is a plain object it holds the attributes; everything else is a child.
 - If the key is the same object as last time and none of its fields changed,
   the node is skipped. Anything rendered that can change must therefore be a
   field of the key. `skruvKeyForce: true` re-renders it anyway.
+- The key can be mutated in place; a changed field re-renders the node. A
+  `createState` item is a good key: it keeps its identity when the array is
+  reordered, and its fields are what the item shows
+  (`li({ skruvKey: todo }, todo.text)`).
 
 ## Component lifecycle
 
@@ -220,12 +226,18 @@ state.todos.unshift("Another one") // updates both
 and functions are replaced by their latest result (`null` until the first one).
 When a new result arrives, only that part of the page is re-rendered.
 
-- Event handlers and `skruvAfterCreate` are kept as functions.
-- Each async source runs once; syncifying the same tree again reuses the
-  results.
-- `hydrationPromise` resolves when the first results are in. Await it before
-  the first `render` to avoid rendering an incomplete page (and, on the server,
-  to send a complete one). It resolves once per page load; `reset()` starts over.
+- Event handlers and `skruvAfterCreate` are kept as functions; other functions
+  are components and are called with no arguments.
+- Each async source runs once, even if it appears in several places or a
+  parent generator yields it again: every place shows its latest result.
+  Function components are called again whenever an enclosing async source
+  yields. Syncifying the same tree again reuses the results.
+- `hydrationPromise` resolves when the first results are in. In the browser
+  you can render right away; async parts fill in as they resolve. Await it
+  before `render` only when the first render must be complete: on the server
+  (so the response is the whole page), when taking over server-rendered HTML
+  (so it is not replaced by a half-empty page), or in tests. It resolves once
+  per page load; `reset()` starts over.
 
 ## Scoped CSS (`utils/css.js`)
 
@@ -300,9 +312,61 @@ import it in Node.
   `.click()` (use `dispatchEvent`, which passes the event itself to handlers
   and always bubbles), and `FormData` and form `reset()` cover inputs,
   textareas and selects only.
-- Tests in this repo show the pattern: import minidom first,
-  `render(syncify(tree))`, `await hydrationPromise`, then check
-  `document.documentElement.innerHTML` (e.g. `tests/generator.test.js`).
+
+## Testing
+
+minidom runs the real app in Node with `node --test`, without a browser or
+jsdom:
+
+```js
+// counter.test.js: run with `node --test`
+import "skruv/utils/minidom.js" // first: installs document, Event, … in Node
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { elementFactory, render } from "skruv"
+import { createState } from "skruv/utils/state.js"
+import { hydrationPromise, syncify } from "skruv/utils/syncify.js"
+
+// The app (in a real project, import its tree and state from your module)
+const { html, body, button, p } = elementFactory
+const state = createState({ count: 0 })
+const tree = html(
+  body(
+    p(async function* () {
+      for await (const s of state) {
+        yield `Clicked ${s.count} times`
+      }
+    }),
+    button({ onclick: () => state.count++ }, "Click"),
+  ),
+)
+
+// A change re-renders after a chain of microtasks; one macrotask waits for all
+const settle = () => new Promise((resolve) => setTimeout(resolve))
+
+test("clicking the button updates the text", async () => {
+  render(syncify(tree))
+  await hydrationPromise
+  await settle()
+  const [text, btn] = document.documentElement.childNodes[0].childNodes
+  assert.equal(text.textContent, "Clicked 0 times")
+
+  btn.dispatchEvent(new Event("click")) // minidom elements have no .click()
+  await settle()
+  assert.equal(text.textContent, "Clicked 1 times")
+  assert.equal(state.count, 1)
+})
+```
+
+- Import minidom before the app, so the app's module code runs against it.
+- Find elements by walking `childNodes` (`querySelector` returns `null`), or
+  check the whole page with `toHTML(getDocumentElement())`.
+- Comparing elements with `===` before and after a change shows whether skruv
+  patched a node in place or replaced it.
+- `node --test` runs each file in its own process. Within a file, `reset()`
+  from minidom and from `syncify.js` start a fresh document and hydration.
+- More examples: `tests/render.test.js`, `tests/syncify.test.js` and
+  `tests/keys.test.js`.
 
 ## TypeScript
 

@@ -21,7 +21,7 @@ They are TypeScript because the `JSX` namespace has to be: `build-jsx-runtimes`
 strips the types with esbuild, `tsc` emits their `.d.ts`, and Biome lints the
 `.ts` source. The React runtime's types are derived from the plain one's through
 its `reactMappings` table, so new skruv element types reach both. Tests:
-`tests/jsx-runtimes.test.js` (runtime) and `tests/jsx*.types.tsx` (types).
+`tests/jsx.test.js` (runtime) and `tests/jsx*.types.tsx` (types).
 
 ## liten
 
