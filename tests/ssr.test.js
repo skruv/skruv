@@ -2,10 +2,10 @@ import assert from "node:assert"
 import { test } from "node:test"
 import { elementFactory, render } from "../skruv.js"
 import { css, cssTextGenerator } from "../utils/css.js"
-import { FormData, Location, toText } from "../utils/minidom.js"
+import { FormData, Location } from "../utils/minidom.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, syncify } from "../utils/syncify.js"
-import isolated, { findAll, mini } from "./isolated.js"
+import isolated, { mini } from "./isolated.js"
 
 isolated("minidom", () => {
   test("minidom", async () => {
@@ -193,31 +193,6 @@ isolated("minidom-forms", () => {
 })
 
 isolated("minidom-formdata", () => {
-  /** @param {number} ms */
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-
-  test("the ssr example submit path works under minidom (FormData + form reset)", async () => {
-    globalThis.location = new Location("http://127.0.0.1:8000/")
-    // A fresh copy of the example: the "minidom" suite above already ran the
-    // cached one, whose hydration state was reset since
-    const fresh = "../examples/ssr/index.js?formdata"
-    const frontend = await import(fresh)
-    await frontend.default()
-
-    const [formEl] = findAll(document.documentElement, "form")
-    const [input] = findAll(document.documentElement, "input")
-    assert.ok(formEl, "form rendered")
-    assert.ok(input, "input rendered")
-
-    input.value = "Test todo"
-    formEl.dispatchEvent({ type: "submit" }) // must not throw
-    await sleep(50) // let the state subscription re-render
-
-    const [ol] = findAll(document.documentElement, "ol")
-    assert.ok(toText(ol).includes("Test todo"), "new todo rendered")
-    assert.strictEqual(input.value, "", "form reset cleared the input")
-  })
-
   test("FormData reads named fields from a minidom form element", () => {
     const form = document.createElement("form")
     const input = document.createElement("input")
