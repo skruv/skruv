@@ -4,7 +4,7 @@
 
 No-dependency, no-build, small JS view-library/framework-ish-thing.
 
-[Features](#features) • [Examples](#examples) • [Docs](#docs) • [Upgrading from 0.7](#upgrading-from-07) • [Contributing](#contributing)
+[Quick start](#quick-start) • [Examples](#examples) • [Docs](#rendering) • [Upgrading](./UPGRADING.md) • [Contributing](#contributing)
 
 [Github](https://github.com/skruv/skruv) • [NPM](https://npmjs.com/skruv)
 
@@ -522,69 +522,6 @@ declare module "skruv/utilityTypes" {
 A separate, smaller (about 0.5 kB) renderer with its own API and no async
 components or SSR. See [liten/README.md](./liten/README.md). It was previously
 published as `@skruv/liten`, which is now deprecated.
-
-## Upgrading from 0.7
-
-[CHANGELOG.md](./CHANGELOG.md) lists every change and the release it shipped
-in. The ones that can need code changes, most common first:
-
-- **Boolean attributes take booleans.** `false` removes the attribute and
-  `true` writes it, but any other value turns it on, so `checked: "true"` and
-  `checked: "false"` are now both checked. Write `checked: todo.done`, not
-  `checked: todo.done ? "true" : undefined`. Attributes where `"false"` is a
-  real value (`aria-*`, `data-*`, `draggable`, `spellcheck`) still get the
-  text `"false"`.
-- **`0` and `""` render as text.** `count && span(count)` now shows `0` when
-  `count` is `0`; write `count > 0 && span(count)`.
-- **Scoped CSS uses native `@scope`.**
-  - It needs Chrome/Edge 118, Safari 17.4 or Firefox 146.
-  - Selectors other than `:scope` no longer get the scope class's specificity,
-    so a more specific global rule now wins over them.
-  - Move `@keyframes`, `@font-face` and `@import` into a plain `style` element.
-  - `utils/cssom.js` is removed. Class names are unchanged, and `css.js` no
-    longer needs minidom to load in Node.
-- **Assigning an array updates it in place, like objects.** A reference to the
-  old array (`const old = state.list; state.list = [9]`) now shows the new
-  contents; read `state.list.toJSON` first if you need a snapshot.
-- **Array items keep their identity.** A reference to an item follows it
-  through `splice`, `sort` and `reverse` (it used to show whatever moved into
-  its slot). Assigning a value from another part of the state copies it.
-- **JSX:** set `"jsxImportSource": "skruv"` (was `@skruv/jsx`) or
-  `"skruv/react"` (was `@skruv/jsx-react`) and remove those packages. With
-  `skruv/react`:
-  - `onChange` listens for `input`, as in React.
-  - camelCase SVG attributes (`viewBox`) are kept as written.
-  - `class`, `for` and `onclick` are type errors.
-- **liten:** `import { e, r } from "skruv/liten"` instead of `@skruv/liten`.
-- **`skruvAfterCreate` runs once per element.** Code that relied on it running
-  again on re-renders belongs in the render or the state logic.
-- **Event handlers are compared by function identity** (0.7 compared their
-  source text). An inline handler now sees the current values on every render,
-  and a handler whose key is dropped is removed.
-- **Tests and SSR with minidom:**
-  - `FormData` and form `reset()` follow browser rules: unchecked boxes are
-    left out, a checkbox without a value submits `"on"`, and `"false"` no
-    longer means unchecked.
-  - `dispatchEvent` passes the event itself (with `target` and
-    `currentTarget`).
-  - `checked`, `selected` and `muted` coerce to booleans.
-  - Assertions written against the old behaviour need updating.
-- **TypeScript:**
-  - `checked` and `selected` accept only booleans, and `loop` no longer
-    accepts numbers.
-  - `syncify` returns `Syncified<T>`.
-  - Handlers' `e.currentTarget` is the DOM element type.
-  - Assign objects and arrays in state with `setState(state, key, value)`.
-
-Workarounds you can remove:
-
-- **Positional lists under `syncify`.** Object `skruvKey`s now work there; a
-  `createState` item makes a good key.
-- **Walking a form's children in minidom tests.** Use `new FormData(form)` and
-  `form.reset()`, as in the browser.
-- **Long import maps.** `"skruv/utils/": "./node_modules/skruv/utils/"` covers
-  every utility (see [Quick start](#quick-start)), and Node resolves the same
-  `skruv/...` imports through the package's `exports` map.
 
 ## Contributing
 
