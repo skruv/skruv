@@ -216,28 +216,32 @@ argument is a plain object it holds the attributes; everything else is a child.
 
 Diffing a node is cheap, but a long list diffs every item on every render.
 For elements whose content never changes once shown, add
-`skruvRenderOnce: true`:
+`skruvRenderOnce: true` next to a `skruvKey`:
 
 ```js
 ol(rows.map((row) => li({ skruvKey: row, skruvRenderOnce: true }, row.label)))
 ```
 
+- It needs a `skruvKey`; rendering it without one throws a `TypeError`.
+  The key makes sure a skipped element shows the item it was rendered for:
+  without one, elements are matched by position, so a reused element could
+  keep another item's content. For an element outside a list, any object
+  works (`const footerKey = {}`).
 - The first render into the element renders it as usual: a new element, one
   that replaces an element with another tag, or one taken over from
-  server-rendered HTML.
-- After that, a parent's render leaves the element, its attributes and its
+  server-rendered HTML. So does a render with another key.
+- After that, a parent's render with the same key leaves the element, its attributes and its
   children as they are, so nothing in it is diffed. Its own async children
   still update it, and a keyed element still moves. When one of them yields,
   the element is diffed like any other, which removes children another
   library added to it; give that library its own element with
   `skruvExternalChildren` (see [Attributes](#attributes)).
-- To show new content, give it a new element: a new key (e.g. a new object
-  for a changed row), or leave the flag off while it can change. Event
+- To show new content, give it a new key (e.g. a new object for a changed
+  row), or leave the flag off while it can change. A key changed in place
+  (a `createState` item whose fields you assign) is the same key, so the
+  change is not shown. Event
   handlers keep the functions from the first render, so read live state in
   them rather than values captured at render time.
-- Elements without a key are matched by position. In a list whose items are
-  added, removed or reordered, add a `skruvKey`, or an element may keep the
-  content of the item that was there before.
 - Async components in the skipped part of a new tree are stopped at once;
   the ones from the first render keep running.
 

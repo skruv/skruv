@@ -29,7 +29,7 @@ export type SkruvAdditionalAttributes<T> = {
   'skruvWaitForNotEmpty'?: boolean
   /** Another library owns this element's children: skruv sets its attributes but never adds, changes or removes its children */
   'skruvExternalChildren'?: boolean
-  /** Render the element only the first time: later renders from a parent leave it, its attributes and its children as they are (its own async children still update it). Add a skruvKey in lists whose items move */
+  /** Render the element only the first time: later renders from a parent leave it, its attributes and its children as they are (its own async children still update it). Needs a skruvKey: rendering it without one throws */
   'skruvRenderOnce'?: boolean
 }
 
