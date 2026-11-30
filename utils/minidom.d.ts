@@ -44,6 +44,14 @@ export declare class Element {
     nodeName: string;
     data: string;
     isSvg: boolean;
+    /** @type {string | undefined} */
+    value: string | undefined;
+    /** @type {boolean | undefined} */
+    checked: boolean | undefined;
+    /** @type {boolean | undefined} */
+    selected: boolean | undefined;
+    /** @type {boolean | undefined} */
+    muted: boolean | undefined;
     /** @param {string} nodeName */
     constructor(nodeName?: string);
     /**
@@ -95,9 +103,9 @@ export declare class Element {
     getAttributeNames(): string[];
     /**
      * @param {string | number} name
-     * @param {any} value
+     * @param {string} value
      */
-    setAttribute(name: string | number, value: any): void;
+    setAttribute(name: string | number, value: string): void;
     /**
      * @param {string | number} name
      * @param {Function} _value
@@ -113,9 +121,11 @@ export declare class Element {
      * `detail` etc. are available, and `target`/`currentTarget` are set. Unlike
      * a browser it always bubbles to the parent. Plain objects (`{ type: "click" }`)
      * work too and get a no-op `preventDefault`.
-     * @param {Event} event
+     * @param {Event | { type: string }} event
      */
-    dispatchEvent(event: Event): void;
+    dispatchEvent(event: Event | {
+        type: string;
+    }): void;
     /**
      * Inclusive, like the DOM: a node contains itself and its descendants.
      * @param {Element | null} node
@@ -159,6 +169,41 @@ export declare class Location extends URL {
     /** @param {string|URL} url */
     replace(url: string | URL): void;
 }
+declare const NativeFormData: {
+    new (form?: HTMLFormElement, submitter?: globalThis.HTMLElement | null): FormData;
+    prototype: FormData;
+};
+declare const MiniFormData: {
+    new (form?: Element | ConstructorParameters<typeof NativeFormData>[0]): {
+        /** @type {Map<string, FormDataEntryValue[]>} */
+        _entries: Map<string, FormDataEntryValue[]>;
+        /** @param {string} name */
+        get(name: string): FormDataEntryValue | null;
+        /** @param {string} name */
+        getAll(name: string): FormDataEntryValue[];
+        /** @param {string} name */
+        has(name: string): boolean;
+        /**
+         * @param {string} name
+         * @param {FormDataEntryValue} value
+         */
+        append(name: string, value: FormDataEntryValue): void;
+        /**
+         * @param {string} name
+         * @param {FormDataEntryValue} value
+         */
+        set(name: string, value: FormDataEntryValue): void;
+        /** @param {string} name */
+        delete(name: string): void;
+        entries(): Generator<FormDataEntryValue[], void, unknown>;
+        keys(): Generator<string, void, unknown>;
+        values(): Generator<FormDataEntryValue, void, unknown>;
+        /** @param {Function} fn */
+        forEach(fn: Function): void;
+        [Symbol.iterator](): Generator<FormDataEntryValue[], void, unknown>;
+    };
+};
+export { MiniFormData as FormData };
 export declare class EventSource {
     CONNECTING: number;
     OPEN: number;
@@ -243,4 +288,3 @@ export declare const toHTML: (vDom: HTMLElement, context: string, headers: {
  * @returns {string}
  */
 export declare const toText: (vDom: HTMLElement) => string;
-export {};

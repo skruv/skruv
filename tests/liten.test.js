@@ -38,8 +38,7 @@ test("skruv/liten: r renders, updates and removes children", () => {
 test("skruv/liten: checked: false also resets the checked property", () => {
   const root = document.createElement("div")
   r(div(false, input({ type: "checkbox", checked: true })), root)
-  /** @type {any} */
-  const box = root.childNodes[0]
+  const box = /** @type {HTMLInputElement} */ (root.childNodes[0])
   assert.strictEqual(box.checked, true)
   r(div(false, input({ type: "checkbox", checked: false })), root)
   assert.strictEqual(box.checked, false)

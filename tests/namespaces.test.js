@@ -4,7 +4,7 @@ import assert from "node:assert"
 import { test } from "node:test"
 import { elementFactory, render } from "../skruv.js"
 import { AtomElement, HTMLElement, SVGElement } from "../utils/minidom.js"
-import isolated from "./isolated.js"
+import isolated, { findAll } from "./isolated.js"
 
 isolated("svg", () => {
   const { svg, polygon, foreignObject, div, line } = elementFactory
@@ -172,22 +172,6 @@ isolated("prefixed", () => {
 
 isolated("dom-cache-ns", () => {
   const { div, a, svg, script, svgScript, svgA } = elementFactory
-
-  /**
-   * @param {any} root
-   * @param {string} name
-   * @returns {any[]}
-   */
-  const findAll = (root, name) => {
-    const out = []
-    for (const c of root.childNodes) {
-      if (c.nodeName === name) {
-        out.push(c)
-      }
-      out.push(...findAll(c, name))
-    }
-    return out
-  }
 
   test("domCache is keyed per (namespace, tag) — the same local name does not collide across namespaces", () => {
     render(

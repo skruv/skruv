@@ -1,12 +1,11 @@
-/* global FormData */
 import assert from "node:assert"
 import { test } from "node:test"
 import { elementFactory, render } from "../skruv.js"
 import { css, cssTextGenerator } from "../utils/css.js"
-import { Location } from "../utils/minidom.js"
+import { FormData, Location, toText } from "../utils/minidom.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, syncify } from "../utils/syncify.js"
-import isolated from "./isolated.js"
+import isolated, { findAll, mini } from "./isolated.js"
 
 isolated("minidom", () => {
   test("minidom", async () => {
@@ -98,12 +97,10 @@ isolated("minidom-forms", () => {
     fieldset,
   } = elementFactory
 
-  /** @param {any} tree */
+  /** @param {ReturnType<typeof form>} tree */
   const renderForm = (tree) => {
     render(html(body(tree)))
-    /** @type {any} */
-    const el = document.documentElement.childNodes[0].childNodes[0]
-    return el
+    return mini(document.documentElement).childNodes[0].childNodes[0]
   }
 
   test("FormData follows the browser's rules for which controls submit", () => {
@@ -185,18 +182,17 @@ isolated("minidom-forms", () => {
     f.reset()
     assert.strictEqual(ta.value, "default text")
     assert.deepStrictEqual(
-      sel.childNodes.map((/** @type {any} */ o) => o.selected),
+      sel.childNodes.map((o) => o.selected),
       [true, false],
     )
     assert.deepStrictEqual(
-      multi.childNodes.map((/** @type {any} */ o) => o.selected),
+      multi.childNodes.map((o) => o.selected),
       [false, false],
     )
   })
 })
 
 isolated("minidom-formdata", () => {
-  const htmlNS = "http://www.w3.org/1999/xhtml"
   /** @param {number} ms */
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -208,64 +204,28 @@ isolated("minidom-formdata", () => {
     const frontend = await import(fresh)
     await frontend.default()
 
-    /**
-     * @param {any} node
-     * @param {(node: any) => void} fn
-     */
-    const walk = (node, fn) => {
-      fn(node)
-      for (const child of node.childNodes || []) {
-        walk(child, fn)
-      }
-    }
-    /** @type {{ form: any, input: any }} */
-    const found = { form: null, input: null }
-    walk(document.documentElement, (n) => {
-      if (n.nodeName === "form") {
-        found.form = n
-      }
-      if (n.nodeName === "input") {
-        found.input = n
-      }
-    })
-    assert.ok(found.form, "form rendered")
-    assert.ok(found.input, "input rendered")
+    const [formEl] = findAll(document.documentElement, "form")
+    const [input] = findAll(document.documentElement, "input")
+    assert.ok(formEl, "form rendered")
+    assert.ok(input, "input rendered")
 
-    found.input.value = "Test todo"
-    found.form.dispatchEvent({ type: "submit" }) // must not throw
+    input.value = "Test todo"
+    formEl.dispatchEvent({ type: "submit" }) // must not throw
     await sleep(50) // let the state subscription re-render
 
-    /** @param {any} node */
-    const text = (node) => {
-      if (node.nodeName === "#text") {
-        return node.data
-      }
-      let out = ""
-      for (const c of node.childNodes || []) {
-        out += text(c)
-      }
-      return out
-    }
-    const ol = { n: null }
-    walk(document.documentElement, (n) => {
-      if (n.nodeName === "ol") {
-        ol.n = n
-      }
-    })
-    assert.ok(text(ol.n).includes("Test todo"), "new todo rendered")
-    assert.strictEqual(found.input.value, "", "form reset cleared the input")
+    const [ol] = findAll(document.documentElement, "ol")
+    assert.ok(toText(ol).includes("Test todo"), "new todo rendered")
+    assert.strictEqual(input.value, "", "form reset cleared the input")
   })
 
   test("FormData reads named fields from a minidom form element", () => {
-    /** @type {any} */
-    const form = document.createElementNS(htmlNS, "form")
-    /** @type {any} */
-    const input = document.createElementNS(htmlNS, "input")
+    const form = document.createElement("form")
+    const input = document.createElement("input")
     input.setAttribute("type", "text")
     input.setAttribute("name", "todo")
     input.value = "from property" // value set as a property (what skruv does)
     form.appendChild(input)
-    const input2 = document.createElementNS(htmlNS, "input")
+    const input2 = document.createElement("input")
     input2.setAttribute("type", "text")
     input2.setAttribute("name", "todo")
     input2.setAttribute("value", "from attribute") // no property: fall back to attribute
@@ -282,21 +242,17 @@ isolated("minidom-formdata", () => {
   })
 
   test("form reset() restores controls from their attributes", () => {
-    /** @type {any} */
-    const form = document.createElementNS(htmlNS, "form")
-    /** @type {any} */
-    const input = document.createElementNS(htmlNS, "input")
+    const form = document.createElement("form")
+    const input = document.createElement("input")
     input.setAttribute("type", "text")
     input.setAttribute("name", "todo")
     form.appendChild(input)
-    /** @type {any} */
-    const checkbox = document.createElementNS(htmlNS, "input")
+    const checkbox = document.createElement("input")
     checkbox.setAttribute("type", "checkbox")
     checkbox.setAttribute("name", "flag")
     form.appendChild(checkbox)
     // checked is a boolean attribute: present means checked, even with the value "false"
-    /** @type {any} */
-    const defaultChecked = document.createElementNS(htmlNS, "input")
+    const defaultChecked = document.createElement("input")
     defaultChecked.setAttribute("type", "checkbox")
     defaultChecked.setAttribute("name", "other")
     defaultChecked.setAttribute("checked", "false")

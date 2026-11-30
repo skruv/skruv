@@ -54,6 +54,15 @@ export class Element {
     this.nodeName = nodeName
     this.data = ""
     this.isSvg = false
+    // Live form state, set as properties like in a browser (unset until then)
+    /** @type {string | undefined} */
+    this.value = undefined
+    /** @type {boolean | undefined} */
+    this.checked = undefined
+    /** @type {boolean | undefined} */
+    this.selected = undefined
+    /** @type {boolean | undefined} */
+    this.muted = undefined
   }
 
   /**
@@ -181,7 +190,7 @@ export class Element {
     if (this.nodeName !== "form") {
       return
     }
-    /** @param {any} node */
+    /** @param {Element} node */
     const visit = (node) => {
       const type = node.attributes.type
       if (node.nodeName === "input") {
@@ -228,7 +237,7 @@ export class Element {
 
   /**
    * @param {string | number} name
-   * @param {any} value
+   * @param {string} value
    */
   setAttribute(name, value) {
     this.attributes[name] = value
@@ -258,7 +267,7 @@ export class Element {
    * `detail` etc. are available, and `target`/`currentTarget` are set. Unlike
    * a browser it always bubbles to the parent. Plain objects (`{ type: "click" }`)
    * work too and get a no-op `preventDefault`.
-   * @param {Event} event
+   * @param {Event | { type: string }} event
    */
   dispatchEvent(event) {
     if (!Object.hasOwn(event, "target")) {
@@ -271,7 +280,7 @@ export class Element {
       value: this,
       configurable: true,
     })
-    if (typeof event.preventDefault !== "function") {
+    if (!("preventDefault" in event)) {
       Object.assign(event, { preventDefault: () => {} })
     }
     for (const listener of this.eventListeners[event.type] || []) {
@@ -424,7 +433,7 @@ Object.assign(globalThis, {
 /**
  * The options of a select, including those inside optgroups.
  * @param {Element} select
- * @returns {any[]}
+ * @returns {Element[]}
  */
 const optionsOf = (select) =>
   select.children
@@ -449,7 +458,7 @@ const isDisabled = (node) => {
 
 /**
  * The live `selected`/`checked` property when it has been set, else the attribute.
- * @param {any} node
+ * @param {Element} node
  * @param {"selected" | "checked"} key
  * @returns {boolean}
  */
@@ -471,10 +480,10 @@ const isOn = (node, key) => node[key] ?? node.attributes[key] !== undefined
 const NativeFormData = globalThis.FormData
 /**
  * @param {Element} form
- * @param {Map<string, any[]>} entries
+ * @param {Map<string, FormDataEntryValue[]>} entries
  */
 const collectFormFields = (form, entries) => {
-  /** @param {any} node */
+  /** @param {Element} node */
   const visit = (node) => {
     const tag = node.nodeName
     const name = node.attributes.name
@@ -484,7 +493,7 @@ const collectFormFields = (form, entries) => {
       name &&
       !isDisabled(node)
     ) {
-      /** @type {any[]} */
+      /** @type {string[]} */
       let values = []
       if (tag === "select") {
         const options = optionsOf(node)
@@ -511,14 +520,14 @@ const collectFormFields = (form, entries) => {
   form.childNodes?.forEach(visit)
 }
 const MiniFormData = class FormData {
-  /** @param {any} form */
+  /** @param {Element | ConstructorParameters<typeof NativeFormData>[0]} [form] */
   constructor(form) {
-    /** @type {Map<string, any[]>} */
+    /** @type {Map<string, FormDataEntryValue[]>} */
     this._entries = new Map()
     if (form instanceof Element) {
       collectFormFields(form, this._entries)
     } else if (NativeFormData) {
-      for (const [key, value] of new NativeFormData(/** @type {any} */ form)) {
+      for (const [key, value] of new NativeFormData(form)) {
         const values = this._entries.get(key) || []
         values.push(value)
         this._entries.set(key, values)
@@ -543,7 +552,7 @@ const MiniFormData = class FormData {
 
   /**
    * @param {string} name
-   * @param {any} value
+   * @param {FormDataEntryValue} value
    */
   append(name, value) {
     const values = this._entries.get(name) || []
@@ -553,7 +562,7 @@ const MiniFormData = class FormData {
 
   /**
    * @param {string} name
-   * @param {any} value
+   * @param {FormDataEntryValue} value
    */
   set(name, value) {
     this._entries.set(name, [value])
@@ -598,6 +607,8 @@ const MiniFormData = class FormData {
   }
 }
 Object.assign(globalThis, { FormData: MiniFormData })
+
+export { MiniFormData as FormData }
 
 // global variable to indicate that we are in an SSR setting
 globalThis.isSkruvSSR = true
