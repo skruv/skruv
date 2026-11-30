@@ -29,22 +29,11 @@ const document = {
    * @returns {Element}
    */
   createElementNS: (ns, nodeName) => {
-    if (ns === htmlNS) {
-      return new HTMLElement(nodeName)
+    const ElementClass = elementClasses.get(ns)
+    if (!ElementClass) {
+      throw new Error(`Unkown namespace: ${ns}`)
     }
-    if (ns === svgNS) {
-      return new SVGElement(nodeName)
-    }
-    if (ns === mathmlNS) {
-      return new MathMLElement(nodeName)
-    }
-    if (ns === atomNS) {
-      return new AtomElement(nodeName)
-    }
-    if (ns === sitemapNS) {
-      return new SitemapElement(nodeName)
-    }
-    throw new Error(`Unkown namespace: ${ns}`)
+    return new ElementClass(nodeName)
   },
   querySelector: () => null,
   querySelectorAll: () => [],
@@ -361,6 +350,22 @@ export class SVGElement extends Element {}
 export class AtomElement extends Element {}
 export class SitemapElement extends Element {}
 export class MathMLElement extends Element {}
+/** Namespace -> the element class `createElementNS` creates for it. */
+const elementClasses = new Map([
+  [htmlNS, HTMLElement],
+  [svgNS, SVGElement],
+  [mathmlNS, MathMLElement],
+  [atomNS, AtomElement],
+  [sitemapNS, SitemapElement],
+])
+/** Root tags that switch namespace, so they get an `xmlns` attribute in the output. */
+const rootNamespaces = new Map([
+  ["svg", svgNS],
+  ["math", mathmlNS],
+  ["feed", atomNS],
+  ["urlset", sitemapNS],
+  ["sitemapindex", sitemapNS],
+])
 export class HTMLOptionElement extends HTMLElement {}
 export class HTMLInputElement extends HTMLElement {}
 
@@ -739,17 +744,9 @@ const htmlTag = (vDom, headers) => {
  * @returns {string}
  */
 export const toHTML = (vDom, context, headers) => {
-  if (vDom.nodeName === "svg") {
-    vDom.setAttribute("xmlns", svgNS)
-  }
-  if (vDom.nodeName === "math") {
-    vDom.setAttribute("xmlns", mathmlNS)
-  }
-  if (vDom.nodeName === "feed") {
-    vDom.setAttribute("xmlns", atomNS)
-  }
-  if (vDom.nodeName === "urlset" || vDom.nodeName === "sitemapindex") {
-    vDom.setAttribute("xmlns", sitemapNS)
+  const xmlns = rootNamespaces.get(vDom.nodeName)
+  if (xmlns) {
+    vDom.setAttribute("xmlns", xmlns)
   }
 
   // If this is the root add a content-type header and the html/xml preamble

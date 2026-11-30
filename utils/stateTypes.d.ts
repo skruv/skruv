@@ -1,8 +1,5 @@
 /**
- * Types for `createState`.
- *
- * These can live here or be moved into `utilityTypes.js`; just update the
- * import in `state.js` accordingly.
+ * Types for `createState`, re-exported from `skruv/utilityTypes`.
  */
 export type StateLeaf = string | number | boolean | bigint | symbol | null | undefined | ((...args: never[]) => unknown) | Date | RegExp | Map<unknown, unknown> | Set<unknown> | WeakMap<WeakKey, unknown> | WeakSet<WeakKey> | Promise<unknown>;
 export type StateGenerator<K, V> = AsyncIterable<V> & {

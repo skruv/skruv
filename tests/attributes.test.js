@@ -153,7 +153,7 @@ isolated("boolean-attributes", () => {
     // Typed as exactly boolean: these get on/off semantics at runtime. aria-* and
     // spellcheck are "true"/"false" keyword attributes, written as strings.
     const typed = new Set(
-      [...types.matchAll(/^\s+'([\w-]+)'\?: boolean \| (?:undefined|false)$/gm)]
+      [...types.matchAll(/^\s+'([\w-]+)'\?: boolean \| undefined$/gm)]
         .map((m) => m[1])
         .filter((name) => !name.startsWith("aria-") && name !== "spellcheck"),
     )

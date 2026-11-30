@@ -1,8 +1,5 @@
 /**
- * Types for `createState`.
- *
- * These can live here or be moved into `utilityTypes.js`; just update the
- * import in `state.js` accordingly.
+ * Types for `createState`, re-exported from `skruv/utilityTypes`.
  */
 
 /**
