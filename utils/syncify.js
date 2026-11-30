@@ -193,8 +193,7 @@ const release = (vnode) => {
 }
 
 /**
- * A copy that render threw away without rendering it (a keyed item skipped as
- * unchanged, or a result no place could show): release it and every vnode in
+ * A result no place could show: release it and every vnode in
  * it that never rendered, so the async sources started for it stop and their
  * places do not keep it alive. Vnodes that rendered (render sets `alive`) are
  * live content shared with the page, e.g. a cached result; they are left as
@@ -449,11 +448,9 @@ const walk = (value, key, parent, cbparent, root) => {
         }
         return true
       }
-      // render calls these when the vnode no longer renders anything, or
-      // when it throws the vnode away without rendering it
+      // render calls this when the vnode no longer renders anything
       const vnode = newVal
       newVal.released = () => release(vnode)
-      newVal.discarded = () => discard(vnode)
     } else if (cbparent?.r) {
       cb = cbparent
     }

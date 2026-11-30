@@ -8,26 +8,6 @@ const sitemapNS = "https://www.sitemaps.org/schemas/sitemap/0.9"
  */
 const keyed = new WeakMap()
 /**
- * DOM node -> a shallow copy of the skruvKey it was last rendered with, used
- * to detect changes inside a key object that is mutated in place (plus its
- * state change count, under versionKey).
- * @type {WeakMap<Node, Record<string | symbol, unknown>>}
- */
-const keyCopies = new WeakMap()
-/**
- * createState values expose their change count under this symbol; nested
- * changes count too, so a key whose fields are unchanged but whose nested
- * values changed is not skipped.
- */
-const versionKey = Symbol.for("skruv.state.version")
-/**
- * Keyed vnodes that were skipped as unchanged. Like a render, a skip means the
- * vnode has seen the key, so re-rendering it later from a cached async result
- * must not refresh the key copy either.
- * @type {WeakSet<object>}
- */
-const keySkipped = new WeakSet()
-/**
  * The DOM node rendered for a skruvKey (undefined = unkeyed). Keys must be
  * objects/arrays; anything else gets an explanatory error instead of the
  * engine's opaque weak-map message.
@@ -45,7 +25,10 @@ const getKey = (key) => {
   }
   return keyed.get(key)
 }
-/** @type {WeakMap<Node, object>} */
+/**
+ * DOM node -> the skruvKey it was last rendered with.
+ * @type {WeakMap<Node, object>}
+ */
 const oldKeys = new WeakMap()
 /** @type {WeakMap<Node, Record<string, unknown>>} */
 const attributesMap = new WeakMap()
@@ -451,6 +434,18 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
       oldAttributes[key] = undefined
     }
   }
+  // Registered before the children, so every path below keeps it (an element
+  // with no children returns early)
+  const key = attributes.skruvKey
+  if (key) {
+    getKey(key) // throws for primitive keys, so key is an object below
+    keyed.set(key, el)
+    oldKeys.set(el, key)
+  }
+  // Another library owns the children: skruv manages only the attributes
+  if (attributes.skruvExternalChildren) {
+    return
+  }
   if (!children.length && el.childNodes.length) {
     if (attributes.skruvWaitForNotEmpty) {
       return
@@ -495,48 +490,18 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
             el.appendChild(keyedNode)
           }
         }
-        // Same key object, unchanged contents since last render: skip it
+        // The node now belongs to another key: render a new one. Otherwise
+        // the keyed node is reused and, like any node, diffed against the new
+        // vnode: a key decides which node is reused, never whether its
+        // contents are up to date
         forceFull = attrs.skruvKey !== oldKeys.get(el.childNodes[i])
-        const lastKeyCopy = keyCopies.get(el.childNodes[i])
-        if (
-          !forceFull &&
-          !attrs.skruvKeyForce &&
-          lastKeyCopy &&
-          lastKeyCopy[versionKey] ===
-            /** @type {Record<symbol, unknown>} */ (attrs.skruvKey)[
-              versionKey
-            ] &&
-          Object.entries(/** @type {object} */ (attrs.skruvKey)).every(
-            ([k, v]) => v === lastKeyCopy[k],
-          )
-        ) {
-          keySkipped.add(child)
-          // this copy is thrown away: syncify stops what it started for it
-          const thrownAway = /** @type {{ discarded?: () => void }} */ (child)
-          thrownAway.discarded?.()
-          continue
-        }
       } else {
-        forceFull = keyCopies.has(el.childNodes[i])
+        // An unkeyed or new-keyed child does not take over a keyed node, which
+        // its key may still bring back
+        forceFull = oldKeys.has(el.childNodes[i])
       }
     }
     render(child, el.childNodes[i] ?? null, el, ns, forceFull)
-  }
-  const key = attributes.skruvKey
-  if (key) {
-    getKey(key) // throws for primitive keys, so key is an object below
-    keyed.set(key, el)
-    oldKeys.set(el, key)
-    // Re-rendering a vnode that was already rendered or skipped (an ancestor
-    // re-rendered from a cached async result) shows what the key held when
-    // that vnode was made, not now: keep the old copy so a key mutated in
-    // place still re-renders the next new vnode
-    if (previousOwner !== vnode && !keySkipped.has(vnode)) {
-      keyCopies.set(el, {
-        ...key,
-        [versionKey]: /** @type {Record<symbol, unknown>} */ (key)[versionKey],
-      })
-    }
   }
 }
 
