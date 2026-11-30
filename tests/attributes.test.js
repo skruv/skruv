@@ -129,6 +129,50 @@ isolated("boolean-attributes", () => {
     )
   })
 
+  test("null and false remove other attributes, as they render nothing as children", () => {
+    /** @param {boolean} on */
+    const tree = (on) =>
+      html(
+        body(
+          div({
+            class: on && "active",
+            title: on ? "t" : null,
+            id: on ? "x" : undefined,
+            contenteditable: on ? "true" : false,
+            draggable: on ? "true" : false,
+          }),
+        ),
+      )
+    render(tree(false))
+    const empty =
+      '<!DOCTYPE html><html><body><div contenteditable="false" draggable="false"></div></body></html>'
+    assert.strictEqual(document.documentElement.innerHTML, empty)
+    render(tree(true))
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      '<!DOCTYPE html><html><body><div contenteditable="true" draggable="true" class="active" title="t" id="x"></div></body></html>',
+    )
+    render(tree(false))
+    assert.strictEqual(document.documentElement.innerHTML, empty)
+  })
+
+  test('the text "null" or "false" changing to null or false removes the attribute', () => {
+    /** @param {string | null | false} v */
+    const tree = (v) => html(body(div({ title: v })))
+    render(tree("null"))
+    render(tree(null))
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      "<!DOCTYPE html><html><body><div></div></body></html>",
+    )
+    render(tree("false"))
+    render(tree(false))
+    assert.strictEqual(
+      document.documentElement.innerHTML,
+      "<!DOCTYPE html><html><body><div></div></body></html>",
+    )
+  })
+
   test("the boolean attribute set in skruv.js matches the attributes typed as boolean", async () => {
     const types = await readFile(
       new URL("../utilityTypes.ts", import.meta.url),

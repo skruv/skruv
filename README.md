@@ -145,8 +145,12 @@ argument is a plain object it holds the attributes; everything else is a child.
 - **Boolean attributes** (`disabled`, `checked`, `open`, …): `true` adds the
   attribute and `false` removes it. Any other value also adds it, because in
   HTML a boolean attribute is on whenever it is present, even as
-  `disabled="false"`. Attributes where `"false"` is a real value (`aria-*`,
-  `spellcheck`, `draggable`, `data-*`, …) get `false` as the text `"false"`.
+  `disabled="false"`.
+- **`null`, `undefined` and `false` remove an attribute**, as they render
+  nothing as children, so `class: active && "active"` works. Attributes where
+  `"false"` is a real value (`aria-*`, `data-*`, `contenteditable`,
+  `draggable`, `spellcheck`, `writingsuggestions`, `preserveAlpha`) get
+  `false` as the text `"false"` instead.
 - **`checked`, `selected`, `value`, `muted`** are also set as DOM properties,
   because the attribute only holds the initial value. Leaving the key out keeps
   what the user changed. `value: undefined` sets the text `"undefined"`; use
