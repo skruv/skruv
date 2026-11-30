@@ -249,9 +249,12 @@ export class Element {
     this.childNodes?.forEach(visit)
   }
 
-  /** @param {string | number} name */
+  /**
+   * The attribute's value, or `null` if it is not set (like a browser).
+   * @param {string | number} name
+   */
   getAttribute(name) {
-    return this.attributes[name]
+    return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null
   }
 
   /** @param {string | number} name */

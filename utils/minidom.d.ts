@@ -97,8 +97,11 @@ export declare class Element {
      * value) and, for a textarea, its text content.
      */
     reset(): void;
-    /** @param {string | number} name */
-    getAttribute(name: string | number): string;
+    /**
+     * The attribute's value, or `null` if it is not set (like a browser).
+     * @param {string | number} name
+     */
+    getAttribute(name: string | number): string | null;
     /** @param {string | number} name */
     removeAttribute(name: string | number): void;
     getAttributeNames(): string[];
