@@ -3,26 +3,11 @@ import assert from "node:assert"
 import { readFile } from "node:fs/promises"
 import { test } from "node:test"
 import { elementFactory, render } from "../skruv.js"
-import isolated from "./isolated.js"
+import isolated, { findAll, mini } from "./isolated.js"
 
 isolated("attr-omit", () => {
   const { div, input, select, option } = elementFactory
 
-  /**
-   * @param {any} root
-   * @param {string} name
-   * @returns {any[]}
-   */
-  const findAll = (root, name) => {
-    const out = []
-    for (const c of root.childNodes) {
-      if (c.nodeName === name) {
-        out.push(c)
-      }
-      out.push(...findAll(c, name))
-    }
-    return out
-  }
   /** @param {string} n */
   const $$ = (n) => findAll(document.documentElement, n)
 
@@ -110,8 +95,7 @@ isolated("boolean-attributes", () => {
         ),
       ),
     )
-    /** @type {any} */
-    const [cb, vid] = document.documentElement.childNodes[0].childNodes
+    const [cb, vid] = mini(document.documentElement).childNodes[0].childNodes
     assert.strictEqual(cb.checked, true)
     assert.strictEqual(vid.muted, true)
     render(
@@ -168,28 +152,13 @@ isolated("boolean-attributes", () => {
 isolated("listener-rebind", () => {
   const { div, button } = elementFactory
 
-  /**
-   * @param {any} root
-   * @param {string} name
-   * @returns {any[]}
-   */
-  const findAll = (root, name) => {
-    const out = []
-    for (const c of root.childNodes) {
-      if (c.nodeName === name) {
-        out.push(c)
-      }
-      out.push(...findAll(c, name))
-    }
-    return out
-  }
   /** @param {string} n */
   const $$ = (n) => findAll(document.documentElement, n)
 
   test("listener rebind: same-source new capture, changed source, and removal", () => {
     let snap = 0
     let step = 1
-    /** @type {any[]} */
+    /** @type {string[]} */
     const fired = []
     const makeTree = () => {
       const aSnap = snap // snapshot at render time: same source, different capture

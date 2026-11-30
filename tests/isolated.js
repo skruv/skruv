@@ -1,3 +1,4 @@
+/** @import { Element } from "../utils/minidom.js" */
 import { before, describe } from "node:test"
 
 import { reset as resetDom } from "../utils/minidom.js"
@@ -17,3 +18,22 @@ export default (name, fn) =>
     })
     fn()
   })
+
+/**
+ * A node as it is under test: lib.dom types `document` as a browser
+ * document, but the tests run against minidom.
+ * @param {unknown} node
+ */
+export const mini = (node) => /** @type {Element} */ (node)
+
+/**
+ * The descendants of `root` with the given node name, in document order.
+ * @param {unknown} root
+ * @param {string} name
+ * @returns {Element[]}
+ */
+export const findAll = (root, name) =>
+  mini(root).childNodes.flatMap((c) => [
+    ...(c.nodeName === name ? [c] : []),
+    ...findAll(c, name),
+  ])

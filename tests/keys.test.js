@@ -5,7 +5,7 @@ import wait from "../utils/generators/waitPromise.js"
 import { getDocumentElement, toHTML } from "../utils/minidom.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, syncify } from "../utils/syncify.js"
-import isolated from "./isolated.js"
+import isolated, { findAll } from "./isolated.js"
 
 isolated("key", () => {
   const { body, html, div } = elementFactory
@@ -270,7 +270,7 @@ isolated("key-lookup", () => {
     const origGet = WeakMap.prototype.get
     let undefGets = 0
     /**
-     * @param {any} k
+     * @param {WeakKey} k
      */
     WeakMap.prototype.get = function (k) {
       if (k === undefined) {
@@ -296,21 +296,6 @@ isolated("key-lookup", () => {
 
 isolated("key-syncify", () => {
   const { html, head, body, ol, li } = elementFactory
-  /**
-   * @param {any} root
-   * @param {string} name
-   * @returns {any[]}
-   */
-  const findAll = (root, name) => {
-    const out = []
-    for (const c of root.childNodes) {
-      if (c.nodeName === name) {
-        out.push(c)
-      }
-      out.push(...findAll(c, name))
-    }
-    return out
-  }
 
   test("syncify keeps stable skruvKey objects by reference so keyed nodes are reused across yields", async () => {
     const keys = [{ id: "a" }, { id: "b" }]

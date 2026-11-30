@@ -47,9 +47,11 @@ if (!input) {
 // code via cachedData, so the per-request cost is context setup + execution,
 // not recompilation.
 const script = await readFile(input, "utf8")
-const cachedData = /** @type {any} */ (
-  new vm.SourceTextModule(script)
-).createCachedData()
+// createCachedData is missing from @types/node's SourceTextModule
+const cachedData =
+  /** @type {vm.SourceTextModule & { createCachedData(): Buffer }} */ (
+    new vm.SourceTextModule(script)
+  ).createCachedData()
 
 const server = createServer()
 server.on("request", async (req, res) => {
@@ -75,7 +77,7 @@ server.on("request", async (req, res) => {
       fetch,
     }
     const vmContext = vm.createContext(context)
-    /** @type {{ context: any, cachedData?: any }} */
+    /** @type {vm.SourceTextModuleOptions} */
     const moduleOptions = { context: vmContext }
     if (cachedData) {
       moduleOptions.cachedData = cachedData
@@ -90,7 +92,10 @@ server.on("request", async (req, res) => {
     await runningVm.evaluate()
     // Same completion contract as utils/ssr.js. typeof/then checks, not
     // instanceof — realm-crossing values fail host instanceof checks.
-    const done = /** @type {any} */ (runningVm.namespace).default
+    const done =
+      /** @type {{ default?: (() => unknown) | PromiseLike<unknown> }} */ (
+        runningVm.namespace
+      ).default
     if (typeof done === "function") {
       await done()
     } else if (done && typeof done.then === "function") {

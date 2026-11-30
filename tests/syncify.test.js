@@ -3,10 +3,9 @@ import { test } from "node:test"
 import { elementFactory, render } from "../skruv.js"
 import addLoader from "../utils/generators/addLoader.js"
 import wait from "../utils/generators/waitPromise.js"
-import { HTMLElement } from "../utils/minidom.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, reset, syncify } from "../utils/syncify.js"
-import isolated from "./isolated.js"
+import isolated, { mini } from "./isolated.js"
 
 isolated("syncify", () => {
   const internalFunc1 = () => {}
@@ -145,8 +144,8 @@ isolated("generator", () => {
 
   const state = createState({ str: "" })
 
-  /** @type {HTMLElement | any} */
-  let elem = new HTMLElement()
+  /** @type {Element | undefined} */
+  let elem
 
   test("update on state update: Array", async () => {
     render(
@@ -182,7 +181,7 @@ isolated("generator", () => {
         .textContent,
       "test2",
     )
-    assert.strictEqual(elem.nodeName, "div")
+    assert.strictEqual(elem?.nodeName, "div")
   })
 })
 
@@ -275,7 +274,7 @@ isolated("loader", () => {
 isolated("loader-example", () => {
   const sectionHTML = () => {
     const main = document.documentElement.childNodes[1].childNodes[0]
-    return /** @type {any} */ (main.childNodes[3]).innerHTML
+    return mini(main).childNodes[3].innerHTML
   }
 
   test("examples/loader: the canvas shows while loading, then the content replaces it", async (t) => {

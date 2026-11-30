@@ -12,7 +12,7 @@ isolated("state", () => {
 
   /** Resolve with the iterator's next value, or "TIMEOUT" if it never wakes. */
   const nextOrTimeout = async (
-    /** @type {AsyncIterator<any>} */ it,
+    /** @type {AsyncIterator<unknown>} */ it,
     ms = 100,
   ) =>
     Promise.race([

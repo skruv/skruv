@@ -17,11 +17,11 @@ const keyCopies = new WeakMap()
  * The DOM node rendered for a skruvKey (undefined = unkeyed). Keys must be
  * objects/arrays; anything else gets an explanatory error instead of the
  * engine's opaque weak-map message.
- * @param {object|undefined} key
+ * @param {unknown} key
  * @returns {ChildNode|undefined}
  */
 const getKey = (key) => {
-  if (key === undefined) {
+  if (key == null) {
     return undefined
   }
   if (typeof key !== "object") {
@@ -102,11 +102,9 @@ const booleanAttributes = new Set(
  */
 const isListener = (v) => typeof v === "function"
 /**
- * The current value may be a vnode, a string/number text node, or a boolean.
- * It is handled dynamically (its `t`, `c`, `r` properties are read at
- * runtime), so it is typed as `any` rather than the `Vnode` union, which
- * would make the type of `current.c` too deep to instantiate.
- * @param {any} current
+ * The current value may be a vnode, a string/number text node, or a boolean
+ * (or null/undefined), which renders nothing.
+ * @param {unknown} current
  * @param {ChildNode | null} [currentNode] The node to render into (replaced if it does not match)
  * @param {ParentNode | null} [parentNode]
  * @param {string} [ns]
@@ -129,25 +127,30 @@ export const render = (
     }
     return
   }
+  const txtNode = typeof current === "string" || typeof current === "number"
+  // Anything that is not text is a vnode. Typed by what render reads: the
+  // element types in utilityTypes.ts are too deep to instantiate here.
+  const vnode = /** @type {{ t: string, c: unknown[], r?: () => boolean }} */ (
+    current
+  )
   if (
     !globalThis?.isSkruvSSR &&
-    current?.t?.toLowerCase() === "skruvtext" &&
-    current?.c?.[0]
+    vnode.t?.toLowerCase() === "skruvtext" &&
+    vnode.c?.[0]
   ) {
     const rendered = stillRendered(currentNode, parentNode)
-    current.r = () => {
+    vnode.r = () => {
       if (!currentNode || !rendered()) {
         return false
       }
-      render(current, currentNode, parentNode, ns)
+      render(vnode, currentNode, parentNode, ns)
       return true
     }
-    render(current?.c?.[0], currentNode)
+    render(vnode.c[0], currentNode)
     return
   }
-  const txtNode = typeof current === "string" || typeof current === "number"
   // For prefixed names (svgA, atomTitle, …) the tag is the local name
-  const [tag, tagNS] = namespaced.get(current.t) ?? [current.t]
+  const [tag, tagNS] = namespaced.get(vnode.t) ?? [vnode.t]
   if (
     forceFull ||
     !currentNode ||
@@ -161,8 +164,8 @@ export const render = (
       ns = tagNS ?? ns
       // Keyed by (namespace, tag): the same local name is a different element across namespaces (a, script, style, …)
       const cachedNode =
-        domCache[`${ns}:${current.t}`] || document.createElementNS(ns, tag)
-      domCache[`${ns}:${current.t}`] = cachedNode
+        domCache[`${ns}:${vnode.t}`] || document.createElementNS(ns, tag)
+      domCache[`${ns}:${vnode.t}`] = cachedNode
       // A shallow clone of an Element is an Element (lib.dom types it as Node)
       currentNode = /** @type {Element} */ (cachedNode.cloneNode(false))
     }
@@ -185,31 +188,34 @@ export const render = (
   // Text vnodes returned above; for anything else currentNode now is (or was
   // just replaced by) an element matching the tag.
   const el = /** @type {Element} */ (currentNode)
-  owners.set(el, current)
-  if (current.r) {
+  owners.set(el, vnode)
+  if (vnode.r) {
     const rendered = stillRendered(el, parentNode)
-    current.r = () => {
-      if (owners.get(el) !== current || !rendered()) {
+    vnode.r = () => {
+      if (owners.get(el) !== vnode || !rendered()) {
         return false
       }
-      render(current, el, parentNode, ns)
+      render(vnode, el, parentNode, ns)
       return true
     }
   }
   // This needs to come after the .r callback is registered since it should apply to child nodes, not the current node.
-  if (current.t === "foreignObject") {
+  if (vnode.t === "foreignObject") {
     ns = htmlNS
   }
-  /** @type {any[]} */
-  let children = current.c.flat(Infinity)
+  // Children are vnodes, text or booleans; on the latter these are undefined
+  let children =
+    /** @type {{ t?: string, c?: unknown[], isSkruvDom?: boolean }[]} */ (
+      vnode.c.flat(Infinity)
+    )
   if (!globalThis?.isSkruvSSR) {
     children = children.filter((c) => !c?.t?.startsWith("skruv"))
   }
-  /** @type {any} */
+  /** @type {Record<string, unknown>} */
   let attributes = {}
   let oldAttributes = attributesMap.get(el)
   if (children[0]?.constructor === Object && !children[0]?.isSkruvDom) {
-    attributes = children[0]
+    attributes = /** @type {Record<string, unknown>} */ (children[0])
     children = children.slice(1)
     if (!oldAttributes) {
       oldAttributes = {}
@@ -226,7 +232,7 @@ export const render = (
       }
       if (key === "skruvAfterCreate") {
         // Run after we have processed all the attributes and children
-        setTimeout(() => value(el), 0)
+        setTimeout(() => /** @type {(el: Element) => void} */ (value)(el), 0)
         oldAttributes[key] = value
         continue
       }
@@ -242,7 +248,10 @@ export const render = (
             el.removeEventListener(evt, oldVal)
           }
           if (value) {
-            el.addEventListener(evt, value)
+            el.addEventListener(
+              evt,
+              /** @type {EventListenerOrEventListenerObject} */ (value),
+            )
           }
         }
         oldAttributes[key] = value
@@ -257,8 +266,7 @@ export const render = (
       ) {
         // These attributes only hold the default; the live state is the property
         // (defaultChecked/checked, …). Custom elements get every value as a property.
-        const anyEl = /** @type {any} */ (el)
-        anyEl[key] = value
+        Reflect.set(el, key, value)
       }
       const isBoolean = booleanAttributes.has(key)
       if (value === undefined || (isBoolean && value === false)) {
@@ -302,17 +310,24 @@ export const render = (
   }
   for (let i = 0; i < children.length; i++) {
     let forceFull = false
-    if (children[i]?.c) {
+    const child = children[i]
+    if (child?.c) {
       // c[0] is the attributes object (if the child has any)
-      const attrs = children[i].c[0]
+      const attrs = /** @type {Record<string, unknown> | undefined} */ (
+        child.c[0]
+      )
       const keyedNode = getKey(attrs?.skruvKey)
-      if (keyedNode) {
+      if (attrs && keyedNode) {
         if (keyedNode !== el.childNodes[i]) {
           if (keyedNode === el.childNodes[i + 1]) {
             el.removeChild(el.childNodes[i])
           } else if (
             el.childNodes[i] &&
-            getKey(children[i + 1]?.c?.[0]?.skruvKey) === el.childNodes[i]
+            getKey(
+              /** @type {Record<string, unknown> | undefined} */ (
+                children[i + 1]?.c?.[0]
+              )?.skruvKey,
+            ) === el.childNodes[i]
           ) {
             el.insertBefore(keyedNode, el.childNodes[i])
           } else if (el.childNodes[i]) {
@@ -328,8 +343,8 @@ export const render = (
           !forceFull &&
           !attrs.skruvKeyForce &&
           lastKeyCopy &&
-          Object.keys(attrs.skruvKey).every(
-            (k) => attrs.skruvKey[k] === lastKeyCopy[k],
+          Object.entries(/** @type {object} */ (attrs.skruvKey)).every(
+            ([k, v]) => v === lastKeyCopy[k],
           )
         ) {
           continue
@@ -338,11 +353,11 @@ export const render = (
         forceFull = keyCopies.has(el.childNodes[i])
       }
     }
-    render(children[i], el.childNodes[i] ?? null, el, ns, forceFull)
+    render(child, el.childNodes[i] ?? null, el, ns, forceFull)
   }
   const key = attributes.skruvKey
   if (key) {
-    getKey(key) // throws for primitive keys
+    getKey(key) // throws for primitive keys, so key is an object below
     keyed.set(key, el)
     oldKeys.set(el, key)
     keyCopies.set(el, { ...key })
@@ -353,7 +368,7 @@ export const elementFactory = new Proxy(
   /** @type {import("./utilityTypes.js").ElementMap} */ ({}),
   {
     get: (_, t) => {
-      /** @param {any[]} c */
+      /** @param {unknown[]} c */
       return (...c) => ({ isSkruvDom: true, t, c })
     },
   },
