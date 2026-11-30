@@ -14,6 +14,24 @@
   wins; and at-rules that cannot be nested (`@keyframes`,
   `@font-face`, `@import`) are ignored inside a scoped stylesheet; put them in
   a plain `style` element.
+- **`skruvAfterCreate`** runs once per element: the first time skruv renders
+  it (a new element, or one taken over from server-rendered HTML). It used to
+  run again whenever a render passed a different function, so an inline arrow
+  ran on every render.
+
+### Fixed
+
+- A `skruvKey` object mutated in place could be skipped and leave stale
+  content with `syncify`, when an ancestor re-rendered from an older result
+  first (e.g. a sibling generator yielding before the list).
+- `syncify`: a component with a stable identity (e.g. a module-level function
+  or async generator function) that a parent generator yields again no longer
+  freezes. Function components are called again, and an async component
+  updates every place it is used.
+- `cssTextGenerator` no longer loses a stylesheet registered while it is
+  suspended, and several instances (e.g. two `style` elements) all update.
+- minidom: `checked`, `selected` and `muted` coerce to booleans like in a
+  browser and reflect the attribute until set.
 
 ## 0.8.0 (2026-11-29)
 
