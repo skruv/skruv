@@ -15,3 +15,5 @@ jobs:
           npm ci --silent
           npm run pre-release
           [[ -z $(git status -s) ]] || (git status -s; echo "changes to files in CI"; exit 1);
+      - name: examples in a real browser
+        run: npm run test-browser
