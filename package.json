@@ -61,13 +61,12 @@
     "skruv-ssr-dev": "./utils/ssr-dev.js"
   },
   "scripts": {
-    "build": "npm run build-jsx-runtimes && npm run build-liten && npm run build-ssr && npm run build-index && npm run build-jsx && npm run build-todo",
+    "build": "npm run build-jsx-runtimes && npm run build-liten && npm run build-ssr && npm run build-index && npm run build-jsx",
     "build-index": "node ./utils/bundle.js skruv.js skruv.min.js",
     "build-jsx": "(cd examples/jsx && node ../../utils/bundle.js index.tsx index.min.js)",
     "build-jsx-runtimes": "esbuild utils/jsx-runtime.ts --format=esm --outfile=utils/jsx-runtime.js && esbuild utils/jsx-react-runtime.ts --format=esm --outfile=utils/jsx-react-runtime.js",
     "build-liten": "esbuild liten/index.js --bundle --minify --sourcemap=external --format=esm --outfile=liten/index.min.js",
     "build-ssr": "(cd examples/ssr && node ../../utils/bundle.js index.js index.min.js && node ../../utils/ssg.js 'https://skruv.io' index.min.js index.html)",
-    "build-todo": "(cd examples/todo && node ../../utils/bundle.js index.js index.min.js)",
     "cleanup": "find . -maxdepth 1 -iname '*.d.ts' -delete && find utils examples tests liten -iname '*.d.ts' -delete && find . -maxdepth 1 -iname '*.map' -delete && find utils examples tests liten -iname '*.map' -delete && find . -maxdepth 1 -iname '*.min.js' -delete && find utils examples tests liten -iname '*.min.js' -delete && rm -f utils/jsx-runtime.js utils/jsx-react-runtime.js",
     "lint": "biome ci",
     "lint-fix": "biome check --write",
