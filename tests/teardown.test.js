@@ -288,10 +288,10 @@ isolated("teardown during hydration", () => {
   })
 })
 
-isolated("teardown of skipped keyed items", () => {
+isolated("teardown in re-rendered keyed items", () => {
   const { html, head, body, main, ul, li, p, span } = elementFactory
 
-  test("inline components in keyed items skipped as unchanged are stopped", async () => {
+  test("an inline component in a keyed item is stopped when a new yield replaces it", async () => {
     const state = createState({ todos: [{ text: "a" }, { text: "b" }] })
     let running = 0
     const badge = () =>
@@ -325,7 +325,7 @@ isolated("teardown of skipped keyed items", () => {
     )
   })
 
-  test("a stable component in skipped keyed items does not keep their copies alive", async () => {
+  test("a stable component in keyed items does not keep their old copies alive", async () => {
     setFlagsFromString("--expose-gc")
     const gc = /** @type {() => void} */ (runInNewContext("gc"))
     const state = createState({

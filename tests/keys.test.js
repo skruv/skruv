@@ -5,7 +5,7 @@ import wait from "../utils/generators/waitPromise.js"
 import { getDocumentElement, toHTML } from "../utils/minidom.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, syncify } from "../utils/syncify.js"
-import isolated, { findAll } from "./isolated.js"
+import isolated, { findAll, mini } from "./isolated.js"
 
 isolated("key", () => {
   const { body, html, div } = elementFactory
@@ -38,10 +38,11 @@ isolated("key", () => {
           div({ skruvKey: testKeys[8] }, "Key8"),
           div({ skruvKey: testKeys[9] }, "Key9"),
         ),
-        // Check that we don't purge any children not created by skruv unless key changes
+        // Children added by another library are kept: skruvExternalChildren
         div(
           {
             skruvKey: arrayKey,
+            skruvExternalChildren: true,
             skruvAfterCreate: /** @param {HTMLElement} e */ async (e) => {
               e.textContent = "arrayKey"
             },
@@ -106,13 +107,14 @@ isolated("key", () => {
           div(),
         ),
         div({ skruvKey: testKeys[9] }, "Key9-noupdate"),
-        div({ skruvKey: arrayKey }),
+        div({ skruvKey: arrayKey, skruvExternalChildren: true }),
       ),
     )
+    // the keyed node is reused, and its contents are diffed like any node's
     assert(initialElements[9] === document.documentElement.childNodes[1])
     assert.strictEqual(
       document.documentElement.childNodes[1].textContent,
-      "Key9",
+      "Key9-noupdate",
     )
     assert(document.documentElement.childNodes[2].textContent === "arrayKey")
     assert(document.documentElement.childNodes[2] === arrayKeyedElem)
@@ -122,6 +124,7 @@ isolated("key", () => {
       ),
     )
 
+    // Without skruvExternalChildren, skruv manages the children again
     arrayKey.push(2)
     render(
       html(
@@ -176,7 +179,7 @@ isolated("key", () => {
     assert(document.documentElement.childNodes[3] === arrayKeyedElem)
     assert.equal(
       document.documentElement.innerHTML,
-      "<!DOCTYPE html><html><body><div></div><div>Key2</div><div>Key4</div><div>Key5</div><div>Key6</div><div>Key7</div><div>Key8</div><div></div></body><div>Key9</div><div>Key3</div><div>arrayKey-update</div><!--Testing a comment, with special chars!&lt;&gt;\"&'--><div>text nodes are removed when rendering to html</div></html>",
+      "<!DOCTYPE html><html><body><div></div><div>Key2</div><div>Key4</div><div>Key5</div><div>Key6</div><div>Key7</div><div>Key8</div><div></div></body><div>Key9-noupdate</div><div>Key3</div><div>arrayKey-update</div><!--Testing a comment, with special chars!&lt;&gt;\"&'--><div>text nodes are removed when rendering to html</div></html>",
     )
     const headers = {}
     toHTML(getDocumentElement(), "", headers)
@@ -234,32 +237,36 @@ isolated("key-error", () => {
 isolated("key-force", () => {
   const { div, ol, li } = elementFactory
 
-  test("skruvKeyForce re-renders a keyed node whose key is unchanged", () => {
+  test("content that is not part of the key still updates the keyed node", () => {
     const keys = [{ id: "a" }, { id: "b" }]
     let v = "A"
-    let force = false
     const makeTree = () =>
-      div(
-        ol(
-          li(
-            { skruvKey: keys[0], ...(force ? { skruvKeyForce: true } : {}) },
-            v,
-          ),
-          li({ skruvKey: keys[1] }, "b"),
-        ),
-      )
+      div(ol(li({ skruvKey: keys[0] }, v), li({ skruvKey: keys[1] }, "b")))
     render(makeTree())
     const olEl = document.documentElement.childNodes[0]
-    assert.strictEqual(olEl.childNodes[0].textContent, "A")
-    v = "B"
-    render(makeTree()) // key unchanged, no force → skip: content stays stale
-    assert.strictEqual(olEl.childNodes[0].textContent, "A")
     const liBefore = olEl.childNodes[0]
-    force = true
-    render(makeTree()) // skruvKeyForce → patched in place
+    assert.strictEqual(liBefore.textContent, "A")
+    v = "B" // not a field of the key
+    render(makeTree())
     assert.strictEqual(olEl.childNodes[0].textContent, "B")
-    assert.strictEqual(olEl.childNodes[0], liBefore)
+    assert.strictEqual(olEl.childNodes[0], liBefore) // patched in place
     assert.strictEqual(olEl.childNodes[1].textContent, "b")
+  })
+
+  test("skruvKeyForce is accepted and changes nothing", () => {
+    const key = { id: "a" }
+    let v = "A"
+    // Never in the types: JavaScript code may still pass it
+    const attrs = { skruvKey: key, skruvKeyForce: true }
+    const makeTree = () => div(ol(li(attrs, v)))
+    render(makeTree())
+    const liBefore = document.documentElement.childNodes[0].childNodes[0]
+    v = "B"
+    render(makeTree())
+    const liAfter = mini(document.documentElement.childNodes[0].childNodes[0])
+    assert.strictEqual(liAfter, liBefore)
+    assert.strictEqual(liAfter.textContent, "B")
+    assert.strictEqual(liAfter.getAttribute("skruvKeyForce"), null)
   })
 })
 
@@ -423,7 +430,7 @@ isolated("key mutated in place after a skipped render", () => {
 isolated("key with changes nested inside it", () => {
   const { html, head, body, ul, li } = elementFactory
 
-  test("a change nested inside a createState key re-renders its item, and only that item", async () => {
+  test("a change nested inside a createState key re-renders its item in place", async () => {
     const state = createState({
       todos: [
         { text: "a", tags: ["x"], meta: { prio: 1 } },
@@ -448,8 +455,8 @@ isolated("key with changes nested inside it", () => {
     const items = () => findAll(document.documentElement, "li")
     const [first, second] = items()
     assert.ok(first && second)
-    // a skipped item keeps whatever is in the DOM; a re-render would restore it
-    second.childNodes[0].textContent = "untouched"
+    // changed outside skruv: a re-render restores it
+    second.childNodes[0].textContent = "changed outside skruv"
 
     const todo = state.todos[0]
     assert.ok(todo)
@@ -461,9 +468,71 @@ isolated("key with changes nested inside it", () => {
     await wait(0)
     await wait(0)
     assert.strictEqual(items()[0]?.textContent, "a [x,y] p2")
-    // updated in place, and the unchanged item was still skipped
+    // updated in place; the other item is diffed too, so it is restored
     assert.strictEqual(items()[0], first)
     assert.strictEqual(items()[1], second)
-    assert.strictEqual(items()[1]?.textContent, "untouched")
+    assert.strictEqual(items()[1]?.textContent, "b [] p1")
+  })
+})
+
+isolated("external children", () => {
+  const { div, p, span } = elementFactory
+
+  /** Content added the way another library would: outside skruv */
+  const mount = (/** @type {HTMLElement} */ el) => {
+    el.appendChild(document.createTextNode("from the library"))
+  }
+
+  test("skruvExternalChildren keeps children skruv did not render, keyed or not", () => {
+    /** @param {string} title */
+    const tree = (title) =>
+      div(
+        p({ title, skruvExternalChildren: true }),
+        p({ skruvKey: [], skruvExternalChildren: true }),
+      )
+    render(tree("a"))
+    const [unkeyed, keyed] = mini(document.documentElement).childNodes
+    mount(/** @type {HTMLElement} */ (/** @type {unknown} */ (unkeyed)))
+    mount(/** @type {HTMLElement} */ (/** @type {unknown} */ (keyed)))
+    render(tree("b"))
+    assert.equal(unkeyed.textContent, "from the library")
+    assert.equal(keyed.textContent, "from the library")
+    assert.equal(unkeyed.getAttribute("title"), "b") // attributes still diffed
+    assert.equal(unkeyed.getAttribute("skruvExternalChildren"), null)
+  })
+
+  test("children given in the vnode are ignored", () => {
+    // a span, not a p: a new element, not the one the test above filled
+    render(div(span({ skruvExternalChildren: true }, span("ignored"))))
+    assert.equal(mini(document.documentElement).childNodes[0].textContent, "")
+  })
+
+  test("without the attribute, skruv manages the children again", () => {
+    /** @param {boolean} external */
+    const tree = (external) =>
+      div(p({ skruvExternalChildren: external }, ...(external ? [] : ["mine"])))
+    render(tree(true))
+    const el = mini(document.documentElement).childNodes[0]
+    mount(/** @type {HTMLElement} */ (/** @type {unknown} */ (el)))
+    render(tree(false))
+    assert.equal(el.textContent, "mine")
+  })
+})
+
+isolated("keyed elements without children", () => {
+  const { div, p } = elementFactory
+
+  test("a key given to an element whose children are being removed is registered", () => {
+    const a = { id: "a" }
+    const b = { id: "b" }
+    // e.g. server-rendered HTML: the elements already have children
+    render(div(p("old a"), p("old b")))
+    const [elA, elB] = mini(document.documentElement).childNodes
+    render(div(p({ skruvKey: a }), p({ skruvKey: b })))
+    assert.equal(elA.textContent, "")
+    render(div(p({ skruvKey: b }), p({ skruvKey: a })))
+    const [first, second] = mini(document.documentElement).childNodes
+    assert.equal(first, elB)
+    assert.equal(second, elA)
   })
 })

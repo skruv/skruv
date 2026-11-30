@@ -21,6 +21,8 @@ export type SkruvAdditionalAttributes<T> = {
     'skruvKey'?: object;
     'skruvFinished'?: boolean;
     'skruvWaitForNotEmpty'?: boolean;
+    /** Another library owns this element's children: skruv sets its attributes but never adds, changes or removes its children */
+    'skruvExternalChildren'?: boolean;
 };
 /** lib.dom's ARIA property name -> attribute name: `ariaValueNow` -> `aria-valuenow`, `ariaLabelledByElements` -> `aria-labelledby`. */
 type AriaAttributeName<K> = K extends `aria${infer N}` ? `aria-${Lowercase<N extends `${infer M}Elements` ? M : N extends `${infer M}Element` ? M : N>}` : never;
