@@ -16,7 +16,22 @@ export type LatestValues<G extends AsyncIterable<unknown>[]> = {
  * @typedef {{ [K in keyof G]: (G[K] extends AsyncIterable<infer U> ? U : never) | undefined }} LatestValues
  */
 /**
+ * Iterates every iterable in `gens` at once and, each time one of them yields,
+ * yields the latest value of each (as a new array). With `waitForAll`, only
+ * once every iterable has yielded at least once (whatever the value, so `0`
+ * and `""` count). Ends when all of them have ended. If one of them throws,
+ * the others are closed and the error is thrown to the consumer after the
+ * values before it. Ending early (`break`, `return()`, `untilAborted`) closes
+ * every iterable that is still open, so e.g. state subscriptions are released.
+ * @param {AsyncIterable<unknown>[]} gens
+ * @param {boolean} waitForAll
+ * @returns {AsyncGenerator<unknown[]>}
+ */
+export declare const combine: (gens: AsyncIterable<unknown>[], waitForAll: boolean) => AsyncGenerator<unknown[]>;
+/**
  * Yields the latest value of every generator each time any of them yields.
+ * Ends when all of them have ended; ending it early closes them. If one of
+ * them throws, the others are closed and the error is thrown to the consumer.
  * @template {AsyncIterable<unknown>[]} G
  * @param {G} gens
  * @returns {AsyncGenerator<LatestValues<G>>}

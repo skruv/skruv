@@ -1,5 +1,7 @@
+// Experimental: not part of skruv's API and not published to npm. See README.md.
+
+import combine from "../utils/generators/combineGens.js"
 import channel from "./channel.js"
-import combine from "./combineGens.js"
 
 // TODO: make query builder with join/search support
 // Example: http://localhost.local/api/rpc/objects_search?q=test&language=simple&limit=10&select=*,child:links!links_parent_fkey(created,objects!links_child_fkey(*)),parent:links!links_child_fkey(created,objects!links_parent_fkey(*))

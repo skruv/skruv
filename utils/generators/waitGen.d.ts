@@ -1,4 +1,6 @@
 /**
+ * Yields `value` once, `time` ms after the first `next()`, then ends. Ending it
+ * early clears the timer.
  * @template T
  * @param {number} time
  * @param {T} value
