@@ -8,6 +8,10 @@
   content with `syncify` when the list's previous result had skipped that
   item (e.g. after a `push`) and an ancestor re-rendered from that result
   first. 0.9.0 fixed only the case where the item had been rendered.
+- `syncify`: a component with a stable identity that a parent generator
+  yields again no longer keeps every earlier copy of the parent alive until
+  it produces another result (forever for a promise or async function, or
+  for an async generator that has finished or is idle).
 
 ## 0.9.0 (2026-11-30)
 
