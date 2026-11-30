@@ -42,5 +42,5 @@ test("skruv/liten: checked: false also resets the checked property", () => {
   assert.strictEqual(box.checked, true)
   r(div(false, input({ type: "checkbox", checked: false })), root)
   assert.strictEqual(box.checked, false)
-  assert.strictEqual(box.getAttribute("checked"), undefined)
+  assert.strictEqual(box.getAttribute("checked"), null)
 })

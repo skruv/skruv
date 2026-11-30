@@ -43,9 +43,9 @@ isolated("attr-omit", () => {
     // omit all three (minidom's getAttribute returns undefined for missing attributes)
     step = 2
     render(makeTree())
-    assert.strictEqual(cb.getAttribute("checked"), undefined)
-    assert.strictEqual(tx.getAttribute("value"), undefined)
-    assert.strictEqual(opt1.getAttribute("selected"), undefined)
+    assert.strictEqual(cb.getAttribute("checked"), null)
+    assert.strictEqual(tx.getAttribute("value"), null)
+    assert.strictEqual(opt1.getAttribute("selected"), null)
     // re-add the same values
     step = 3
     render(makeTree())

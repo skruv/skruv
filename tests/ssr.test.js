@@ -297,6 +297,22 @@ isolated("minidom-boolean-properties", () => {
   })
 })
 
+isolated("minidom-attributes", () => {
+  test("getAttribute returns null for a missing attribute, like a browser", () => {
+    const el = mini(document.createElement("div"))
+    assert.strictEqual(el.getAttribute("title"), null)
+    el.setAttribute("title", "")
+    assert.strictEqual(el.getAttribute("title"), "")
+    el.setAttribute("title", "x")
+    assert.strictEqual(el.getAttribute("title"), "x")
+    el.removeAttribute("title")
+    assert.strictEqual(el.getAttribute("title"), null)
+    // inherited Object.prototype members are not attributes
+    assert.strictEqual(el.getAttribute("constructor"), null)
+    assert.strictEqual(el.getAttribute("toString"), null)
+  })
+})
+
 isolated("css", () => {
   test("scoped css", async () => {
     // Stylesheets registered earlier in this process (e.g. by examples) come first

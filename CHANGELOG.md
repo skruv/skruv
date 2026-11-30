@@ -37,6 +37,9 @@
   content with `syncify` when the list's previous result had skipped that
   item (e.g. after a `push`) and an ancestor re-rendered from that result
   first. 0.9.0 fixed only the case where the item had been rendered.
+- minidom: `getAttribute` returns `null` for a missing attribute, like a
+  browser (it returned `undefined`, and the value of an inherited member for
+  names such as `constructor`).
 - State: plain objects and arrays made in another realm (an iframe, or JSON
   from `fetch` during SSR, which runs in a `node:vm` context) are reactive.
   They were stored as plain values, so changes inside them did not wake
