@@ -107,6 +107,42 @@ test("a keyed swap moves the same nodes", () => {
   assert(m0 === nb && m1 === na, "the keyed items were recreated")
 })
 
+test("skruvRenderOnce keyed items move with focus and typed text kept, and are not re-rendered", () => {
+  const a = { id: "a" }
+  const b = { id: "b" }
+  /**
+   * @param {{ id: string }[]} items
+   * @param {string} suffix
+   */
+  const view = (items, suffix) =>
+    ol(
+      items.map((k) =>
+        li(
+          { skruvKey: k, skruvRenderOnce: true },
+          input({ name: k.id }),
+          span(k.id + suffix),
+        ),
+      ),
+    )
+  const { el, wrapper } = mount("ol")
+  render(view([a, b], ""), el, wrapper)
+  const field = /** @type {HTMLInputElement} */ (
+    wrapper.querySelector("[name=b]")
+  )
+  // b stays in the page while a moves after it (moving the focused node
+  // itself takes it out of the page, which loses focus)
+  field.focus()
+  field.value = "typed"
+  render(view([a, b], "!"), el, wrapper)
+  render(view([b, a], "!"), el, wrapper)
+  const texts = [...wrapper.querySelectorAll("span")].map((s) => s.textContent)
+  const focusKept = document.activeElement === field
+  wrapper.remove()
+  assert(texts.join() === "b,a", `the items show ${texts}, not b,a`)
+  assert(field.value === "typed", "the typed value was lost")
+  assert(focusKept, "the input lost focus")
+})
+
 test("focus is kept when the focused keyed item is re-rendered in place", () =>
   keyedFocus(["a", "b", "c"], ["a", "b", "c"], "b"))
 test("focus is kept when a keyed item before the focused one is removed", () =>
