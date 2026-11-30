@@ -169,6 +169,8 @@ argument is a plain object it holds the attributes; everything else is a child.
   - `skruvOnRemove: (element) => {}`: called (in a microtask) after skruv
     removes the element or an ancestor of it, for example to detach that
     library. See [Component lifecycle](#component-lifecycle).
+  - `skruvRenderOnce: true`: render the element only the first time. See
+    [Skipping unchanged elements](#skipping-unchanged-elements).
   - `skruvWaitForNotEmpty: true`: keep the old children until new ones are
     ready (avoids flicker when an async child is replaced).
   - `skruvFinished: false`: marks an async result as incomplete (e.g. a loading
@@ -189,6 +191,32 @@ argument is a plain object it holds the attributes; everything else is a child.
 - A `createState` item is a good key: it keeps its identity when the array is
   reordered (`li({ skruvKey: todo }, todo.text)`). The key can also be
   mutated in place.
+
+### Skipping unchanged elements
+
+Diffing a node is cheap, but a long list diffs every item on every render.
+For elements whose content never changes once shown, add
+`skruvRenderOnce: true`:
+
+```js
+ol(rows.map((row) => li({ skruvKey: row, skruvRenderOnce: true }, row.label)))
+```
+
+- The first render into the element renders it as usual: a new element, one
+  that replaces an element with another tag, or one taken over from
+  server-rendered HTML.
+- After that, a parent's render leaves the element, its attributes and its
+  children as they are, so nothing in it is diffed. Its own async children
+  still update it, and a keyed element still moves.
+- To show new content, give it a new element: a new key (e.g. a new object
+  for a changed row), or leave the flag off while it can change. Event
+  handlers keep the functions from the first render, so read live state in
+  them rather than values captured at render time.
+- Elements without a key are matched by position. In a list whose items are
+  added, removed or reordered, add a `skruvKey`, or an element may keep the
+  content of the item that was there before.
+- Async components in the skipped part of a new tree are stopped at once;
+  the ones from the first render keep running.
 
 ## Component lifecycle
 

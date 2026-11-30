@@ -132,6 +132,28 @@ let removed = new Set()
 /** How many render calls are running (render recurses). */
 let depth = 0
 /**
+ * The element a vnode's own re-render (its `r`, called by syncify when an
+ * async child yields) is rendering into: skruvRenderOnce does not skip that
+ * render, only renders that come down from a parent.
+ * @type {ChildNode | null}
+ */
+let ownRender = null
+/**
+ * A syncified vnode that render skipped never renders: release it and every
+ * vnode below it that never rendered either, so syncify stops the async
+ * sources started for them. Vnodes that rendered (render sets `alive`) are
+ * live content shared with the page and are left as they are.
+ * @param {any} value
+ */
+const discardUnrendered = (value) => {
+  if (Array.isArray(value)) {
+    value.forEach(discardUnrendered)
+  } else if (value?.isSkruvDom === true && !value.alive) {
+    value.released?.()
+    discardUnrendered(value.c)
+  }
+}
+/**
  * Tear down a removed node and its subtree: release the vnodes that rendered
  * into them (so syncify stops their async components at once) and run their
  * skruvOnRemove hooks.
@@ -210,6 +232,8 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
   if (!parentNode) {
     throw new Error("No parent to render to")
   }
+  const own = ownRender === currentNode
+  ownRender = null
   // Booleans, null and undefined render nothing; 0 and "" are text
   if (current == null || typeof current === "boolean") {
     if (currentNode) {
@@ -283,6 +307,19 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
   // The vnode that rendered into el last time; undefined the first time skruv
   // renders into el (created here, or taken over from existing HTML)
   const previousOwner = owners.get(el)
+  // skruvRenderOnce: after the first render into el, a parent's render leaves
+  // el, its attributes and its children as they are. The vnode that rendered
+  // it stays the owner, so its own async children keep updating it; the new
+  // vnode is never rendered
+  // (its attributes are its first child, as elementFactory puts them; a
+  // child vnode or text there has no skruvRenderOnce)
+  const attrs = /** @type {any} */ (vnode.c[0])
+  if (previousOwner && !own && attrs?.skruvRenderOnce === true) {
+    if (previousOwner !== vnode) {
+      discardUnrendered(vnode)
+    }
+    return
+  }
   owners.set(el, vnode)
   rendersInto.set(vnode, el)
   if (
@@ -300,6 +337,7 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
       if (owners.get(el) !== vnode || !rendered()) {
         return false
       }
+      ownRender = el
       render(vnode, el, parentNode, ns)
       return true
     }

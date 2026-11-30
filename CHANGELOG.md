@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- `skruvRenderOnce: true`: skruv renders the element the first time and
+  then leaves it, its attributes and its children as they are on later
+  renders from a parent (its own async children still update it). This is a
+  cheap way to skip diffing list items whose content does not change, since
+  0.9 diffs keyed nodes every time. Swapping two of 1,000 keyed rows takes
+  about 3 ms with it instead of 11 ms (Chromium, direct `render`).
+
 ### Fixed
 
 - minidom: `appendChild`, `insertBefore`, `removeChild` and `replaceChild`
