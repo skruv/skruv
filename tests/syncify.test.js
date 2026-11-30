@@ -221,10 +221,24 @@ isolated("generator_attribute", () => {
   })
 })
 
+/**
+ * Moves mocked time forward in steps, letting promises settle after each one,
+ * so timers that are set after earlier ones fire still run in order.
+ * @param {import("node:test").TestContext} t
+ * @param {number} ms
+ */
+const advance = async (t, ms) => {
+  for (let step = 0; step < ms; step += 50) {
+    t.mock.timers.tick(50)
+    await new Promise(setImmediate)
+  }
+}
+
 isolated("loader", () => {
   const { body, div, html } = elementFactory
 
-  test("loader", async () => {
+  test("loader", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] })
     render(
       syncify(
         html(
@@ -244,11 +258,12 @@ isolated("loader", () => {
       document.documentElement.innerHTML,
       "<!DOCTYPE html><html><body></body></html>",
     )
-    await wait(400)
+    await advance(t, 400)
     assert.strictEqual(
       document.documentElement.innerHTML,
       "<!DOCTYPE html><html><body><div>Loading content</div></body></html>",
     )
+    await advance(t, 100)
     await hydrationPromise
     assert.strictEqual(
       document.documentElement.innerHTML,
@@ -263,11 +278,12 @@ isolated("loader-example", () => {
     return /** @type {any} */ (main.childNodes[3]).innerHTML
   }
 
-  test("examples/loader: the canvas shows while loading, then the content replaces it", async () => {
+  test("examples/loader: the canvas shows while loading, then the content replaces it", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] })
     await import("../examples/loader/index.js")
-    await wait(400)
+    await advance(t, 400)
     assert.match(sectionHTML(), /^<section><canvas[^>]*><\/canvas><\/section>$/)
-    await wait(2400)
+    await advance(t, 2400)
     assert.strictEqual(
       sectionHTML(),
       "<section><p>Content loaded (load 1).</p></section>",
@@ -275,7 +291,7 @@ isolated("loader-example", () => {
     // "Load again" starts a new load, so the loader shows again
     const main = document.documentElement.childNodes[1].childNodes[0]
     main.childNodes[2].dispatchEvent(new Event("click"))
-    await wait(400)
+    await advance(t, 400)
     assert.match(sectionHTML(), /^<section><canvas/)
   })
 })
