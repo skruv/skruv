@@ -82,6 +82,12 @@ A plain object as state and a `doRender()` call after each change, instead of
 
 ### JSX — [source](./examples/jsx/index.tsx)
 
+The one example with a build step: browsers cannot run JSX or TypeScript, so
+`index.tsx` is bundled to `index.min.js` with `skruv-bundle` (in this repo,
+`npm run build-jsx`), and the page loads that file. After changing
+`index.tsx`, rebuild before reloading. The other examples load their source
+directly. See [JSX](#jsx) for the setup.
+
 {% include_relative examples/jsx/index.md %}
 
 ### Loader — [source](./examples/loader/index.js)
