@@ -3,6 +3,28 @@
 What to change when moving to a new version of skruv, newest first. For every
 change, see [CHANGELOG.md](./CHANGELOG.md).
 
+## Upgrading from 0.9.0
+
+0.9.1 needs no code changes. [CHANGELOG.md](./CHANGELOG.md) lists the fixes.
+What you may notice:
+
+- **Keyed lists render correctly after removals.** A keyed item removed while
+  other items moved could stay on the page in 0.9.0. Nothing to change; if
+  you worked around it (e.g. by re-rendering twice, or by giving the list a
+  new key), the workaround can go.
+- **Fewer DOM moves.** A keyed node that only shifts because items before
+  it were added or removed stays in the page, so focus, iframes and CSS
+  animations in it are kept. Code that watches the DOM (a
+  `MutationObserver`, a test counting removals) sees fewer removals and
+  inserts for such nodes.
+- **minidom returns nodes** from `appendChild`, `insertBefore`,
+  `removeChild` and `replaceChild`, like a browser. Tests that worked around
+  the `undefined` (e.g. appending first and looking the node up again) can
+  use the return value.
+- **New, optional:** `skruvRenderOnce: true` (with a `skruvKey`) skips
+  diffing an element after its first render. See
+  [Skipping unchanged elements](./README.md#skipping-unchanged-elements).
+
 ## Upgrading from 0.8
 
 [CHANGELOG.md](./CHANGELOG.md) lists every change in 0.9.0. The ones that can
