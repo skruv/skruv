@@ -497,3 +497,105 @@ isolated("syncify-ssr-skipped-sources", () => {
     )
   })
 })
+
+isolated("syncify-sibling-rerender", () => {
+  const { html, head, body, main, section, div, p, span } = elementFactory
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await wait(0)
+    }
+  }
+  /**
+   * Count the diffs of `el`: render reads an element's attribute names once
+   * each time it diffs it.
+   * @param {unknown} el
+   */
+  const countDiffs = (el) => {
+    const node = /** @type {any} */ (el)
+    const original = node.getAttributeNames.bind(node)
+    const counter = { n: 0 }
+    node.getAttributeNames = () => {
+      counter.n++
+      return original()
+    }
+    return counter
+  }
+
+  test("an async child that yields does not re-diff its unchanged siblings", async () => {
+    const state = createState({ n: 0 })
+    const Count = async function* () {
+      for await (const s of state) {
+        yield span(`n=${s.n}`)
+      }
+    }
+    const dom = syncify(
+      html(
+        head(),
+        body(main(p({ class: "a" }, span("static")), div("other"), Count)),
+      ),
+    )
+    await hydrationPromise
+    render(dom)
+    await settle()
+    const [sibling] = findAll(document.documentElement, "p")
+    const [inner] = findAll(sibling, "span")
+    const [other] = findAll(document.documentElement, "div")
+    const diffs = [countDiffs(sibling), countDiffs(inner), countDiffs(other)]
+    state.n = 1
+    await settle()
+    state.n = 2
+    await settle()
+    assert.deepStrictEqual(
+      diffs.map((d) => d.n),
+      [0, 0, 0],
+    )
+    assert.strictEqual(
+      findAll(document.documentElement, "main")[0]?.textContent,
+      "staticothern=2",
+    )
+  })
+
+  test("a skipped sibling's own async children still update it", async () => {
+    reset()
+    const state = createState({ a: 0, b: 0 })
+    const A = async function* () {
+      for await (const a of state.getGenerator("a")) {
+        yield span(`a=${a}`)
+      }
+    }
+    const B = async function* () {
+      for await (const b of state.getGenerator("b")) {
+        yield span(`b=${b}`)
+      }
+    }
+    const dom = syncify(html(head(), body(main(section(A), B))))
+    await hydrationPromise
+    render(dom)
+    await settle()
+    state.a = 1
+    state.b = 1
+    await settle()
+    state.b = 2
+    await settle()
+    state.a = 3
+    await settle()
+    assert.strictEqual(
+      findAll(document.documentElement, "main")[0]?.textContent,
+      "a=3b=2",
+    )
+  })
+
+  test("rendering the tree again from the top diffs every element", async () => {
+    reset()
+    const dom = syncify(html(head(), body(main(p({ class: "a" }, "text")))))
+    await hydrationPromise
+    render(dom)
+    const [el] = findAll(document.documentElement, "p")
+    el?.setAttribute("class", "changed by hand")
+    el?.appendChild(mini(document.createTextNode("extra")))
+    const diffs = countDiffs(el)
+    render(dom)
+    assert.strictEqual(diffs.n, 1)
+    assert.strictEqual(el?.textContent, "text")
+  })
+})

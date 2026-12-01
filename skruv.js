@@ -118,6 +118,12 @@ const keepsFalse = (key) =>
  */
 const rendersInto = new WeakMap()
 /**
+ * Syncified vnode -> the parent node its `r` re-renders under (the parent of
+ * the element in rendersInto).
+ * @type {WeakMap<object, ParentNode>}
+ */
+const renderedUnder = new WeakMap()
+/**
  * Element -> its skruvOnRemove hook.
  * @type {WeakMap<Node, (element: Element) => void>}
  */
@@ -138,6 +144,15 @@ let depth = 0
  * @type {ChildNode | null}
  */
 let ownRender = null
+/**
+ * Set by a vnode's `r` just before it calls render: the render it starts is a
+ * re-render after an async child yielded, which may skip unchanged siblings.
+ */
+let fromYield = false
+/**
+ * Whether the outermost running render call came from a vnode's `r`.
+ */
+let yieldPass = false
 /**
  * A syncified vnode that render skipped never renders: release it and every
  * vnode below it that never rendered either, so syncify stops the async
@@ -204,11 +219,16 @@ export const render = (
   ns = htmlNS,
   forceFull = false,
 ) => {
+  if (!depth) {
+    yieldPass = fromYield
+  }
+  fromYield = false
   depth++
   try {
     renderNode(current, currentNode, parentNode, ns, forceFull)
   } finally {
     if (!--depth) {
+      yieldPass = false
       const nodes = removed
       removed = new Set()
       for (const node of nodes) {
@@ -332,6 +352,23 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
       return
     }
   }
+  // A syncified vnode that a parent renders again into the element it last
+  // rendered into, under the same parent, is up to date: syncify changes a
+  // vnode only by writing a new result into it, and then calls that vnode's
+  // own `r`, which re-renders it. So when an async child yields and its
+  // parent re-renders, siblings that did not change are not diffed again. A
+  // render that does not come from a yield (e.g. render(dom) from the top)
+  // still diffs everything.
+  if (
+    vnode.r &&
+    yieldPass &&
+    !own &&
+    previousOwner === vnode &&
+    rendersInto.get(vnode) === el &&
+    renderedUnder.get(vnode) === parentNode
+  ) {
+    return
+  }
   owners.set(el, vnode)
   rendersInto.set(vnode, el)
   if (
@@ -344,12 +381,14 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
     old.released?.()
   }
   if (vnode.r) {
+    renderedUnder.set(vnode, parentNode)
     const rendered = stillRendered(el, parentNode)
     vnode.r = () => {
       if (owners.get(el) !== vnode || !rendered()) {
         return false
       }
       ownRender = el
+      fromYield = true
       render(vnode, el, parentNode, ns)
       return true
     }
