@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- `skruvOnError: (error) => content`: the nearest element around a failed
+  async component (a generator that throws, a promise that rejects) with
+  this attribute handles the error, and what it returns is shown in place of
+  the component. See README "Errors in async components".
+
 ### Changed
 
 - When an async child yields, its parent re-renders as before, but siblings
@@ -15,6 +22,11 @@
 
 ### Fixed
 
+- An async component that failed before its first result held up
+  `hydrationPromise` forever, so a page that renders after it never
+  rendered. A failed source no longer holds it up. Without a `skruvOnError`
+  the error is still thrown as an unhandled rejection, and a server render
+  still fails.
 - Custom elements: a new object or array passed as a prop now reaches the
   element. Attribute values were compared as text, so every object looked
   like `"[object Object]"` and the element kept the first one. Objects and

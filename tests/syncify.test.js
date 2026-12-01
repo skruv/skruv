@@ -599,3 +599,137 @@ isolated("syncify-sibling-rerender", () => {
     assert.strictEqual(el?.textContent, "text")
   })
 })
+
+isolated("syncify-errors", () => {
+  const { html, head, body, main, section, div, p } = elementFactory
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await wait(0)
+    }
+  }
+  const text = () => findAll(document.documentElement, "main")[0]?.textContent
+  /**
+   * Run `fn` and collect the unhandled rejections it causes (the test
+   * runner's own listener, which fails the test, is detached meanwhile).
+   * @param {() => Promise<void>} fn
+   */
+  const unhandled = async (fn) => {
+    const proc = globalThis.process
+    /** @type {unknown[]} */
+    const errors = []
+    /** @param {unknown} error */
+    const listener = (error) => errors.push(error)
+    const runner = proc.listeners("unhandledRejection")
+    proc.removeAllListeners("unhandledRejection")
+    proc.on("unhandledRejection", listener)
+    try {
+      await fn()
+      await settle()
+    } finally {
+      proc.off("unhandledRejection", listener)
+      for (const l of runner) {
+        proc.on("unhandledRejection", l)
+      }
+    }
+    return errors.map((e) => /** @type {Error} */ (e).message)
+  }
+
+  test("a component that throws before its first result does not block hydration", async () => {
+    const Bad = async function* () {
+      yield* []
+      throw new Error("boom")
+    }
+    const errors = await unhandled(async () => {
+      const dom = syncify(html(head(), body(main(p("ok"), div(Bad)))))
+      await Promise.race([
+        hydrationPromise,
+        wait(100).then(() => assert.fail("hydrationPromise did not resolve")),
+      ])
+      render(dom)
+    })
+    assert.deepStrictEqual(errors, ["boom"]) // still reported
+    assert.strictEqual(text(), "ok")
+  })
+
+  test("skruvOnError on the element that holds it shows a fallback", async () => {
+    reset()
+    const state = createState({ n: 0 })
+    const Flaky = async function* () {
+      for await (const s of state) {
+        if (s.n === 2) {
+          throw new Error("bad n")
+        }
+        yield p(`n=${s.n}`)
+      }
+    }
+    /** @type {unknown[]} */
+    const seen = []
+    const errors = await unhandled(async () => {
+      const dom = syncify(
+        html(
+          head(),
+          body(
+            main(
+              div(
+                {
+                  skruvOnError: (/** @type {unknown} */ error) => {
+                    seen.push(error)
+                    return p(`failed: ${/** @type {Error} */ (error).message}`)
+                  },
+                },
+                Flaky,
+              ),
+            ),
+          ),
+        ),
+      )
+      await hydrationPromise
+      render(dom)
+      await settle()
+      state.n = 1
+      await settle()
+      assert.strictEqual(text(), "n=1")
+      state.n = 2
+    })
+    assert.deepStrictEqual(errors, [])
+    assert.strictEqual(seen.length, 1)
+    assert.strictEqual(text(), "failed: bad n")
+    const [el] = findAll(document.documentElement, "div")
+    assert.deepStrictEqual(el?.getAttributeNames(), [])
+  })
+
+  test("the nearest skruvOnError above it handles a nested component", async () => {
+    reset()
+    /** @type {string[]} */
+    const handledBy = []
+    /** @param {string} name */
+    const handler = (name) => () => {
+      handledBy.push(name)
+      return p(`fallback from ${name}`)
+    }
+    const Bad = async () => {
+      await wait(1)
+      throw new Error("rejected")
+    }
+    const Outer = async function* () {
+      yield section(p("outer"), div(Bad))
+    }
+    const errors = await unhandled(async () => {
+      const dom = syncify(
+        html(
+          head(),
+          body(
+            { skruvOnError: handler("body") },
+            main({ skruvOnError: handler("main") }, Outer),
+          ),
+        ),
+      )
+      await hydrationPromise
+      render(dom)
+      await wait(10)
+    })
+    assert.deepStrictEqual(errors, [])
+    assert.deepStrictEqual(handledBy, ["main"])
+    assert.strictEqual(text(), "outerfallback from main")
+  })
+})

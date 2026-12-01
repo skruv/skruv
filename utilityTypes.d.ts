@@ -18,6 +18,8 @@ export type SkruvAdditionalAttributes<T> = {
     'skruvAfterCreate'?: (element: T) => void;
     /** Called (in a microtask) after skruv removes the element or an ancestor of it */
     'skruvOnRemove'?: (element: T) => void;
+    /** Called (by syncify) when an async child of this element, or of an element inside it without a skruvOnError of its own, throws or rejects. What it returns is shown in place of the failed child; the error counts as handled */
+    'skruvOnError'?: (error: unknown) => unknown;
     'skruvKey'?: object;
     'skruvFinished'?: boolean;
     'skruvWaitForNotEmpty'?: boolean;
@@ -5216,7 +5218,7 @@ export type ElementAttributeMap = {
     [K in keyof SkruvElements]: AttributesOf<SkruvElements[K]>;
 };
 /** Keys whose function values syncify keeps as functions instead of calling them. */
-type SyncifyKeptKey = `on${string}` | 'r' | 'skruvAfterCreate' | 'skruvOnRemove';
+type SyncifyKeptKey = `on${string}` | 'r' | 'skruvAfterCreate' | 'skruvOnRemove' | 'skruvOnError';
 /**
  * The result of `syncify(value)`: async iterables, promises, async generator
  * functions and other functions (except event handlers and skruv callbacks)
