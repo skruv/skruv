@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.1 (2026-12-01)
+
+No code changes are needed to upgrade from 0.9.0; see
+[Upgrading from 0.9.0](./UPGRADING.md#upgrading-from-090). Upgrade soon if
+your app reorders and removes keyed items in the same render: 0.9.0 can leave
+a removed item on the page (first entry under Fixed).
 
 ### Added
 

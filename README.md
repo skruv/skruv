@@ -8,7 +8,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
 
 [Github](https://github.com/skruv/skruv) • [NPM](https://npmjs.com/skruv)
 
-- The core (`skruv.js`) is one file of about 500 lines: 4.7 kB minified, 1.9 kB
+- The core (`skruv.js`) is one file of about 600 lines: 5.3 kB minified, 2.1 kB
   with brotli.
 - Optional modules, imported only if you use them:
   - reactive state (`utils/state.js`)
