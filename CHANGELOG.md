@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- When an async child yields, its parent re-renders as before, but siblings
+  that did not change are no longer diffed again. Syncify only changes a
+  vnode by writing a new result into it, and then re-renders that vnode
+  itself, so a sibling that is the same vnode in the same element is up to
+  date. With a 1,000-row list next to a counter, a counter update takes
+  about 1.1 ms instead of 2.8 ms (minidom). A `render(dom)` call of your own
+  still diffs the whole tree. Changes made to the DOM by hand inside such a
+  sibling now stay until that part is rendered again.
+
 ### Fixed
 
 - Custom elements: a new object or array passed as a prop now reaches the

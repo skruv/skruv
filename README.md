@@ -338,7 +338,10 @@ state.todos.unshift("Another one") // updates both
 
 `syncify(tree)` returns a copy of the tree in which async generators, promises
 and functions are replaced by their latest result (`null` until the first one).
-When a new result arrives, only that part of the page is re-rendered.
+When a new result arrives, only that part of the page is re-rendered: the
+element that holds the result is diffed, but its other children are skipped
+when they have not changed (each async part re-renders itself when it yields).
+Calling `render(dom)` yourself diffs the whole tree again.
 
 - Event handlers, `skruvAfterCreate` and `skruvOnRemove` are kept as
   functions; other functions are components. Async ones are called with an
