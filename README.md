@@ -189,6 +189,8 @@ argument is a plain object it holds the attributes; everything else is a child.
   - `skruvOnRemove: (element) => {}`: called (in a microtask) after skruv
     removes the element or an ancestor of it, for example to detach that
     library. See [Component lifecycle](#component-lifecycle).
+  - `skruvOnError: (error) => content`: handles a failed async child. See
+    [Errors in async components](#errors-in-async-components).
   - `skruvRenderOnce: true`: render the element only the first time. See
     [Skipping unchanged elements](#skipping-unchanged-elements).
   - `skruvWaitForNotEmpty: true`: keep the old children until new ones are
@@ -338,10 +340,13 @@ state.todos.unshift("Another one") // updates both
 
 `syncify(tree)` returns a copy of the tree in which async generators, promises
 and functions are replaced by their latest result (`null` until the first one).
-When a new result arrives, only that part of the page is re-rendered.
+When a new result arrives, only that part of the page is re-rendered: the
+element that holds the result is diffed, but its other children are skipped
+when they have not changed (each async part re-renders itself when it yields).
+Calling `render(dom)` yourself diffs the whole tree again.
 
-- Event handlers, `skruvAfterCreate` and `skruvOnRemove` are kept as
-  functions; other functions are components. Async ones are called with an
+- Event handlers, `skruvAfterCreate`, `skruvOnRemove` and `skruvOnError`
+  are kept as functions; other functions are components. Async ones are called with an
   `AbortSignal` (see [Component lifecycle](#component-lifecycle)), others
   with no arguments.
 - Each async source runs once, even if it appears in several places or a
@@ -354,6 +359,31 @@ When a new result arrives, only that part of the page is re-rendered.
   (so the response is the whole page), when taking over server-rendered HTML
   (so it is not replaced by a half-empty page), or in tests. It resolves once
   per page load; `reset()` starts over.
+
+### Errors in async components
+
+When an async generator throws or a promise rejects, the nearest element
+around it with `skruvOnError` handles the error: what the handler returns
+(a vnode, text, or `null` for nothing) is shown in place of the failed part,
+and the error counts as handled. Put one on the element that holds a
+component to handle only that component, or on `body` for the whole page:
+
+```js
+main(
+  { skruvOnError: (error) => p({ role: "alert" }, `Could not load: ${error}`) },
+  Todos,
+)
+```
+
+- A source that fails does not hold up `hydrationPromise`, so the rest of the
+  page renders.
+- Without a `skruvOnError` above it, the failed part keeps what it showed
+  last, and the error is thrown again as an unhandled rejection, so it is
+  reported. On the server (`renderBundle`, `skruv-ssr`) that fails the render.
+- The handler runs once. A failed source has ended: to try again, render the
+  component anew (e.g. from a parent generator that yields it again).
+- Errors thrown by plain (not async) function components are not caught;
+  they throw from `syncify` or from the yield that called them.
 
 ## Scoped CSS (`utils/css.js`)
 

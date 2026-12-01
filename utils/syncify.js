@@ -42,6 +42,8 @@ let controllers = new WeakMap()
 let iterators = new WeakMap()
 /** Syncified vnode -> the async sources placed directly in it. @type {WeakMap<object, Set<object>>} */
 let placedIn = new WeakMap()
+/** Syncified vnode -> the syncified vnode it sits in, to find a skruvOnError above it. @type {WeakMap<object, object>} */
+let enclosing = new WeakMap()
 let hydrationResolve = () => {}
 export let hydrationPromise = new Promise((resolve) => {
   hydrationResolve = () => {
@@ -68,6 +70,7 @@ export const reset = () => {
   controllers = new WeakMap()
   iterators = new WeakMap()
   placedIn = new WeakMap()
+  enclosing = new WeakMap()
   hydrationResolve = () => {}
   hydrationPromise = new Promise((resolve) => {
     hydrationResolve = () => {
@@ -280,23 +283,83 @@ const process = (value, result) => {
 }
 
 /**
- * End an async source that failed. A failure marked `skruvSSRSkipped` (the
- * SSR utilities do this for dynamic imports, which they do not run) means
- * "no result on the server": its place stays empty and hydration does not
- * wait for it. Any other failure is passed on.
+ * The skruvOnError handler of `vnode` or the nearest vnode it sits in.
+ * @param {Rerenderable | null} vnode
+ * @returns {((error: unknown) => unknown) | undefined}
+ */
+const errorHandler = (vnode) => {
+  for (
+    let current = /** @type {any} */ (vnode);
+    current;
+    current = enclosing.get(current)
+  ) {
+    const handler = current.isSkruvDom === true && current.c?.[0]?.skruvOnError
+    if (typeof handler === "function") {
+      return handler
+    }
+  }
+  return undefined
+}
+
+/**
+ * End an async source that failed. Hydration no longer waits for it, so the
+ * rest of the page renders (in a browser; see below for the server). A failure marked `skruvSSRSkipped` (the SSR
+ * utilities do this for dynamic imports, which they do not run) means "no
+ * result on the server": its place stays empty. Any other failure goes to the
+ * nearest skruvOnError above each place the source is shown in, and what that
+ * returns is shown there instead. A failure with a place that has no
+ * skruvOnError above it is passed on.
  * @param {object} value the async source
  * @param {unknown} error
  */
 const fail = (value, error) => {
+  const places = placements.get(value)
   finished.add(value)
   placements.delete(value)
-  if (!isRecord(error) || error.skruvSSRSkipped !== true) {
+  const stopWaiting = () => {
+    waitingGens.delete(value)
+    if (hydrating && !waitingGens.size) {
+      hydrationResolve()
+    }
+  }
+  if (isRecord(error) && error.skruvSSRSkipped === true) {
+    stopWaiting()
+    return
+  }
+  let handled = false
+  for (const placement of places ?? []) {
+    const handler = errorHandler(placement.cbparent)
+    if (!handler) {
+      handled = false
+      break
+    }
+    const outer = walkingResult
+    walkingResult = true
+    try {
+      const fallback = walk(
+        handler(error),
+        placement.key,
+        placement.parent,
+        placement.cbparent,
+        false,
+      )
+      generatorResults.set(value, fallback)
+      placement.parent[placement.key] = fallback
+      placement.cbparent.r?.()
+    } finally {
+      walkingResult = outer
+    }
+    handled = true
+  }
+  if (!handled) {
+    // Released a macrotask later: the rejection below is reported first
+    // (Node reports unhandled rejections before timers run), so a server
+    // render (renderBundle) fails instead of serving a page with a hole,
+    // while a browser renders the rest of the page.
+    setTimeout(stopWaiting, 0)
     throw error
   }
-  waitingGens.delete(value)
-  if (hydrating && !waitingGens.size) {
-    hydrationResolve()
-  }
+  stopWaiting()
 }
 
 /**
@@ -424,7 +487,8 @@ const walk = (value, key, parent, cbparent, root) => {
         (key[0] === "o" && key[1] === "n") ||
         (key === "r" && parent.isSkruvDom === true) ||
         key === "skruvAfterCreate" ||
-        key === "skruvOnRemove"
+        key === "skruvOnRemove" ||
+        key === "skruvOnError"
       ) {
         // Kept as-is; Syncified<T> maps these keys to their original type
         return value
@@ -451,6 +515,9 @@ const walk = (value, key, parent, cbparent, root) => {
       // render calls this when the vnode no longer renders anything
       const vnode = newVal
       newVal.released = () => release(vnode)
+      if (cbparent) {
+        enclosing.set(vnode, cbparent)
+      }
     } else if (cbparent?.r) {
       cb = cbparent
     }

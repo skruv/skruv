@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `skruvOnError: (error) => content`: the nearest element around a failed
+  async component (a generator that throws, a promise that rejects) with
+  this attribute handles the error, and what it returns is shown in place of
+  the component. See README "Errors in async components".
+
+### Changed
+
+- When an async child yields, its parent re-renders as before, but siblings
+  that did not change are no longer diffed again. Syncify only changes a
+  vnode by writing a new result into it, and then re-renders that vnode
+  itself, so a sibling that is the same vnode in the same element is up to
+  date. With a 1,000-row list next to a counter, a counter update takes
+  about 1.1 ms instead of 2.8 ms (minidom). A `render(dom)` call of your own
+  still diffs the whole tree. Changes made to the DOM by hand inside such a
+  sibling now stay until that part is rendered again.
+
+### Fixed
+
+- An async component that failed before its first result held up
+  `hydrationPromise` forever, so a page that renders after it never
+  rendered. A failed source no longer holds it up. Without a `skruvOnError`
+  the error is still thrown as an unhandled rejection, and a server render
+  still fails.
+- Custom elements: a new object or array passed as a prop now reaches the
+  element. Attribute values were compared as text, so every object looked
+  like `"[object Object]"` and the element kept the first one. Objects and
+  arrays are now compared by identity, like functions; strings and numbers
+  are still compared as text. Mutating the same object and rendering again
+  does not set the prop again: pass a new object.
+
 ## 0.9.1 (2026-12-01)
 
 No code changes are needed to upgrade from 0.9.0; see
