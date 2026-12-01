@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Custom elements: a new object or array passed as a prop now reaches the
+  element. Attribute values were compared as text, so every object looked
+  like `"[object Object]"` and the element kept the first one. Objects and
+  arrays are now compared by identity, like functions; strings and numbers
+  are still compared as text. Mutating the same object and rendering again
+  does not set the prop again: pass a new object.
+
 ## 0.9.1 (2026-12-01)
 
 No code changes are needed to upgrade from 0.9.0; see

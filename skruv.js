@@ -386,16 +386,19 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
       attributesMap.set(el, oldAttributes)
     }
     for (const [key, value] of Object.entries(attributes)) {
-      // Functions are compared by identity: a source-string diff cannot see
-      // captured values and would keep stale closures. null, undefined and
-      // booleans too: they can remove the attribute, so "null" → null or
-      // "false" → false is a change
+      // Only strings and numbers are compared as text (1 and "1" write the
+      // same attribute). Everything else is compared by identity: functions,
+      // because a source-string diff cannot see captured values and would
+      // keep stale closures; objects and arrays (props of custom elements),
+      // because every object turns into "[object Object]"; null, undefined
+      // and booleans, because they can remove the attribute, so "null" → null
+      // or "false" → false is a change
       const old = oldAttributes[key]
-      const same = [value, old].some(
-        (v) => v == null || typeof v === "function" || typeof v === "boolean",
+      const same = [value, old].every(
+        (v) => typeof v === "string" || typeof v === "number",
       )
-        ? old === value
-        : `${old}` === `${value}`
+        ? `${old}` === `${value}`
+        : old === value
       if (same) {
         continue
       }

@@ -367,6 +367,38 @@ isolated("custom-element", () => {
       '<!DOCTYPE html><html><body><test-elem data-testattribute="test"><test-elem2>test</test-elem2><test-elem3></test-elem3></test-elem></body></html>',
     )
   })
+
+  test("a new object or array prop reaches the custom element", () => {
+    /** @param {unknown} data @param {unknown} list */
+    const tree = (data, list) => html(body(testElem({ data, list })))
+    render(tree({ a: 1 }, [1]))
+    const el = /** @type {any} */ (document.documentElement.childNodes[0])
+      ?.childNodes[0]
+    assert.deepStrictEqual(el.data, { a: 1 })
+    assert.deepStrictEqual(el.list, [1])
+    const next = { a: 2 }
+    render(tree(next, [1, 2]))
+    assert.strictEqual(el.data, next)
+    assert.deepStrictEqual(el.list, [1, 2])
+  })
+
+  test("the same object prop is not set again", () => {
+    const data = { a: 1 }
+    render(html(body(testElem({ data }))))
+    const el = /** @type {any} */ (document.documentElement.childNodes[0])
+      ?.childNodes[0]
+    let sets = 0
+    let value = el.data
+    Object.defineProperty(el, "data", {
+      get: () => value,
+      set: (v) => {
+        sets++
+        value = v
+      },
+    })
+    render(html(body(testElem({ data }))))
+    assert.strictEqual(sets, 0)
+  })
 })
 
 isolated("custom-events", () => {
