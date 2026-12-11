@@ -21,6 +21,39 @@ isolated("state", () => {
       tick(ms).then(() => "TIMEOUT"),
     ])
 
+  test("getGenerator does not repeat an unchanged primitive when another key changes", async () => {
+    const s = createState({ filter: "all", x: 0 })
+    const it = s.getGenerator("filter")[Symbol.asyncIterator]()
+    assert.equal((await it.next()).value, "all")
+    s.x++
+    assert.equal(await nextOrTimeout(it), "TIMEOUT")
+    s.filter = "done"
+    assert.equal(await nextOrTimeout(it), "done")
+    await it.return?.()
+  })
+
+  test("getGenerator yields an object value again when it changes inside", async () => {
+    const s = createState({ todos: [1], x: 0 })
+    const it = s.getGenerator("todos")[Symbol.asyncIterator]()
+    const first = (await it.next()).value
+    s.todos.push(2)
+    const next = await nextOrTimeout(it)
+    assert.equal(next, first) // same proxy, new contents
+    assert.deepEqual(/** @type {any} */ (next).toJSON, [1, 2])
+    await it.return?.()
+  })
+
+  test("getGenerator: return() ends a next() that is skipping unchanged values", async () => {
+    const s = createState({ a: 0, b: 0 })
+    const it = s.getGenerator("a")[Symbol.asyncIterator]()
+    await it.next()
+    const pending = it.next()
+    s.b++ // wakes the parent level, but a is unchanged
+    await tick()
+    await it.return?.()
+    assert.deepEqual(await pending, { done: true, value: undefined })
+  })
+
   test("no lost update when a change lands between two next() calls", async () => {
     const s = createState({ count: 0 })
     const it = s.getGenerator("count")[Symbol.asyncIterator]()

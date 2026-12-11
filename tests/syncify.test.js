@@ -4,6 +4,7 @@ import { setFlagsFromString } from "node:v8"
 import { runInNewContext } from "node:vm"
 import { elementFactory, render } from "../skruv.js"
 import addLoader from "../utils/generators/addLoader.js"
+import untilAborted from "../utils/generators/untilAborted.js"
 import wait from "../utils/generators/waitPromise.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, reset, syncify } from "../utils/syncify.js"
@@ -270,6 +271,51 @@ isolated("loader", () => {
       document.documentElement.innerHTML,
       "<!DOCTYPE html><html><body><div>finished!</div></body></html>",
     )
+  })
+
+  test("addLoader gives the component a signal that aborts when it ends", async () => {
+    reset()
+    /** @type {AbortSignal[]} */
+    const signals = []
+    const loader = addLoader(
+      async function* (/** @type {AbortSignal} */ signal) {
+        signals.push(signal)
+        yield div("loaded")
+      },
+      div({ skruvFinished: false }, "Loading"),
+    )
+    const first = await loader.next()
+    assert.ok(signals[0] instanceof AbortSignal)
+    assert.strictEqual(signals[0]?.aborted, false)
+    assert.ok(first.value)
+    await loader.return(undefined)
+    assert.strictEqual(signals[0]?.aborted, true)
+  })
+
+  test("addLoader passes an outer signal on, so the component stops at once", async () => {
+    reset()
+    const state = createState({ n: 0 })
+    const outer = new AbortController()
+    let ended = false
+    const loader = addLoader(
+      async function* (/** @type {AbortSignal} */ signal) {
+        try {
+          for await (const s of untilAborted(state, signal)) {
+            yield div(`n=${s.n}`)
+          }
+        } finally {
+          ended = true
+        }
+      },
+      div({ skruvFinished: false }, "Loading"),
+      300,
+      outer.signal,
+    )
+    await loader.next()
+    outer.abort()
+    await wait(0)
+    assert.strictEqual(ended, true)
+    await loader.return(undefined)
   })
 })
 
@@ -731,5 +777,132 @@ isolated("syncify-errors", () => {
     assert.deepStrictEqual(errors, [])
     assert.deepStrictEqual(handledBy, ["main"])
     assert.strictEqual(text(), "outerfallback from main")
+  })
+
+  test("a skruvOnError handler that throws does not block hydration", async () => {
+    reset()
+    const Bad = async function* () {
+      yield* []
+      throw new Error("boom")
+    }
+    const errors = await unhandled(async () => {
+      const dom = syncify(
+        html(
+          head(),
+          body(
+            main(
+              p("ok"),
+              div(
+                {
+                  skruvOnError: () => {
+                    throw new Error("handler failed")
+                  },
+                },
+                Bad,
+              ),
+            ),
+          ),
+        ),
+      )
+      await Promise.race([
+        hydrationPromise,
+        wait(100).then(() => assert.fail("hydrationPromise did not resolve")),
+      ])
+      render(dom)
+    })
+    assert.deepStrictEqual(errors, ["handler failed"]) // reported, not lost
+    assert.strictEqual(text(), "ok")
+  })
+
+  /**
+   * A source shown in two places, one under a skruvOnError and one not, in
+   * either order.
+   * @param {boolean} handledFirst
+   */
+  const twoPlaces = async (handledFirst) => {
+    reset()
+    const Bad = async function* () {
+      await wait(1)
+      yield* []
+      throw new Error("boom")
+    }
+    const handled = section({ skruvOnError: () => p("fallback") }, Bad)
+    const bare = div(Bad)
+    const errors = await unhandled(async () => {
+      const dom = syncify(
+        html(
+          head(),
+          body(main(...(handledFirst ? [handled, bare] : [bare, handled]))),
+        ),
+      )
+      render(dom)
+      await Promise.race([
+        hydrationPromise,
+        wait(100).then(() => assert.fail("hydrationPromise did not resolve")),
+      ])
+      await wait(10)
+    })
+    assert.deepStrictEqual(errors, ["boom"]) // the place without a handler reports it
+    assert.strictEqual(
+      findAll(document.documentElement, "section")[0]?.textContent,
+      "fallback",
+    )
+  }
+
+  test("a source in several places: every place with a handler shows its fallback (handled place first)", () =>
+    twoPlaces(true))
+
+  test("a source in several places: every place with a handler shows its fallback (handled place last)", () =>
+    twoPlaces(false))
+})
+
+isolated("syncify-custom-elements", () => {
+  const { html, head, body, "test-picker": testPicker, div } = elementFactory
+
+  test("a function prop on a custom element is passed on, not called as a component", async () => {
+    reset()
+    let calls = 0
+    const onPick = () => {
+      calls++
+      return "called"
+    }
+    const asyncLoad = async () => {
+      calls++
+      return "called"
+    }
+    const dom = syncify(
+      html(head(), body(testPicker({ pick: onPick, load: asyncLoad }))),
+    )
+    await hydrationPromise
+    render(dom)
+    const [el] = findAll(document.documentElement, "test-picker")
+    const props = /** @type {any} */ (el)
+    assert.strictEqual(calls, 0)
+    assert.strictEqual(props.pick, onPick)
+    assert.strictEqual(props.load, asyncLoad)
+    // A function is a property only: no function source in the markup
+    assert.deepStrictEqual(el?.getAttributeNames(), [])
+  })
+
+  test("a function attribute on a plain element is still a component", async () => {
+    reset()
+    const dom = syncify(
+      html(head(), body(div(/** @type {any} */ ({ title: () => "from fn" })))),
+    )
+    await hydrationPromise
+    render(dom)
+    const [el] = findAll(document.documentElement, "div")
+    assert.strictEqual(el?.getAttribute("title"), "from fn")
+  })
+
+  test("an async source as a custom element prop is still resolved", async () => {
+    reset()
+    const dom = syncify(
+      html(head(), body(testPicker({ label: Promise.resolve("ready") }))),
+    )
+    await hydrationPromise
+    render(dom)
+    const [el] = findAll(document.documentElement, "test-picker")
+    assert.strictEqual(/** @type {any} */ (el).label, "ready")
   })
 })

@@ -7,7 +7,14 @@
 - `skruvOnError: (error) => content`: the nearest element around a failed
   async component (a generator that throws, a promise that rejects) with
   this attribute handles the error, and what it returns is shown in place of
-  the component. See README "Errors in async components".
+  the component. A source shown in several places shows the fallback in
+  every place that has a handler; if a place has none, or a handler throws,
+  the error is thrown as an unhandled rejection. A failed source never holds
+  up `hydrationPromise`. See README "Errors in async components".
+- `addLoader(component, loader, ms, signal)`: the component is called with
+  an `AbortSignal`, which aborts when the loader ends or when the optional
+  `signal` aborts. It was called with no arguments, so a component that
+  used its signal (e.g. `untilAborted(state, signal)`) threw.
 
 ### Changed
 
@@ -19,6 +26,15 @@
   about 1.1 ms instead of 2.8 ms (minidom). A `render(dom)` call of your own
   still diffs the whole tree. Changes made to the DOM by hand inside such a
   sibling now stay until that part is rendered again.
+- `getGenerator(key)` no longer repeats a primitive value that did not
+  change: it wakes on every change of its parent, so changing another key
+  yielded the same value again. Objects and arrays are still yielded on
+  every change, since they may have changed inside.
+- Custom elements: a function attribute (a callback prop) is passed on as
+  it is under `syncify`, instead of being called as a component, and is set
+  only as a property (its source is no longer written as an attribute).
+  Async sources (promises, async iterables) given directly are still
+  resolved; async functions are passed on like other functions.
 
 ### Fixed
 

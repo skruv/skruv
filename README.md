@@ -8,8 +8,7 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
 
 [Github](https://github.com/skruv/skruv) • [NPM](https://npmjs.com/skruv)
 
-- The core (`skruv.js`) is one file of about 600 lines: 5.3 kB minified, 2.1 kB
-  with brotli.
+- The core (`skruv.js`) is one file of about ~600 lines: ~5 kB minified, ~2 kB with brotli.
 - Optional modules, imported only if you use them:
   - reactive state (`utils/state.js`)
   - async generators and promises as components (`utils/syncify.js`)
@@ -142,7 +141,9 @@ argument is a plain object it holds the attributes; everything else is a child.
   `atomTitle`, `atomLink`, `atomSummary`, `atomSource`.
 - **Custom elements** (any name with a dash): every attribute except `on*`
   handlers is set as a property as well as an attribute, so they can receive
-  objects and arrays.
+  objects and arrays. Functions (callback props) are set as a property only,
+  and under `syncify` they are passed on as they are, not called as
+  components.
 - **SSR helpers:** `skruvComment` (an HTML comment), `skruvText` (raw output,
   e.g. for a `robots.txt`) and `skruvHeader({ name, value })` (an HTTP response
   header; the name `status` sets the status code) are written out by the server
@@ -317,6 +318,10 @@ state.todos.unshift("Another one") // updates both
 - A subscription gets the current value first, then a new value after each
   change in that object or below it. Several synchronous changes arrive as one
   update.
+- `getGenerator(key)` gets `state[key]` first, then again whenever `state`
+  changes, except that a string, number or other primitive that did not
+  change is not repeated (another key changed). An object or array is given
+  again on every change, since it may have changed inside.
 - Subscriptions run until you `break` out of the loop. In a long-running server,
   don't start them per request (see [SSR](#server-side-rendering)).
 - Assigning an object or array to a key updates the existing one in place, so
@@ -345,8 +350,9 @@ element that holds the result is diffed, but its other children are skipped
 when they have not changed (each async part re-renders itself when it yields).
 Calling `render(dom)` yourself diffs the whole tree again.
 
-- Event handlers, `skruvAfterCreate`, `skruvOnRemove` and `skruvOnError`
-  are kept as functions; other functions are components. Async ones are called with an
+- Event handlers, `skruvAfterCreate`, `skruvOnRemove`, `skruvOnError` and
+  the attributes of custom elements are kept as functions; other functions
+  are components. Async ones are called with an
   `AbortSignal` (see [Component lifecycle](#component-lifecycle)), others
   with no arguments.
 - Each async source runs once, even if it appears in several places or a
@@ -380,6 +386,13 @@ main(
 - Without a `skruvOnError` above it, the failed part keeps what it showed
   last, and the error is thrown again as an unhandled rejection, so it is
   reported. On the server (`renderBundle`, `skruv-ssr`) that fails the render.
+- A source shown in several places is handled in each place by the nearest
+  `skruvOnError` above that place. If any place has none, that place keeps
+  what it showed last and the error is thrown again as an unhandled
+  rejection; the places with a handler still show their fallback.
+- If the handler itself throws, the failed part keeps what it showed last
+  and the handler's error is thrown as an unhandled rejection instead.
+  Hydration does not wait for it either way.
 - The handler runs once. A failed source has ended: to try again, render the
   component anew (e.g. from a parent generator that yields it again).
 - Errors thrown by plain (not async) function components are not caught;
@@ -412,21 +425,32 @@ scanner reads JSX text as if it were code. In files with JSX this means:
 
 ## Generator helpers (`utils/generators/`)
 
-| Helper                                      | Description                                                                                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `addLoader(component, loader, ms = 300)`    | Shows `loader` if `component` has not yielded after `ms`. Give the loader `skruvFinished: false`. See the [loader example](./examples/loader/index.js). |
-| `combineGens(...gens)`                      | Yields the latest value of every generator whenever one of them yields. Ends when they all have ended.                                                  |
-| `combineGensSettled(...gens)`               | Like `combineGens`, but only once every generator has yielded (any value, including `0` and `""`).                                                      |
-| `waitPromise(ms, value?)`                   | A promise that resolves with `value` after `ms`.                                                                                                        |
-| `waitGen(ms, value)`, `interval(ms, value)` | Yield `value` once after `ms`, or `ms` after each `next()`.                                                                                             |
-| `fromCallback(setup)`                       | Turns a callback-based source into an async generator. See below.                                                                                       |
-| `untilAborted(iterable, signal)`            | Iterates `iterable` until `signal` aborts, then ends the loop at once and closes the source (e.g. a state subscription).                                |
+| Helper                                            | Description                                                                                                                                                       |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addLoader(component, loader, ms = 300, signal?)` | Shows `loader` if `component` has not yielded after `ms`. Give the loader `skruvFinished: false`. See the [loader example](./examples/loader/index.js) and below. |
+| `combineGens(...gens)`                            | Yields the latest value of every generator whenever one of them yields. Ends when they all have ended.                                                            |
+| `combineGensSettled(...gens)`                     | Like `combineGens`, but only once every generator has yielded (any value, including `0` and `""`).                                                                |
+| `waitPromise(ms, value?)`                         | A promise that resolves with `value` after `ms`.                                                                                                                  |
+| `waitGen(ms, value)`, `interval(ms, value)`       | Yield `value` once after `ms`, or `ms` after each `next()`.                                                                                                       |
+| `fromCallback(setup)`                             | Turns a callback-based source into an async generator. See below.                                                                                                 |
+| `untilAborted(iterable, signal)`                  | Iterates `iterable` until `signal` aborts, then ends the loop at once and closes the source (e.g. a state subscription).                                          |
 
 Ending any of them early (`break`, `return()`, or `untilAborted` when a
 component is removed) takes effect at once: timers are cleared, and the
 sources of `combineGens` and `combineGensSettled` are closed (so state
 subscriptions are released). If one of their sources throws, the others are
 closed and the error is thrown to the consumer.
+
+`addLoader` calls `component` with an `AbortSignal` that aborts when the
+loader ends (it is closed when its element is removed) or when `signal`
+aborts. A component waiting on state stops at once only through `signal`, so
+pass the enclosing component's signal on:
+
+```js
+const Loaded = async function* (signal) {
+  yield* addLoader(Todos, div({ skruvFinished: false }, "Loading"), 300, signal)
+}
+```
 
 `fromCallback(setup)` calls `setup(callback, done, signal)` on the first
 `next()`:

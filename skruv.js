@@ -496,7 +496,12 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
       // null, undefined and false render nothing, as they do for children,
       // except false where "false" is a real value (aria-*, data-*, …)
       const isBoolean = booleanAttributes.has(key)
-      if (value == null || (value === false && !keepsFalse(key))) {
+      if (
+        value == null ||
+        (value === false && !keepsFalse(key)) ||
+        // A function (a custom element's callback prop) is a property only
+        typeof value === "function"
+      ) {
         el.removeAttribute(key)
       } else {
         el.setAttribute(key, isBoolean ? "" : `${value}`)
