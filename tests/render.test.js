@@ -524,3 +524,42 @@ isolated("browser mode", () => {
     assert.strictEqual(container.textContent, "second")
   })
 })
+
+isolated("render_unsyncified", () => {
+  const { html, head, body, style, div } = elementFactory
+
+  test("async children without syncify throw an error that names the cause", () => {
+    const cases = [
+      [
+        html(head(style(async function* cssText() {})), body()),
+        "cannot render function cssText in style: syncify the tree first",
+      ],
+      [
+        html(body(div(async () => "x"))),
+        "cannot render function in div: syncify the tree first",
+      ],
+      [
+        html(body(div(Promise.resolve("x")))),
+        "cannot render [object Promise] in div: syncify the tree first",
+      ],
+      [
+        html(body(div((async function* () {})()))),
+        "cannot render [object AsyncGenerator] in div: syncify the tree first",
+      ],
+      [
+        // @ts-expect-error: a child render cannot draw is the point of this test
+        html(body(div(new Date(0)))),
+        "cannot render [object Date] in div: syncify the tree first",
+      ],
+    ]
+    for (const [tree, message] of /** @type {[unknown, string][]} */ (cases)) {
+      assert.throws(() => render(tree), { name: "TypeError", message })
+    }
+    const root = async function App() {}
+    assert.throws(() => render(root), {
+      name: "TypeError",
+      message:
+        /^cannot render function App in (#?document): syncify the tree first$/,
+    })
+  })
+})
