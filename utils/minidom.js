@@ -4,6 +4,14 @@ const mathmlNS = "http://www.w3.org/1998/Math/MathML"
 const atomNS = "http://www.w3.org/2005/Atom"
 const sitemapNS = "https://www.sitemaps.org/schemas/sitemap/0.9"
 
+/**
+ * The root node of a document (the parent of its `<html>`) -> that document
+ * object. The global document and each SSR render's document (getContext)
+ * have their own, so replacing a root updates the right `documentElement`.
+ * @type {WeakMap<object, { documentElement: unknown }>}
+ */
+const documents = new WeakMap()
+
 // Minimal DOM for SSR output and for testing what skruv renders. It is not a
 // browser emulation: events only exist so tests can call handlers
 const document = {
@@ -109,8 +117,11 @@ export class Element {
     this.childNodes[this.childNodes.indexOf(oldNode)] = newNode
     newNode.parentNode = this
     oldNode.parentNode = null
-    if (oldNode === document.documentElement) {
-      document.documentElement = newNode
+    // Replacing the document's root (e.g. a skruvText rendered as the whole
+    // page) makes the new node its root
+    const doc = documents.get(this)
+    if (doc && doc.documentElement === oldNode) {
+      doc.documentElement = newNode
     }
     return oldNode
   }
@@ -699,6 +710,7 @@ export const reset = () => {
   documentElement.parentNode = rootElement
   rootElement.childNodes = [documentElement]
   document.documentElement = documentElement
+  documents.set(rootElement, document)
   Object.assign(globalThis, { document })
 }
 reset()
@@ -723,6 +735,7 @@ export const getContext = () => {
   documentElement.parentNode = rootElement
   rootElement.childNodes = [documentElement]
   _document.documentElement = documentElement
+  documents.set(rootElement, _document)
   return {
     document: _document,
     EventSource,
@@ -746,6 +759,15 @@ export const getContext = () => {
 
 /** @param {string} s */
 const escapeHtml = (s) => {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+}
+
+/**
+ * Comment text: entities are not decoded inside comments, so only `<` and
+ * `>` are escaped (which also keeps `-->` from ending the comment early).
+ * @param {string} s
+ */
+const escapeComment = (s) => {
   return s.replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
 
@@ -845,10 +867,19 @@ export const toHTML = (vDom, context, headers) => {
     return vDom.data.replace(/<\/script>/g, "<\\/script>")
   } else if (vDom.nodeName.toLowerCase() === "#text" && context === "style") {
     return vDom.data.replace(/<\/style>/g, "<\\/style>")
+  } else if (
+    vDom.nodeName.toLowerCase() === "#text" &&
+    (context === "skruvtext" || context === "" || context === "skruvcomment")
+  ) {
+    // skruvText writes its text as it is, and a text node that is the whole
+    // document (a skruvText rendered as the page root, e.g. a robots.txt) is
+    // a plain-text response, not HTML. A comment's text is escaped by the
+    // comment itself (escapeComment)
+    return vDom.data
   } else if (vDom.nodeName.toLowerCase() === "#text") {
     return escapeHtml(vDom.data)
   } else if (vDom.nodeName.toLowerCase() === "skruvcomment") {
-    return `<!--${escapeHtml(
+    return `<!--${escapeComment(
       vDom.childNodes
         .map((e) => toHTML(e, vDom.nodeName.toLowerCase(), headers))
         .join(""),

@@ -462,7 +462,7 @@
   {
     "orig": "!@#$%^&*()`~",
     "attr": "!@#$%^&amp;*()`~",
-    "inline": "!@#$%^&*()`~"
+    "inline": "!@#$%^&amp;*()`~"
   },
   {
     "orig": "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f",
@@ -972,7 +972,7 @@
   {
     "orig": "&lt;script&gt;alert(&#39;123&#39;);&lt;/script&gt;",
     "attr": "&amp;lt;script&amp;gt;alert(&amp;#39;123&amp;#39;);&amp;lt;/script&amp;gt;",
-    "inline": "&lt;script&gt;alert(&#39;123&#39;);&lt;/script&gt;"
+    "inline": "&amp;lt;script&amp;gt;alert(&amp;#39;123&amp;#39;);&amp;lt;/script&amp;gt;"
   },
   {
     "orig": "<img src=x onerror=alert(123) />",
@@ -1962,7 +1962,7 @@
   {
     "orig": "<a href=java&#1&#2&#3&#4&#5&#6&#7&#8&#11&#12script:javascript:alert(1)>XXX</a>",
     "attr": "&lt;a href=java&amp;#1&amp;#2&amp;#3&amp;#4&amp;#5&amp;#6&amp;#7&amp;#8&amp;#11&amp;#12script:javascript:alert(1)&gt;XXX&lt;/a&gt;",
-    "inline": "&lt;a href=java&#1&#2&#3&#4&#5&#6&#7&#8&#11&#12script:javascript:alert(1)&gt;XXX&lt;/a&gt;"
+    "inline": "&lt;a href=java&amp;#1&amp;#2&amp;#3&amp;#4&amp;#5&amp;#6&amp;#7&amp;#8&amp;#11&amp;#12script:javascript:alert(1)&gt;XXX&lt;/a&gt;"
   },
   {
     "orig": "<img src=\"x` `<script>javascript:alert(1)</script>\"` `>",
@@ -2032,17 +2032,17 @@
   {
     "orig": "<IMG SRC=&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;&#58;&#97;&#108;&#101;&#114;&#116;&#40;&#39;&#88;&#83;&#83;&#39;&#41;>",
     "attr": "&lt;IMG SRC=&amp;#106;&amp;#97;&amp;#118;&amp;#97;&amp;#115;&amp;#99;&amp;#114;&amp;#105;&amp;#112;&amp;#116;&amp;#58;&amp;#97;&amp;#108;&amp;#101;&amp;#114;&amp;#116;&amp;#40;&amp;#39;&amp;#88;&amp;#83;&amp;#83;&amp;#39;&amp;#41;&gt;",
-    "inline": "&lt;IMG SRC=&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;&#58;&#97;&#108;&#101;&#114;&#116;&#40;&#39;&#88;&#83;&#83;&#39;&#41;&gt;"
+    "inline": "&lt;IMG SRC=&amp;#106;&amp;#97;&amp;#118;&amp;#97;&amp;#115;&amp;#99;&amp;#114;&amp;#105;&amp;#112;&amp;#116;&amp;#58;&amp;#97;&amp;#108;&amp;#101;&amp;#114;&amp;#116;&amp;#40;&amp;#39;&amp;#88;&amp;#83;&amp;#83;&amp;#39;&amp;#41;&gt;"
   },
   {
     "orig": "<IMG SRC=&#0000106&#0000097&#0000118&#0000097&#0000115&#0000099&#0000114&#0000105&#0000112&#0000116&#0000058&#0000097&#0000108&#0000101&#0000114&#0000116&#0000040&#0000039&#0000088&#0000083&#0000083&#0000039&#0000041>",
     "attr": "&lt;IMG SRC=&amp;#0000106&amp;#0000097&amp;#0000118&amp;#0000097&amp;#0000115&amp;#0000099&amp;#0000114&amp;#0000105&amp;#0000112&amp;#0000116&amp;#0000058&amp;#0000097&amp;#0000108&amp;#0000101&amp;#0000114&amp;#0000116&amp;#0000040&amp;#0000039&amp;#0000088&amp;#0000083&amp;#0000083&amp;#0000039&amp;#0000041&gt;",
-    "inline": "&lt;IMG SRC=&#0000106&#0000097&#0000118&#0000097&#0000115&#0000099&#0000114&#0000105&#0000112&#0000116&#0000058&#0000097&#0000108&#0000101&#0000114&#0000116&#0000040&#0000039&#0000088&#0000083&#0000083&#0000039&#0000041&gt;"
+    "inline": "&lt;IMG SRC=&amp;#0000106&amp;#0000097&amp;#0000118&amp;#0000097&amp;#0000115&amp;#0000099&amp;#0000114&amp;#0000105&amp;#0000112&amp;#0000116&amp;#0000058&amp;#0000097&amp;#0000108&amp;#0000101&amp;#0000114&amp;#0000116&amp;#0000040&amp;#0000039&amp;#0000088&amp;#0000083&amp;#0000083&amp;#0000039&amp;#0000041&gt;"
   },
   {
     "orig": "<IMG SRC=&#x6A&#x61&#x76&#x61&#x73&#x63&#x72&#x69&#x70&#x74&#x3A&#x61&#x6C&#x65&#x72&#x74&#x28&#x27&#x58&#x53&#x53&#x27&#x29>",
     "attr": "&lt;IMG SRC=&amp;#x6A&amp;#x61&amp;#x76&amp;#x61&amp;#x73&amp;#x63&amp;#x72&amp;#x69&amp;#x70&amp;#x74&amp;#x3A&amp;#x61&amp;#x6C&amp;#x65&amp;#x72&amp;#x74&amp;#x28&amp;#x27&amp;#x58&amp;#x53&amp;#x53&amp;#x27&amp;#x29&gt;",
-    "inline": "&lt;IMG SRC=&#x6A&#x61&#x76&#x61&#x73&#x63&#x72&#x69&#x70&#x74&#x3A&#x61&#x6C&#x65&#x72&#x74&#x28&#x27&#x58&#x53&#x53&#x27&#x29&gt;"
+    "inline": "&lt;IMG SRC=&amp;#x6A&amp;#x61&amp;#x76&amp;#x61&amp;#x73&amp;#x63&amp;#x72&amp;#x69&amp;#x70&amp;#x74&amp;#x3A&amp;#x61&amp;#x6C&amp;#x65&amp;#x72&amp;#x74&amp;#x28&amp;#x27&amp;#x58&amp;#x53&amp;#x53&amp;#x27&amp;#x29&gt;"
   },
   {
     "orig": "<IMG SRC=\"jav   ascript:alert('XSS');\">",
@@ -2052,17 +2052,17 @@
   {
     "orig": "<IMG SRC=\"jav&#x09;ascript:alert('XSS');\">",
     "attr": "&lt;IMG SRC=&quot;jav&amp;#x09;ascript:alert(&apos;XSS&apos;);&quot;&gt;",
-    "inline": "&lt;IMG SRC=\"jav&#x09;ascript:alert('XSS');\"&gt;"
+    "inline": "&lt;IMG SRC=\"jav&amp;#x09;ascript:alert('XSS');\"&gt;"
   },
   {
     "orig": "<IMG SRC=\"jav&#x0A;ascript:alert('XSS');\">",
     "attr": "&lt;IMG SRC=&quot;jav&amp;#x0A;ascript:alert(&apos;XSS&apos;);&quot;&gt;",
-    "inline": "&lt;IMG SRC=\"jav&#x0A;ascript:alert('XSS');\"&gt;"
+    "inline": "&lt;IMG SRC=\"jav&amp;#x0A;ascript:alert('XSS');\"&gt;"
   },
   {
     "orig": "<IMG SRC=\"jav&#x0D;ascript:alert('XSS');\">",
     "attr": "&lt;IMG SRC=&quot;jav&amp;#x0D;ascript:alert(&apos;XSS&apos;);&quot;&gt;",
-    "inline": "&lt;IMG SRC=\"jav&#x0D;ascript:alert('XSS');\"&gt;"
+    "inline": "&lt;IMG SRC=\"jav&amp;#x0D;ascript:alert('XSS');\"&gt;"
   },
   {
     "orig": "perl -e 'print \"<IMG SRC=java\\0script:alert(\\\"XSS\\\")>\";' > out",
@@ -2072,7 +2072,7 @@
   {
     "orig": "<IMG SRC=\" &#14;  javascript:alert('XSS');\">",
     "attr": "&lt;IMG SRC=&quot; &amp;#14;  javascript:alert(&apos;XSS&apos;);&quot;&gt;",
-    "inline": "&lt;IMG SRC=\" &#14;  javascript:alert('XSS');\"&gt;"
+    "inline": "&lt;IMG SRC=\" &amp;#14;  javascript:alert('XSS');\"&gt;"
   },
   {
     "orig": "<SCRIPT/XSS SRC=\"http://ha.ckers.org/xss.js\"></SCRIPT>",
@@ -2082,7 +2082,7 @@
   {
     "orig": "<BODY onload!#$%&()*~+-_.,:;?@[/|\\]^`=alert(\"XSS\")>",
     "attr": "&lt;BODY onload!#$%&amp;()*~+-_.,:;?@[/|\\]^`=alert(&quot;XSS&quot;)&gt;",
-    "inline": "&lt;BODY onload!#$%&()*~+-_.,:;?@[/|\\]^`=alert(\"XSS\")&gt;"
+    "inline": "&lt;BODY onload!#$%&amp;()*~+-_.,:;?@[/|\\]^`=alert(\"XSS\")&gt;"
   },
   {
     "orig": "<SCRIPT/SRC=\"http://ha.ckers.org/xss.js\"></SCRIPT>",
@@ -2262,7 +2262,7 @@
   {
     "orig": "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><!DOCTYPE foo [ <!ELEMENT foo ANY ><!ENTITY xxe SYSTEM \"file:///etc/passwd\" >]><foo>&xxe;</foo>",
     "attr": "&lt;?xml version=&quot;1.0&quot; encoding=&quot;ISO-8859-1&quot;?&gt;&lt;!DOCTYPE foo [ &lt;!ELEMENT foo ANY &gt;&lt;!ENTITY xxe SYSTEM &quot;file:///etc/passwd&quot; &gt;]&gt;&lt;foo&gt;&amp;xxe;&lt;/foo&gt;",
-    "inline": "&lt;?xml version=\"1.0\" encoding=\"ISO-8859-1\"?&gt;&lt;!DOCTYPE foo [ &lt;!ELEMENT foo ANY &gt;&lt;!ENTITY xxe SYSTEM \"file:///etc/passwd\" &gt;]&gt;&lt;foo&gt;&xxe;&lt;/foo&gt;"
+    "inline": "&lt;?xml version=\"1.0\" encoding=\"ISO-8859-1\"?&gt;&lt;!DOCTYPE foo [ &lt;!ELEMENT foo ANY &gt;&lt;!ENTITY xxe SYSTEM \"file:///etc/passwd\" &gt;]&gt;&lt;foo&gt;&amp;xxe;&lt;/foo&gt;"
   },
   {
     "orig": "$HOME",
