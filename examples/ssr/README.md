@@ -138,10 +138,14 @@ fails that request with a 500, not the server.
 - It runs as a script rather than a `vm.SourceTextModule` because Node 26
   never frees a context that ran a `SourceTextModule` (about 330 kB per
   request), and scripts need no `--experimental-vm-modules` flag.
-- **Dynamic imports are not run on the server.** Each `import()` fails with
-  an error marked `skruvSSRSkipped`. A lazy part built on one, such as
-  `div(() => import("./chart.js").then((m) => m.default()))`, renders empty and
-  `hydrationPromise` does not wait for it; in the browser it loads after
+- **Dynamic imports left in the bundle are not run on the server.**
+  `skruv-bundle` inlines every `import()` with a literal path
+  (`import("./chart.js")`, `https://` URLs), so such a part is in the bundle
+  and renders on the server like any other. An `import()` that remains (a
+  computed path, such as `const url = "./chart.js"; import(url)`, or one marked
+  external) fails with an error marked `skruvSSRSkipped`: a lazy part built on
+  it, such as `div(() => import(url).then((m) => m.default()))`, renders empty
+  and `hydrationPromise` does not wait for it; in the browser it loads after
   hydration. An async generator keeps what it yielded before the import. Code
   that awaits a dynamic import itself can check `globalThis.isSkruvSSR`.
 - **Render timeout:** a render that has not finished after 10 s (e.g. a

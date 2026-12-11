@@ -137,8 +137,10 @@ skruv 0.9 next to them.
   is removed: `skruv-ssr` does what it did, without its memory growth (a
   context that ran a `vm.SourceTextModule` is never freed in Node 26) or the
   `--experimental-vm-modules` flag.
-- Dynamic imports are not run during SSR: they fail with an error marked
-  `skruvSSRSkipped` (before, the commands ran them on the server).
+- Dynamic imports that remain in the bundle are not run during SSR: they fail
+  with an error marked `skruvSSRSkipped` (before, the commands ran them on the
+  server). `skruv-bundle` inlines imports with a literal path, so those still
+  run on the server; only computed paths (or ones marked external) remain.
 - `null` and `false` remove an attribute, as they render nothing as
   children (before, they were written as the text `"null"` and `"false"`, so
   `class: active && "active"` gave `class="false"`). Attributes where
@@ -184,8 +186,8 @@ skruv 0.9 next to them.
   `renderBundle(bundle, url)`, to render a bundle from your own server.
 - `syncify`: an async source that fails with an error marked
   `skruvSSRSkipped` renders nothing and does not hold up `hydrationPromise`,
-  so a lazy part built on a dynamic import is left empty on the server and
-  loads in the browser.
+  so a lazy part built on a dynamic import that remains in the bundle is left
+  empty on the server and loads in the browser.
 - SSR: an error in one render fails that request (500) instead of stopping
   the server, and timers a render leaves are cleared.
 - SSR: a render that has not finished after 10 seconds fails and releases its

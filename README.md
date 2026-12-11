@@ -543,13 +543,22 @@ Set `jsxImportSource` in `tsconfig.json`:
 - The bundle must be self-contained (built with `skruv-bundle`) and must not
   use top-level await. These commands need `esbuild-wasm` (an optional peer
   dependency), which turns the bundle into a script once at startup.
-- Dynamic imports (`import()`) are not run on the server. A lazy part that
-  depends on one, e.g. `div(() => import("./chart.js").then((m) => m.default()))`,
-  is left empty and hydration does not wait for it; the browser loads it after
-  hydration. Code that awaits a dynamic import itself can check
-  `globalThis.isSkruvSSR` first. On the server such an import fails with an
-  error that has `skruvSSRSkipped: true`, which `syncify` treats as "no
-  result".
+- `skruv-bundle` builds a single file and inlines every `import()` whose path
+  is a literal (`import("./chart.js")`, `import("https://…")`). Such a part,
+  e.g. `div(() => import("./chart.js").then((m) => m.default()))`, is in the
+  bundle: it renders on the server like any other part, and it is not loaded
+  lazily in the browser either.
+- A dynamic import that is still in the bundle (a computed path, such as
+  `const url = "./chart.js"; import(url)`, or one marked external when you
+  build the bundle yourself) is not run on the server. It fails with an error
+  that has `skruvSSRSkipped: true`, which `syncify` treats as "no result": the
+  part is left empty, hydration does not wait for it, and the browser loads it
+  after hydration. `skruv-bundle` does not build that module: build and serve
+  it yourself. Its path is resolved against the script that imports it: the
+  bundle file when the page loads it with `<script src>`, but the page's URL
+  when the bundle is inlined, as in pages from `skruv-ssr` and `skruv-ssg`
+  (`globalThis.skruvSSRScript`). Code that awaits such an import itself can
+  check `globalThis.isSkruvSSR` first.
 - `utils/renderBundle.js` exports `compileBundle` and
   `renderBundle(bundle, url, { timeout })`, to render a bundle from your own
   server.

@@ -64,9 +64,11 @@ need code changes, most common first:
     use top-level await. All three commands need `esbuild-wasm`.
   - `examples/ssr/server-vm.js` is removed; use `skruv-ssr`, or
     `renderBundle` from `utils/renderBundle.js` in your own server.
-  - Dynamic imports are not run on the server: a lazy part is left empty and
-    loads in the browser. Code that awaits one itself can check
-    `globalThis.isSkruvSSR`.
+  - Dynamic imports left in the bundle are not run on the server: a lazy part
+    is left empty and loads in the browser. `skruv-bundle` inlines imports
+    with a literal path, so only computed paths (or ones marked external)
+    remain; inlined parts render on the server. Code that awaits one itself
+    can check `globalThis.isSkruvSSR`.
   - Objects from the server's `fetch`, `TextEncoder` and other host APIs fail
     identity checks against the page's built-ins
     (`(await res.json()).constructor === Object` is `false`). Copy them first
