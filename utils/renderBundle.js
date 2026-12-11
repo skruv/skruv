@@ -9,9 +9,11 @@
  *
  * - The bundle must be self-contained (built with `skruv-bundle`): a static
  *   import is an error.
- * - Dynamic imports (`import()`) are not run on the server. They fail with an
- *   error marked `skruvSSRSkipped`; syncify leaves such a lazy part empty and
- *   does not wait for it, and the browser loads it after hydration. Code that
+ * - Dynamic imports (`import()`) left in the bundle are not run on the
+ *   server. `skruv-bundle` inlines every import with a literal path, so only
+ *   computed paths (or ones marked external) remain. They fail with an error
+ *   marked `skruvSSRSkipped`; syncify leaves such a lazy part empty and does
+ *   not wait for it, and the browser loads it after hydration. Code that
  *   awaits a dynamic import itself can check `globalThis.isSkruvSSR` first.
  * - Completion: the bundle's `default` export is awaited (a function is
  *   called first), e.g. `export default doRender` where `doRender` awaits
