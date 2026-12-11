@@ -47,3 +47,14 @@ test("several consumers all receive every stylesheet", async () => {
     assert.ok([".a", ".b", ".c"].every((s) => text.includes(s)))
   }
 })
+
+test("stylesheets whose hashes collide get different classes", async () => {
+  // "Aa" and "BB" have the same 32-bit string hash
+  const a = css`p { color: red } /*Aa*/`
+  const b = css`p { color: red } /*BB*/`
+  assert.notStrictEqual(a, b)
+  assert.strictEqual(css`p { color: red } /*BB*/`, b) // stable for the same text
+  const text = (await cssTextGenerator().next()).value ?? ""
+  assert.ok(text.includes(`@scope (.${a}) {p { color: red } /*Aa*/}`))
+  assert.ok(text.includes(`@scope (.${b}) {p { color: red } /*BB*/}`))
+})

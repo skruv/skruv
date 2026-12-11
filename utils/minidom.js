@@ -4,7 +4,8 @@ const mathmlNS = "http://www.w3.org/1998/Math/MathML"
 const atomNS = "http://www.w3.org/2005/Atom"
 const sitemapNS = "https://www.sitemaps.org/schemas/sitemap/0.9"
 
-// Minimal, naive DOM implementation. Enough for skruv
+// Minimal DOM for SSR output and for testing what skruv renders. It is not a
+// browser emulation: events only exist so tests can call handlers
 const document = {
   /** @type {HTMLElement?} */
   documentElement: null,
@@ -298,6 +299,8 @@ export class Element {
    * @param {Function} _value
    */
   removeEventListener(name, _value) {
+    // Removes every listener of the type, on purpose: skruv adds at most one
+    // per type and attribute, and minidom does not model other listeners
     delete this.eventListeners[name]
   }
 
@@ -313,10 +316,11 @@ export class Element {
   }
 
   /**
-   * Call the listeners for `event.type` with the event itself, so `type`,
-   * `detail` etc. are available, and `target`/`currentTarget` are set. Unlike
-   * a browser it always bubbles to the parent. Plain objects (`{ type: "click" }`)
-   * work too and get a no-op `preventDefault`.
+   * Call the listeners for `event.type` on this element and then on its
+   * ancestors, with the event itself, so `type`, `detail` etc. are
+   * available, and `target`/`currentTarget` are set. Propagation control
+   * and listener options are not modelled (see README "minidom"). Plain
+   * objects (`{ type: "click" }`) work too and get a no-op `preventDefault`.
    * @param {Event | { type: string }} event
    */
   dispatchEvent(event) {

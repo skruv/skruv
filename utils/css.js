@@ -4,8 +4,10 @@
  * @type {Set<() => void>}
  */
 const waiting = new Set()
-/** @type {Map<string, string>} */
+/** Class scope -> its `@scope` rule. @type {Map<string, string>} */
 const styleMap = new Map()
+/** Stylesheet text -> its class scope. @type {Map<string, string>} */
+const scopes = new Map()
 
 /**
  * @param {string} str
@@ -32,7 +34,19 @@ export const css = (strings, ...keys) => {
   const stylesheet = strings
     .map((s, i) => s + (keys[i]?.toString() || ""))
     .join("")
-  const scope = hash(stylesheet)
+  // The hash names the class; a different stylesheet with the same hash (a
+  // collision) gets a numbered suffix, so neither stylesheet is lost. The
+  // suffix depends on the order css`` is called, which is the same on the
+  // server and in the browser, so server-rendered classes still match
+  let scope = scopes.get(stylesheet)
+  if (scope === undefined) {
+    const base = hash(stylesheet)
+    scope = base
+    for (let n = 1; styleMap.has(scope); n++) {
+      scope = `${base}-${n}`
+    }
+    scopes.set(stylesheet, scope)
+  }
   const className = `skruv-css-scope-${scope}`
   if (!styleMap.has(scope)) {
     styleMap.set(scope, `@scope (.${className}) {${stylesheet}}`)
