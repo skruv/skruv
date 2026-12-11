@@ -172,8 +172,9 @@ argument is a plain object it holds the attributes; everything else is a child.
   `false` as the text `"false"` instead.
 - **`checked`, `selected`, `value`, `muted`** are also set as DOM properties,
   because the attribute only holds the initial value. Leaving the key out keeps
-  what the user changed. `value: undefined` sets the text `"undefined"`; use
-  `""` to clear a value.
+  what the user changed. `value: undefined` after a value sets the text
+  `"undefined"` (on a first render it sets nothing, as `undefined` equals the
+  missing previous value); use `""` to clear a value.
 - **skruv attributes:**
   - `skruvKey`: see [Keys](#keys).
   - `skruvAfterCreate: (element) => {}`: called once per element, after
@@ -402,8 +403,21 @@ main(
 - If the handler itself throws, the failed part keeps what it showed last
   and the handler's error is thrown as an unhandled rejection instead.
   Hydration does not wait for it either way.
-- The handler runs once. A failed source has ended: to try again, render the
-  component anew (e.g. from a parent generator that yields it again).
+- The handler runs once. A failed source has ended: yielding the same
+  component again, even into a new element, shows its fallback and does not
+  run it. To try again, yield a new function that returns a new generator,
+  e.g. from a parent generator that creates the wrapper on each pass:
+
+  ```js
+  async function* Retrying() {
+    for await (const s of state) {
+      yield div(async function* (signal) { yield* Chart(signal) })
+    }
+  }
+  ```
+
+  (A component that was removed, not failed, does start again when it is
+  yielded again.)
 - Errors thrown by plain (not async) function components are not caught;
   they throw from `syncify` or from the yield that called them.
 

@@ -204,6 +204,16 @@ const removeNode = (parent, node) => {
  */
 const isListener = (v) => typeof v === "function"
 /**
+ * The error for a child render cannot draw: usually an async component,
+ * promise or generator given to render without syncify.
+ * @param {unknown} value
+ * @param {ParentNode} parentNode
+ */
+const notRenderable = (value, parentNode) =>
+  new TypeError(
+    `cannot render ${typeof value === "function" ? `function ${value.name}`.trim() : Object.prototype.toString.call(value)} in ${parentNode.nodeName.toLowerCase()}: syncify the tree first`,
+  )
+/**
  * The current value may be a vnode, a string/number text node, or a boolean
  * (or null/undefined), which renders nothing.
  * @param {unknown} current
@@ -265,9 +275,12 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
   // Anything that is not text is a vnode. Typed by what render reads: the
   // element types in utilityTypes.ts are too deep to instantiate here.
   const vnode =
-    /** @type {{ t: string, c: unknown[], r?: () => boolean, alive?: () => boolean }} */ (
+    /** @type {{ t: string, c: unknown[], r?: () => boolean, alive?: () => boolean, isSkruvDom?: boolean }} */ (
       current
     )
+  if (!txtNode && vnode.isSkruvDom !== true) {
+    throw notRenderable(current, parentNode)
+  }
   if (
     !globalThis?.isSkruvSSR &&
     vnode.t?.toLowerCase() === "skruvtext" &&
