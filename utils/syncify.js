@@ -60,6 +60,18 @@ export let hydrationPromise = new Promise((resolve) => {
 let walkingResult = false
 /** Async sources that have not produced their first result during hydration. @type {Set<object>} */
 let waitingGens = new Set()
+/**
+ * The syncified attribute objects of custom elements (a dash in the tag).
+ * Functions in them are props to pass on (callbacks), not components.
+ * @type {WeakSet<object>}
+ */
+const customElementProps = new WeakSet()
+/**
+ * The original attribute objects of custom element vnodes, marked before
+ * they are walked (their copies go into customElementProps).
+ * @type {WeakSet<object>}
+ */
+const customElementAttributes = new WeakSet()
 
 export const reset = () => {
   hydrating = true
@@ -87,6 +99,21 @@ export const reset = () => {
  * @returns {value is Record<string, unknown>}
  */
 const isRecord = (value) => typeof value === "object" && value !== null
+
+/**
+ * The attribute object of a vnode, as render finds it: its first child, if
+ * that is a plain object (from any realm) and not a vnode.
+ * @param {Record<string, unknown>} vnode
+ * @returns {object | undefined}
+ */
+const attributesOf = (vnode) => {
+  const first = Array.isArray(vnode.c) ? vnode.c[0] : undefined
+  if (!isRecord(first) || first.isSkruvDom === true) {
+    return undefined
+  }
+  const proto = Object.getPrototypeOf(first)
+  return proto && !Object.getPrototypeOf(proto) ? first : undefined
+}
 
 /**
  * An async iterable, or an async generator function that returns one.
@@ -326,12 +353,17 @@ const fail = (value, error) => {
     stopWaiting()
     return
   }
-  let handled = false
+  // Every place with a handler shows its fallback, whatever the order of the
+  // places. The error is passed on if a place has no handler (or there is no
+  // place at all); an error thrown by a handler is passed on instead
+  let unhandled = !places?.size
+  /** @type {{ error: unknown } | undefined} */
+  let handlerFailed
   for (const placement of places ?? []) {
     const handler = errorHandler(placement.cbparent)
     if (!handler) {
-      handled = false
-      break
+      unhandled = true
+      continue
     }
     const outer = walkingResult
     walkingResult = true
@@ -346,18 +378,19 @@ const fail = (value, error) => {
       generatorResults.set(value, fallback)
       placement.parent[placement.key] = fallback
       placement.cbparent.r?.()
+    } catch (handlerError) {
+      handlerFailed ??= { error: handlerError }
     } finally {
       walkingResult = outer
     }
-    handled = true
   }
-  if (!handled) {
+  if (unhandled || handlerFailed) {
     // Released a macrotask later: the rejection below is reported first
     // (Node reports unhandled rejections before timers run), so a server
     // render (renderBundle) fails instead of serving a page with a hole,
     // while a browser renders the rest of the page.
     setTimeout(stopWaiting, 0)
-    throw error
+    throw handlerFailed ? handlerFailed.error : error
   }
   stopWaiting()
 }
@@ -410,6 +443,10 @@ const walk = (value, key, parent, cbparent, root) => {
     typeof value === "boolean" ||
     value === null
   ) {
+    return value
+  }
+  // A custom element's callback prop: passed on as it is (sync or async)
+  if (typeof value === "function" && parent && customElementProps.has(parent)) {
     return value
   }
   if (
@@ -481,8 +518,8 @@ const walk = (value, key, parent, cbparent, root) => {
       return null
     }
     if (typeof value === "function") {
-      // check for eventlisteners or internal functions
-      // TODO: Have some sort of way to pass functions to web components, check for - in parent tag name
+      // check for eventlisteners or internal functions (functions in a
+      // custom element's attributes were returned as props above)
       if (
         (key[0] === "o" && key[1] === "n") ||
         (key === "r" && parent.isSkruvDom === true) ||
@@ -524,6 +561,15 @@ const walk = (value, key, parent, cbparent, root) => {
     if (Array.isArray(value)) {
       // Written into by index like any other container
       newVal = /** @type {Container} */ (/** @type {unknown} */ ([]))
+    }
+    if (customElementAttributes.has(value)) {
+      customElementProps.add(newVal)
+    }
+    if (value.isSkruvDom === true && String(value.t).includes("-")) {
+      const attributes = attributesOf(value)
+      if (attributes) {
+        customElementAttributes.add(attributes)
+      }
     }
     // Object with dummy default rerender callback
     for (const key in value) {

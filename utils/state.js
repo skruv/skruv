@@ -266,6 +266,43 @@ const iterate = (handler, read) => {
   }
 }
 
+/**
+ * Wraps a `getGenerator` iterator, which wakes on every change of the parent
+ * level, so that a primitive value that did not change is not yielded again
+ * (another key of the parent changed). Objects and arrays are always yielded:
+ * the same proxy may have changed inside.
+ *
+ * @template V
+ * @param {AsyncIterator<V, undefined>} iterator
+ * @returns {AsyncIterator<V, undefined>}
+ */
+const skipRepeats = (iterator) => {
+  let first = true
+  /** @type {V | undefined} */
+  let last
+  return {
+    next: async () => {
+      for (;;) {
+        const result = await iterator.next()
+        if (result.done) return result
+        const value = result.value
+        const isObject =
+          (typeof value === "object" && value !== null) ||
+          typeof value === "function"
+        if (first || isObject || !Object.is(value, last)) {
+          first = false
+          last = value
+          return result
+        }
+      }
+    },
+    return: async () => {
+      await iterator.return?.()
+      return { done: true, value: undefined }
+    },
+  }
+}
+
 /** @implements {ProxyHandler<Dict>} */
 class Handler {
   /** @type {Handler | undefined} */
@@ -336,7 +373,8 @@ class Handler {
       /** @param {PropertyKey} prop */
       return (prop) => ({
         key: [prop, target],
-        [Symbol.asyncIterator]: () => iterate(this, () => proxy[prop]),
+        [Symbol.asyncIterator]: () =>
+          skipRepeats(iterate(this, () => proxy[prop])),
       })
     }
     if (key === "toJSON") {
