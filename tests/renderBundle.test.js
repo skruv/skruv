@@ -10,8 +10,10 @@ import * as esbuild from "esbuild-wasm"
 import {
   compileBundle,
   defaultRenderTimeout,
+  parseOrigin,
   parseRenderTimeout,
   renderBundle,
+  requestURL,
 } from "../utils/renderBundle.js"
 
 const root = resolve(import.meta.dirname, "..")
@@ -301,6 +303,48 @@ export default doRender
     assert.strictEqual(parseRenderTimeout("0"), Number.POSITIVE_INFINITY)
     for (const bad of ["10", "s", "-1s", "10 h", ""]) {
       assert.throws(() => parseRenderTimeout(bad), /invalid render timeout/)
+    }
+  })
+
+  test("origins are http(s) URLs without a path", () => {
+    assert.strictEqual(
+      parseOrigin("https://example.com"),
+      "https://example.com",
+    )
+    assert.strictEqual(
+      parseOrigin("http://localhost:8000/"),
+      "http://localhost:8000",
+    )
+    for (const bad of [
+      "example.com",
+      "ftp://example.com",
+      "https://example.com/app",
+      "https://example.com/?q",
+      "https://u:p@example.com",
+      "",
+    ]) {
+      assert.throws(() => parseOrigin(bad), /invalid origin/)
+    }
+  })
+
+  test("request URLs keep the origin whatever the request target", () => {
+    const origin = "https://example.com"
+    assert.strictEqual(
+      requestURL("/a?b=1", origin)?.href,
+      "https://example.com/a?b=1",
+    )
+    assert.strictEqual(
+      requestURL("//evil.example/x", origin)?.href,
+      "https://example.com//evil.example/x",
+    )
+    for (const bad of [
+      undefined,
+      "",
+      "*",
+      "http://evil.example/x",
+      "evil.example",
+    ]) {
+      assert.strictEqual(requestURL(bad, origin), undefined)
     }
   })
 

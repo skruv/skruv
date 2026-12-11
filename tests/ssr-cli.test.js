@@ -3,6 +3,7 @@
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
 import { writeFile } from "node:fs/promises"
+import { createServer } from "node:http"
 import { join } from "node:path"
 import { after, before, describe, test } from "node:test"
 import { promisify } from "node:util"
@@ -16,6 +17,8 @@ describe("skruv-ssr", () => {
   let project
   /** @type {Awaited<ReturnType<typeof startServer>>} */
   let server
+  /** The origin the server renders pages for */
+  const origin = () => server.base.replace("127.0.0.1", "localhost")
 
   before(async () => {
     project = await makeProject("skruv-ssr-")
@@ -53,6 +56,7 @@ describe("skruv-ssr", () => {
     const page = await server.get("/missing")
     assert.equal(page.status, 404)
     assert.equal(page.headers.get("x-test"), "yes")
+    assert.equal(page.headers.get("status"), null, "status is not a header")
     assert.doesNotMatch(page.body, /X-Test/)
   })
 
@@ -78,12 +82,28 @@ describe("skruv-ssr", () => {
     assert.match(server.log(), /timed out after 200ms/)
   })
 
-  test("a request whose URL cannot be parsed is a 400", async () => {
+  test("a request target that is not a path is a 400", async () => {
     const response = await server.raw(
-      "GET / HTTP/1.1\r\nHost: [\r\nConnection: close\r\n\r\n",
+      "GET http://evil.example/where HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n",
     )
     assert.match(response, /^HTTP\/1\.1 400/)
     assert.match(response, /Invalid URL/)
+  })
+
+  test("pages are rendered for the origin, never for the Host header", async () => {
+    for (const [target, path] of [
+      ["/where?q=1", "/where?q=1"],
+      ["//evil.example/where", "//evil.example/where"],
+    ]) {
+      const response = await server.raw(
+        `GET ${target} HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n`,
+      )
+      assert.match(response, /^HTTP\/1\.1 200/)
+      assert.ok(
+        response.includes(`<p>at ${origin()}${path}</p>`),
+        `${target} renders at ${origin()}${path}: ${response}`,
+      )
+    }
   })
 
   test("a request without a Host header (HTTP/1.0) is rendered", async () => {
@@ -99,6 +119,53 @@ test("skruv-ssr without a bundle path prints its usage", async () => {
     (/** @type {{ code: number, stderr: string }} */ e) =>
       e.code === 1 && e.stderr.includes("usage: skruv-ssr"),
   )
+})
+
+test("skruv-ssr rejects an --origin with a path", async () => {
+  await assert.rejects(
+    run(process.execPath, [
+      script,
+      "--origin=https://example.com/app",
+      "app.min.js",
+    ]),
+    (/** @type {{ code: number, stderr: string }} */ e) =>
+      e.code === 1 &&
+      e.stderr.includes('invalid origin "https://example.com/app"'),
+  )
+})
+
+test("skruv-ssr on a port in use says so and exits", async () => {
+  const project = await makeProject("skruv-ssr-port-")
+  const blocker = createServer()
+  try {
+    const entry = join(project.dir, "app.js")
+    const bundle = join(project.dir, "app.min.js")
+    await writeFile(entry, ssrApp("blocked"))
+    await run(
+      process.execPath,
+      [join(root, "utils/bundle.js"), entry, bundle],
+      {
+        cwd: project.dir,
+      },
+    )
+    await new Promise((r) => blocker.listen(0, () => r(undefined)))
+    const { port } = /** @type {import("node:net").AddressInfo} */ (
+      blocker.address()
+    )
+    await assert.rejects(
+      run(process.execPath, [script, bundle], {
+        cwd: project.dir,
+        env: { ...process.env, PORT: `${port}` },
+      }),
+      (/** @type {{ code: number, stdout: string, stderr: string }} */ e) =>
+        e.code === 1 &&
+        e.stderr.includes(`port ${port} is already in use`) &&
+        !e.stdout.includes("listening on"),
+    )
+  } finally {
+    blocker.close()
+    await project.remove()
+  }
 })
 
 test("skruv-ssr with a bundle that does not exist fails to start", async () => {

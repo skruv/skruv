@@ -61,35 +61,179 @@ export const parseRenderTimeout = (value) => {
 }
 
 /**
+ * Parse the `--origin` of the SSR servers: an http(s) URL with nothing after
+ * the host and port, e.g. `https://example.com`.
+ * @param {string} value
+ * @returns {string} the origin, e.g. "https://example.com"
+ */
+export const parseOrigin = (value) => {
+  /** @type {URL | undefined} */
+  let url
+  try {
+    url = new URL(value)
+  } catch {}
+  if (
+    !url ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error(
+      `invalid origin "${value}": use e.g. https://example.com (no path)`,
+    )
+  }
+  return url.origin
+}
+
+/**
  * The command line of the SSR commands: positional arguments, plus
- * `--render-timeout=<duration>`. Prints `usage` and exits on bad input.
+ * `--render-timeout=<duration>`, and `--origin=<url>` when `withOrigin` is
+ * set (the servers). Prints `usage` and exits on bad input.
  * @param {string[]} args usually `process.argv.slice(2)`
  * @param {string} usage
  * @param {number} count the number of positional arguments
- * @returns {{ positionals: string[], renderTimeout: number }}
+ * @param {{ withOrigin?: boolean }} [options]
+ * @returns {{ positionals: string[], renderTimeout: number, origin: string | undefined }}
  */
-export const parseCommandLine = (args, usage, count) => {
+export const parseCommandLine = (
+  args,
+  usage,
+  count,
+  { withOrigin = false } = {},
+) => {
   try {
     const { values, positionals } = parseArgs({
       args,
-      options: { "render-timeout": { type: "string" } },
+      options: {
+        "render-timeout": { type: "string" },
+        ...(withOrigin ? { origin: { type: "string" } } : {}),
+      },
       allowPositionals: true,
     })
     if (positionals.length !== count) {
       throw new Error(`expected ${count} argument${count === 1 ? "" : "s"}`)
     }
     const timeout = values["render-timeout"]
+    const origin = /** @type {string | undefined} */ (values.origin)
     return {
       positionals,
       renderTimeout:
         timeout === undefined
           ? defaultRenderTimeout
           : parseRenderTimeout(timeout),
+      origin: origin === undefined ? undefined : parseOrigin(origin),
     }
   } catch (e) {
     console.error(`${/** @type {Error} */ (e).message}\nusage: ${usage}`)
     process.exit(1)
   }
+}
+
+/**
+ * The port the SSR servers listen on: `$PORT`, default 8000.
+ * @returns {number}
+ */
+export const serverPort = () => {
+  const port = Number(process.env.PORT || 8000)
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    console.error(`invalid PORT "${process.env.PORT}": use 0-65535`)
+    process.exit(1)
+  }
+  return port
+}
+
+/**
+ * The page URL for a request: its path and query on `origin`. The Host
+ * header is never used: the client controls it, and pages (links, and
+ * `fetch(new URL(path, location))` on the server) are built from `location`.
+ * Returns undefined for a request target that is not a path (an absolute
+ * URL, `*`).
+ * @param {string | undefined} target the request target (`req.url`)
+ * @param {string} origin
+ * @returns {URL | undefined}
+ */
+export const requestURL = (target, origin) => {
+  if (!target?.startsWith("/")) {
+    return undefined
+  }
+  try {
+    // Concatenated, not resolved: "//other.host/x" stays a path on origin
+    const url = new URL(origin + target)
+    return url.origin === origin ? url : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Render `bundle` for a request and send the result: the status and the
+ * headers set with skruvHeader, then the page. An invalid request target is
+ * a 400, a failed render a 500.
+ * @param {import("node:http").IncomingMessage} req
+ * @param {import("node:http").ServerResponse} res
+ * @param {CompiledBundle | Promise<CompiledBundle>} bundle
+ * @param {{ origin: string, timeout: number }} options
+ */
+export const respond = async (req, res, bundle, { origin, timeout }) => {
+  const url = requestURL(req.url, origin)
+  if (!url) {
+    res.writeHead(400, { "content-type": "text/plain; charset=utf-8" })
+    res.end("Invalid URL")
+    return
+  }
+  /** @type {Awaited<ReturnType<typeof renderBundle>>} */
+  let page
+  try {
+    page = await renderBundle(await bundle, url, { timeout })
+    // Validates the status and headers before anything is sent
+    res.writeHead(page.status, page.headers)
+  } catch (e) {
+    console.error(e)
+    if (!res.headersSent) {
+      res.writeHead(500, { "content-type": "text/plain; charset=utf-8" })
+    }
+    res.end("SSR internal error")
+    return
+  }
+  res.end(page.body)
+}
+
+/**
+ * Start `server` on `$PORT` (default 8000) and `$HOST` (default: every
+ * interface), and print where it listens once it does. Exits with a message
+ * if it cannot listen (e.g. the port is in use).
+ * @param {import("node:http").Server} server
+ * @param {string} name the command, for messages
+ * @param {number} port
+ * @param {string} origin the origin pages are rendered for
+ */
+export const listen = (server, name, port, origin) => {
+  const host = process.env.HOST || undefined
+  /** @param {NodeJS.ErrnoException} e */
+  const failed = (e) => {
+    console.error(
+      e.code === "EADDRINUSE"
+        ? `${name}: port ${port} is already in use. Set another with the environment variable PORT`
+        : `${name}: cannot listen on ${host ?? "every interface"}, port ${port}: ${e.message}`,
+    )
+    process.exit(1)
+  }
+  server.once("error", failed)
+  server.listen(port, host, () => {
+    server.off("error", failed)
+    const address = /** @type {import("node:net").AddressInfo} */ (
+      server.address()
+    )
+    const where = host
+      ? `http://${address.family === "IPv6" ? `[${address.address}]` : address.address}:${address.port}`
+      : `port ${address.port} on every interface (set HOST to listen on one address only)`
+    console.log(
+      `listening on ${where}, rendering pages for ${origin}. Set PORT to change the port`,
+    )
+  })
 }
 
 /** @param {number} ms */
@@ -348,7 +492,13 @@ export const renderBundle = async (
       "",
       headers,
     )
-    return { body, status: parseInt(headers.status, 10) || 200, headers }
+    // `status` sets the status code; it is not an HTTP header
+    const { status, ...httpHeaders } = headers
+    return {
+      body,
+      status: parseInt(status ?? "", 10) || 200,
+      headers: httpHeaders,
+    }
   } finally {
     clearTimeout(timer)
     timers.clear()

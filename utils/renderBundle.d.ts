@@ -9,17 +9,68 @@ export declare const defaultRenderTimeout = 10000;
  */
 export declare const parseRenderTimeout: (value: string) => number;
 /**
+ * Parse the `--origin` of the SSR servers: an http(s) URL with nothing after
+ * the host and port, e.g. `https://example.com`.
+ * @param {string} value
+ * @returns {string} the origin, e.g. "https://example.com"
+ */
+export declare const parseOrigin: (value: string) => string;
+/**
  * The command line of the SSR commands: positional arguments, plus
- * `--render-timeout=<duration>`. Prints `usage` and exits on bad input.
+ * `--render-timeout=<duration>`, and `--origin=<url>` when `withOrigin` is
+ * set (the servers). Prints `usage` and exits on bad input.
  * @param {string[]} args usually `process.argv.slice(2)`
  * @param {string} usage
  * @param {number} count the number of positional arguments
- * @returns {{ positionals: string[], renderTimeout: number }}
+ * @param {{ withOrigin?: boolean }} [options]
+ * @returns {{ positionals: string[], renderTimeout: number, origin: string | undefined }}
  */
-export declare const parseCommandLine: (args: string[], usage: string, count: number) => {
+export declare const parseCommandLine: (args: string[], usage: string, count: number, { withOrigin }?: {
+    withOrigin?: boolean;
+}) => {
     positionals: string[];
     renderTimeout: number;
+    origin: string | undefined;
 };
+/**
+ * The port the SSR servers listen on: `$PORT`, default 8000.
+ * @returns {number}
+ */
+export declare const serverPort: () => number;
+/**
+ * The page URL for a request: its path and query on `origin`. The Host
+ * header is never used: the client controls it, and pages (links, and
+ * `fetch(new URL(path, location))` on the server) are built from `location`.
+ * Returns undefined for a request target that is not a path (an absolute
+ * URL, `*`).
+ * @param {string | undefined} target the request target (`req.url`)
+ * @param {string} origin
+ * @returns {URL | undefined}
+ */
+export declare const requestURL: (target: string | undefined, origin: string) => URL | undefined;
+/**
+ * Render `bundle` for a request and send the result: the status and the
+ * headers set with skruvHeader, then the page. An invalid request target is
+ * a 400, a failed render a 500.
+ * @param {import("node:http").IncomingMessage} req
+ * @param {import("node:http").ServerResponse} res
+ * @param {CompiledBundle | Promise<CompiledBundle>} bundle
+ * @param {{ origin: string, timeout: number }} options
+ */
+export declare const respond: (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse, bundle: CompiledBundle | Promise<CompiledBundle>, { origin, timeout }: {
+    origin: string;
+    timeout: number;
+}) => Promise<void>;
+/**
+ * Start `server` on `$PORT` (default 8000) and `$HOST` (default: every
+ * interface), and print where it listens once it does. Exits with a message
+ * if it cannot listen (e.g. the port is in use).
+ * @param {import("node:http").Server} server
+ * @param {string} name the command, for messages
+ * @param {number} port
+ * @param {string} origin the origin pages are rendered for
+ */
+export declare const listen: (server: import("node:http").Server, name: string, port: number, origin: string) => void;
 export type CompiledBundle = {
     source: string;
     script: vm.Script;

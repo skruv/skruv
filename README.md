@@ -149,7 +149,8 @@ argument is a plain object it holds the attributes; everything else is a child.
 - **SSR helpers:** `skruvComment` (an HTML comment), `skruvText` (its text
   written as it is, not escaped, e.g. a JSON or HTML fragment; never put
   untrusted text in it) and `skruvHeader({ name, value })` (an HTTP response
-  header; the name `status` sets the status code) are written out by the server
+  header; the name `status` sets the status code and is not sent as a
+  header) are written out by the server
   and skipped in the browser. Rendered as the page root,
   `render(skruvText("User-agent: *"))` makes the whole response that text,
   e.g. a `robots.txt`. See the [SSR walkthrough](./examples/ssr/README.md).
@@ -530,6 +531,17 @@ Set `jsxImportSource` in `tsconfig.json`:
   reloads the page.
 - `skruv-ssg https://example.com/ app.min.js index.html` renders one page to a
   file.
+- The servers listen on `$PORT` (default 8000) on every interface; set
+  `$HOST` (e.g. `HOST=127.0.0.1`) to listen on one address only. They print
+  the address once they listen, and exit with a message if they cannot
+  (e.g. the port is in use).
+- The page's `location` is the request's path and query on
+  `--origin=https://example.com` (default `http://localhost:$PORT`), never on
+  the `Host` header the client sends, which anyone can set: links and
+  `fetch(new URL(path, location))` on the server can only point at the
+  origin you chose. Set `--origin` to the site's public address in
+  production. A request target that is not a path (`GET http://other/ …`) is
+  a 400.
 - The app must `await hydrationPromise` before `render` and
   `export default` a function that does so. See
   [examples/ssr/index.js](./examples/ssr/index.js) and the
@@ -575,7 +587,10 @@ Set `jsxImportSource` in `tsconfig.json`:
   check `globalThis.isSkruvSSR` first.
 - `utils/renderBundle.js` exports `compileBundle` and
   `renderBundle(bundle, url, { timeout })`, to render a bundle from your own
-  server.
+  server (`renderBundle` returns `{ body, status, headers }`; `status` is not
+  in `headers`). Build `url` from a fixed origin, not from the `Host` header
+  (`requestURL(req.url, origin)` does that; `respond(req, res, bundle, {
+  origin, timeout })` is the whole request handler of `skruv-ssr`).
 
 ### minidom (`utils/minidom.js`)
 

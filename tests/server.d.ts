@@ -43,8 +43,9 @@ export declare const startServer: (script: string, args: string[], cwd: string, 
 }>;
 /**
  * An app module for the SSR commands: its page shows `text`. /boom throws,
- * /hang never finishes, /missing is a 404 with an X-Test header, and
- * /counter shows how often this copy of the module has rendered.
+ * /hang never finishes, /missing is a 404 with an X-Test header,
+ * /counter shows how often this copy of the module has rendered, and /where
+ * shows the page's location.
  * @param {string} text
  */
 export declare const ssrApp: (text: string) => string;
