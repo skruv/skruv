@@ -38,6 +38,16 @@
 
 ### Fixed
 
+- SSR: text is escaped with `&` too. Text such as `a &lt; b` was shown as
+  "a < b" in server-rendered and SSG pages (until hydration fixed it).
+- `skruvText` writes its text as it is, as documented. Its text was escaped,
+  so raw HTML fragments showed as text and JSON with `<` or `>` was changed.
+  It is not escaped now: never put untrusted text in it.
+- A `skruvText` rendered as the page root (e.g. a robots.txt) now works with
+  `skruv-ssg`, `skruv-ssr` and `renderBundle`. They wrote an empty
+  `<html></html>`, or failed with "No parent to render to" when the app also
+  rendered at load: each render's document kept pointing at the replaced
+  `<html>`. Its text is written unescaped, with no doctype or content type.
 - `css`: two different stylesheets whose 32-bit hashes collide got the same
   class, and only the first was emitted. A colliding stylesheet now gets a
   numbered suffix on its class (`skruv-css-scope-<hash>-1`).

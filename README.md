@@ -146,10 +146,14 @@ argument is a plain object it holds the attributes; everything else is a child.
   components. A key starting with `on` is still an event listener
   (`onPick` listens for the event `Pick`), so name callback props without
   it (`pick`).
-- **SSR helpers:** `skruvComment` (an HTML comment), `skruvText` (raw output,
-  e.g. for a `robots.txt`) and `skruvHeader({ name, value })` (an HTTP response
+- **SSR helpers:** `skruvComment` (an HTML comment), `skruvText` (its text
+  written as it is, not escaped, e.g. a JSON or HTML fragment; never put
+  untrusted text in it) and `skruvHeader({ name, value })` (an HTTP response
   header; the name `status` sets the status code) are written out by the server
-  and skipped in the browser. See the [SSR walkthrough](./examples/ssr/README.md).
+  and skipped in the browser. Rendered as the page root,
+  `render(skruvText("User-agent: *"))` makes the whole response that text,
+  e.g. a `robots.txt`. See the [SSR walkthrough](./examples/ssr/README.md).
+- Text is escaped on the server (`&`, `<` and `>`), so it shows as written.
 
 ## Attributes
 

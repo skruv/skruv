@@ -276,6 +276,22 @@ console.log(JSON.stringify(results.map((r) => r.status === "fulfilled" ? r.value
     )
   })
 
+  test("a skruvText page root renders as plain text, also when the app renders at load", async () => {
+    for (const atLoad of [false, true]) {
+      const bundle = await compile(`
+import { elementFactory, render } from ${skruv}
+const { skruvText } = elementFactory
+const doRender = async () => { render(skruvText("User-agent: *\\nDisallow: /a&b<c")) }
+${atLoad ? "doRender()" : ""}
+export default doRender
+`)
+      const page = await renderBundle(bundle, "http://localhost/robots.txt")
+      assert.strictEqual(page.body, "User-agent: *\nDisallow: /a&b<c")
+      assert.strictEqual(page.status, 200)
+      assert.strictEqual(page.headers["content-type"], undefined)
+    }
+  })
+
   test("render timeouts parse as durations; 10 s by default", () => {
     assert.strictEqual(defaultRenderTimeout, 10_000)
     assert.strictEqual(parseRenderTimeout("10s"), 10_000)

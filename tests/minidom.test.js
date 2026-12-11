@@ -223,3 +223,58 @@ describe("minidom: errors and small accessors", () => {
     assert.equal(input.value, "typed")
   })
 })
+
+describe("minidom: escaping and raw text", () => {
+  const { html, body, p, div, skruvText, skruvComment } = elementFactory
+  /** @param {unknown} tree */
+  const page = (tree) => {
+    render(tree)
+    return toHTML(mini(document.documentElement), "", {})
+  }
+
+  test("text escapes &, < and >, so entity-like text is shown as written", () => {
+    assert.equal(
+      page(html(body(p("a &lt; b & c <d>")))),
+      "<!DOCTYPE html><html><body><p>a &amp;lt; b &amp; c &lt;d&gt;</p></body></html>",
+    )
+  })
+
+  test("skruvText writes its text as it is", () => {
+    assert.equal(
+      page(html(body(div(skruvText('<b>raw</b> & {"a":"<x>"}'))))),
+      '<!DOCTYPE html><html><body><div><b>raw</b> & {"a":"<x>"}</div></body></html>',
+    )
+  })
+
+  test("element children of skruvText are still serialized as elements", () => {
+    assert.equal(
+      page(html(body(skruvText(p("a & b"))))),
+      "<!DOCTYPE html><html><body><p>a &amp; b</p></body></html>",
+    )
+  })
+
+  test("comments keep their escaping", () => {
+    assert.equal(
+      page(html(body(skruvComment("a & <b>")))),
+      "<!DOCTYPE html><html><body><!--a & &lt;b&gt;--></body></html>",
+    )
+  })
+
+  test("a skruvText at the document root is the whole output, unescaped", () => {
+    const vnode = skruvText("User-agent: *\nDisallow: /a&b<c")
+    render(vnode)
+    /** @type {Record<string, string>} */
+    const headers = {}
+    assert.equal(
+      toHTML(mini(document.documentElement), "", headers),
+      "User-agent: *\nDisallow: /a&b<c",
+    )
+    assert.equal(headers["content-type"], undefined)
+    // the document root is now that text, so rendering again updates it
+    render(skruvText("User-agent: *"))
+    assert.equal(
+      toHTML(mini(document.documentElement), "", {}),
+      "User-agent: *",
+    )
+  })
+})

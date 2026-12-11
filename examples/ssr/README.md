@@ -60,13 +60,13 @@ section at the bottom.
    — see below).
 3. `toHTML` serializes. The `skruv*` elements are _transformed_, not emitted as tags:
 
-   | element                                                       | in the wire format                                                                 | on the client                                                                                                        |
-   | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-   | `skruvText`                                                   | **raw output** of its children (no tag) — for JSON, robots.txt, raw HTML fragments | pruned from the DOM (it is filtered out of the client tree, so the leftover text node is removed as an excess child) |
-   | `skruvComment`                                                | an HTML comment `<!--…-->`                                                         | pruned (filtered out of the tree, removed as an excess child)                                                        |
-   | `skruvHeader` (`name`/`value`; `status` sets the HTTP status) | an HTTP response header; nothing in the markup                                     | pruned (filtered out of the tree, removed as an excess child)                                                        |
-   | `skruvWaitForNotEmpty` / `skruvFinished` / `skruvKey` / …     | plain attributes (skruv-prefixed attributes are never serialized)                  | inert — skipped by the attribute loop                                                                                |
-   | the injected `script`                                         | an inline `<script type="module">` with the bundle                                 | pruned (the child is `false` in the client tree, since `globalThis.skruvSSRScript` is undefined in the browser)      |
+   | element                                                       | in the wire format                                                                                                                   | on the client                                                                                                        |
+   | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+   | `skruvText`                                                   | **raw output** of its text children (no tag, not escaped) — for JSON, robots.txt, raw HTML fragments. Never put untrusted text in it | pruned from the DOM (it is filtered out of the client tree, so the leftover text node is removed as an excess child) |
+   | `skruvComment`                                                | an HTML comment `<!--…-->`                                                                                                           | pruned (filtered out of the tree, removed as an excess child)                                                        |
+   | `skruvHeader` (`name`/`value`; `status` sets the HTTP status) | an HTTP response header; nothing in the markup                                                                                       | pruned (filtered out of the tree, removed as an excess child)                                                        |
+   | `skruvWaitForNotEmpty` / `skruvFinished` / `skruvKey` / …     | plain attributes (skruv-prefixed attributes are never serialized)                                                                    | inert — skipped by the attribute loop                                                                                |
+   | the injected `script`                                         | an inline `<script type="module">` with the bundle                                                                                   | pruned (the child is `false` in the client tree, since `globalThis.skruvSSRScript` is undefined in the browser)      |
 
    The document root also selects the preamble: `html` → `<!DOCTYPE html>` +
    `content-type: text/html; charset=utf-8`; `svg`/`math`/`feed`/`urlset` → XML
@@ -89,10 +89,19 @@ The table above covers `skruv*` as _children_ — children are always filtered o
 the client tree. A `skruvText` vnode that is the **root** of a `render()` call takes
 a different path on the client: `render` executes its first child _into_ the
 container (`render(current.c[0], currentNode)`), so the container element is
-**replaced** by the rendered content (e.g. a bare text node). Use this for raw
-documents (robots.txt-style SSG output, where the server serializes the same root to
-a plain text file — no doctype, no content-type header); don't mix it with a
-document root.
+**replaced** by the rendered content (e.g. a bare text node), which becomes the
+document's root. Use this for raw documents: `skruv-ssg` and `skruv-ssr` write that
+text as it is (no doctype, no content-type header), for example a robots.txt:
+
+```js
+const doRender = async () => {
+  render(skruvText("User-agent: *\nAllow: /\n"))
+}
+doRender()
+export default doRender
+```
+
+Don't mix it with an HTML document root.
 
 ## Verified behavior
 
@@ -107,8 +116,9 @@ document root.
   the input; clicking an item's link removed it; the `<title>` (driven by
   `getGenerator`) updated on every wake — full reactivity after hydration, with no
   console errors.
-- SSG raw root: `render(skruvText('User-agent: *\n…'))` + `toHTML` produces exactly
-  `User-agent: *\n…` — no doctype, no content-type header.
+- SSG raw root: `render(skruvText('User-agent: *\n…'))` rendered by `skruv-ssg`
+  (or `renderBundle`) produces exactly `User-agent: *\n…`, unescaped — no doctype,
+  no content-type header.
 
 ## Fresh realm per request
 
