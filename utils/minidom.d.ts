@@ -132,10 +132,11 @@ export declare class Element {
      */
     addEventListener(name: string | number, value: Function): void;
     /**
-     * Call the listeners for `event.type` with the event itself, so `type`,
-     * `detail` etc. are available, and `target`/`currentTarget` are set. Unlike
-     * a browser it always bubbles to the parent. Plain objects (`{ type: "click" }`)
-     * work too and get a no-op `preventDefault`.
+     * Call the listeners for `event.type` on this element and then on its
+     * ancestors, with the event itself, so `type`, `detail` etc. are
+     * available, and `target`/`currentTarget` are set. Propagation control
+     * and listener options are not modelled (see README "minidom"). Plain
+     * objects (`{ type: "click" }`) work too and get a no-op `preventDefault`.
      * @param {Event | { type: string }} event
      */
     dispatchEvent(event: Event | {

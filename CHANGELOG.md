@@ -38,6 +38,10 @@
 
 ### Fixed
 
+- `css`: two different stylesheets whose 32-bit hashes collide got the same
+  class, and only the first was emitted. A colliding stylesheet now gets a
+  numbered suffix on its class (`skruv-css-scope-<hash>-1`).
+
 - An async component that failed before its first result held up
   `hydrationPromise` forever, so a page that renders after it never
   rendered. A failed source no longer holds it up. Without a `skruvOnError`
