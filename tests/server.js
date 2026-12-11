@@ -125,8 +125,9 @@ export const startServer = async (script, args, cwd, ready = () => true) => {
 
 /**
  * An app module for the SSR commands: its page shows `text`. /boom throws,
- * /hang never finishes, /missing is a 404 with an X-Test header, and
- * /counter shows how often this copy of the module has rendered.
+ * /hang never finishes, /missing is a 404 with an X-Test header,
+ * /counter shows how often this copy of the module has rendered, and /where
+ * shows the page's location.
  * @param {string} text
  */
 export const ssrApp = (text) => `
@@ -140,6 +141,7 @@ export default async () => {
   const content =
     location.pathname === "/hang" ? new Promise(() => {})
     : location.pathname === "/counter" ? "renders " + renders
+    : location.pathname.endsWith("/where") ? "at " + location.href
     : ${JSON.stringify(text)}
   const headers = location.pathname === "/missing"
     ? [skruvHeader({ name: "status", value: "404" }), skruvHeader({ name: "X-Test", value: "yes" })]

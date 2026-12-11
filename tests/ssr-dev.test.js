@@ -15,6 +15,8 @@ describe("skruv-ssr-dev", () => {
   let project
   /** @type {Awaited<ReturnType<typeof startServer>>} */
   let server
+  /** The origin the server renders pages for */
+  const origin = () => "https://app.example"
   let entry = ""
   let output = ""
   /** How many builds have ended (with or without errors) */
@@ -28,7 +30,7 @@ describe("skruv-ssr-dev", () => {
     await writeFile(entry, ssrApp("first"))
     server = await startServer(
       script,
-      ["--render-timeout=200ms", entry, output],
+      ["--render-timeout=200ms", "--origin=https://app.example", entry, output],
       project.dir,
       (log) => /build ended with \d+ errors/.test(log),
     )
@@ -114,12 +116,28 @@ describe("skruv-ssr-dev", () => {
     assert.match(server.log(), /timed out after 200ms/)
   })
 
-  test("a request whose URL cannot be parsed is a 400", async () => {
+  test("a request target that is not a path is a 400", async () => {
     const response = await server.raw(
-      "GET / HTTP/1.1\r\nHost: [\r\nConnection: close\r\n\r\n",
+      "GET http://evil.example/where HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n",
     )
     assert.match(response, /^HTTP\/1\.1 400/)
     assert.match(response, /Invalid URL/)
+  })
+
+  test("pages are rendered for the origin, never for the Host header", async () => {
+    for (const [target, path] of [
+      ["/where?q=1", "/where?q=1"],
+      ["//evil.example/where", "//evil.example/where"],
+    ]) {
+      const response = await server.raw(
+        `GET ${target} HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n`,
+      )
+      assert.match(response, /^HTTP\/1\.1 200/)
+      assert.ok(
+        response.includes(`<p>at ${origin()}${path}</p>`),
+        `${target} renders at ${origin()}${path}: ${response}`,
+      )
+    }
   })
 
   test("a request without a Host header (HTTP/1.0) is rendered", async () => {

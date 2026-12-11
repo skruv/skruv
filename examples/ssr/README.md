@@ -38,7 +38,9 @@ section at the bottom.
 3. **The server** — anything that can run the bundle in a minidom environment and
    respond with the serialized document:
    - `skruv-ssr ./index.min.js` (node, `utils/ssr.js`) — per request: a **fresh
-     `node:vm` context** with a minidom document, `location` and
+     `node:vm` context** with a minidom document, `location` (the request's
+     path on `--origin`, default `http://localhost:$PORT`; never the `Host`
+     header) and
      `skruvSSRScript`; the bundle runs in it, the exported `doRender` is
      awaited, and `toHTML` of that document is the response. See "Fresh realm
      per request" below.

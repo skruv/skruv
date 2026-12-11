@@ -18,6 +18,20 @@
 
 ### Changed
 
+- `skruv-ssr` and `skruv-ssr-dev` render pages for `--origin` (default
+  `http://localhost:$PORT`), not for the request's `Host` header. Before, a
+  client could set `Host: evil.example` and the page's `location` (and so
+  its links, and `fetch(new URL(path, location))` during SSR) pointed there.
+  A request target that is not a path (`GET http://other/ …`) is a 400.
+  Deployments that relied on the Host header for absolute URLs must pass
+  `--origin=https://their.site`.
+- `renderBundle` no longer returns `status` among the headers, so the
+  servers no longer send a `status:` response header next to the status
+  code.
+- `skruv-ssr` and `skruv-ssr-dev` print "listening on …" once they listen,
+  with the real address (every interface unless `$HOST` is set; it said
+  `127.0.0.1` before). A port in use is a clear message and exit code 1
+  instead of an unhandled `error` event after a "listening" line.
 - When an async child yields, its parent re-renders as before, but siblings
   that did not change are no longer diffed again. Syncify only changes a
   vnode by writing a new result into it, and then re-renders that vnode
