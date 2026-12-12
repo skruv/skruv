@@ -1,0 +1,55 @@
+name: Release
+
+# Publishes to npm when a version tag (v0.10.0, v1.0.0-rc.1, …) is pushed.
+# Uses npm trusted publishing: no npm token is stored in GitHub, and npm
+# adds a provenance statement that links the package to this run.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # Must match the environment set for the trusted publisher on npmjs.com
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # lets npm verify this run (trusted publishing, provenance)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+
+      - name: tag matches package.json
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - name: pre-release
+        run: |
+          npm ci --silent
+          npm run pre-release
+          [[ -z $(git status -s) ]] || (git status -s; echo "changes to files in CI"; exit 1);
+
+      - name: examples in a real browser
+        run: npm run test-browser
+
+      - name: publish
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          # Versions like 1.0.0-rc.1 go to the "next" tag, not "latest"
+          if [[ "$version" == *-* ]]; then tag=next; else tag=latest; fi
+          npm publish --provenance --access public --tag "$tag"
