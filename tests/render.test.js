@@ -1,5 +1,6 @@
 import "../utils/minidom.js"
 import assert from "node:assert"
+import { existsSync } from "node:fs"
 import fs from "node:fs/promises"
 import { test } from "node:test"
 import { elementFactory, render } from "../skruv.js"
@@ -230,9 +231,15 @@ isolated("escaping", () => {
       document.documentElement.innerHTML,
       '<!DOCTYPE html><html><head><style>\n        <script>script inside style</script>\n        <style>style inside style<\\/style>\n        Ending style tag inside style: <\\/style>\n        </style></head><body><script type="&#13;          newlines inside attribute&#13;          special chars inside attribute: &lt;&gt;&quot;&amp;&apos;&#13;          &lt;script&gt;script inside attribute&lt;/script&gt;&#13;          &lt;style&gt;style inside attribute&lt;/style&gt;&#13;        ">\n          <script>script inside script<\\/script>\n          <style>style inside script</style>\n          special chars: <>"&\'\n          ending script tag inside script: <\\/script>\n        </script><div>\n        &lt;script&gt;script inside div&lt;/script&gt;\n        &lt;style&gt;style inside div&lt;/style&gt;\n        special chars: &lt;&gt;"&amp;\'\n        ending div tag inside div: &lt;/div&gt;\n      </div></body></html>',
     )
+  })
 
+  // The fixture is kept in the repository but not published with the package
+  const blnsFile = new URL("./blns.json", import.meta.url)
+  test("naughty strings are escaped in attributes and text", {
+    skip: !existsSync(blnsFile) && "tests/blns.json is not published",
+  }, async () => {
     // Test against https://github.com/minimaxir/big-list-of-naughty-strings to check for injection attacks, both in attributes and text content
-    const blns = JSON.parse((await fs.readFile("./tests/blns.json")).toString())
+    const blns = JSON.parse((await fs.readFile(blnsFile)).toString())
     for (const str of blns) {
       render(div({ "data-str": str.orig }, str.orig))
       assert.equal(

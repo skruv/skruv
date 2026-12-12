@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- An attribute key starting with `on` whose value is a string, number or
+  `true` (`only: "yes"`, `one: 1`) now throws a `TypeError` that names the
+  key and explains that `on…` keys are event listeners. Before, the browser
+  threw an opaque error from `addEventListener`, and the server dropped the
+  attribute silently. Functions, listener objects, `null`, `undefined` and
+  `false` work as before.
+- Free-text attributes are typed `string | number` everywhere. Before, some
+  accepted numbers (`width`) and others did not (`height`, `rows`, `size`),
+  although every value is written as text.
+- The package publishes only what apps use (a `files` list): 210 kB packed,
+  down from 382 kB, and 98 files, down from 174. Gone: the repository's CI
+  and site files, the test suite (except the `render`, `syncify` and `keys`
+  tests that the docs point to), source maps of the examples, the `.ts`
+  sources next to their `.d.ts` files, and the lint and typecheck scripts.
+
+### Fixed
+
+- TypeScript: `isSkruvSSR` and `skruvSSRScript` were declared only inside
+  this repository, so `globalThis.isSkruvSSR` failed to type-check in apps.
+  The declarations are now published and referenced from
+  `skruv/utilityTypes`.
+- The agent skill did not say that the server-rendered page needs the app's
+  `script` (`globalThis.skruvSSRScript`). An app built from it was served
+  complete but never became interactive. The SSR section now has a full
+  example, tested by `tests/skill.test.js`, and the README says the same.
+- Development: `npm run lint` and `npm run typecheck` failed on an install
+  without the lockfile, which picked up `@biomejs/wasm-nodejs` 2.6.11. Its
+  `fileFeatures` needs `ignoreKind`. `scripts/biome.js` now passes it, and
+  every devDependency is pinned to an exact version.
+
 ## 0.10.2 (2026-12-12)
 
 ### Fixed

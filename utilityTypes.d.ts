@@ -1,3 +1,4 @@
+/// <reference path="types/global.d.ts" preserve="true" />
 export type { State, StateGenerator, StateMethods } from './utils/stateTypes.js';
 /**
  * Custom events, by name (without the `on` prefix). Empty by default; augment it
@@ -38,10 +39,10 @@ type AriaAttributes = {
 };
 type AriaRole = 'alert' | 'alertdialog' | 'application' | 'article' | 'banner' | 'button' | 'cell' | 'checkbox' | 'columnheader' | 'combobox' | 'complementary' | 'contentinfo' | 'definition' | 'dialog' | 'directory' | 'document' | 'feed' | 'figure' | 'form' | 'grid' | 'gridcell' | 'group' | 'heading' | 'img' | 'link' | 'list' | 'listbox' | 'listitem' | 'log' | 'main' | 'marquee' | 'math' | 'menu' | 'menubar' | 'menuitem' | 'menuitemcheckbox' | 'menuitemradio' | 'navigation' | 'none' | 'note' | 'option' | 'presentation' | 'progressbar' | 'radio' | 'radiogroup' | 'region' | 'row' | 'rowgroup' | 'rowheader' | 'scrollbar' | 'search' | 'searchbox' | 'separator' | 'slider' | 'spinbutton' | 'status' | 'switch' | 'tab' | 'table' | 'tablist' | 'tabpanel' | 'term' | 'textbox' | 'timer' | 'toolbar' | 'tooltip' | 'tree' | 'treegrid' | 'treeitem' | (string & {});
 interface HTMLGlobalAttributes extends AriaAttributes {
-    'class'?: string | undefined;
-    'id'?: string | undefined;
-    'slot'?: string | undefined;
-    'accesskey'?: string | undefined;
+    'class'?: string | number | undefined;
+    'id'?: string | number | undefined;
+    'slot'?: string | number | undefined;
+    'accesskey'?: string | number | undefined;
     'autocapitalize'?: 'off' | 'none' | 'on' | 'sentences' | 'words' | 'characters' | undefined;
     'autofocus'?: boolean | undefined;
     'contenteditable'?: '' | 'true' | 'plaintext-only' | 'false';
@@ -54,31 +55,31 @@ interface HTMLGlobalAttributes extends AriaAttributes {
     'headingreset'?: boolean | undefined;
     'inputmode'?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search' | undefined;
     'itemid'?: URL | undefined;
-    'itemprop'?: string | undefined;
+    'itemprop'?: string | number | undefined;
     'itemref'?: string | undefined;
     'itemscope'?: boolean | undefined;
     'itemtype'?: string | undefined;
-    'lang'?: string | undefined;
-    'nonce'?: string | undefined;
+    'lang'?: string | number | undefined;
+    'nonce'?: string | number | undefined;
     'popover'?: 'auto' | '' | 'manual' | undefined;
     'spellcheck'?: boolean | undefined;
-    'style'?: string | undefined;
+    'style'?: string | number | undefined;
     'tabindex'?: number | undefined;
-    'title'?: string | undefined;
+    'title'?: string | number | undefined;
     'translate'?: 'yes' | '' | 'no' | undefined;
 }
 interface SVGGlobalAttributes {
-    'class'?: string | undefined;
-    'style'?: string | undefined;
-    'id'?: string | undefined;
-    'lang'?: string | undefined;
+    'class'?: string | number | undefined;
+    'style'?: string | number | undefined;
+    'id'?: string | number | undefined;
+    'lang'?: string | number | undefined;
     'tabindex'?: number | undefined;
-    'xml:base'?: string | undefined;
-    'xml:lang'?: string | undefined;
+    'xml:base'?: string | number | undefined;
+    'xml:lang'?: string | number | undefined;
     'xml:space'?: 'default' | 'preserve' | undefined;
-    'requiredExtensions'?: string | undefined;
-    'requiredFeatures'?: string | undefined;
-    'systemLanguage'?: string | undefined;
+    'requiredExtensions'?: string | number | undefined;
+    'requiredFeatures'?: string | number | undefined;
+    'systemLanguage'?: string | number | undefined;
 }
 interface SVGPresentationAttributes {
     'alignment-baseline'?: string | number | undefined;
@@ -273,7 +274,7 @@ export type SkruvHtmlHTMLAttributes = AsyncContent<HTMLAttributes<'html', {
     /**
      * Specifies the version of the HTML Document Type Definition that governs the current document. This attribute is not needed, because it is redundant with the version information in the document type declaration.
      */
-    'version'?: string | undefined;
+    'version'?: string | number | undefined;
     /**
      * Specifies the XML Namespace of the document. Default value is "http://www.w3.org/1999/xhtml". This is required in documents parsed with XML parsers, and optional in text/html documents.
      */
@@ -285,7 +286,7 @@ export type SkruvBaseHTMLAttributes = AsyncContent<HTMLAttributes<'base', {
     /**
      * The base URL to be used throughout the document for relative URLs. Absolute and relative URLs are allowed.
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * A keyword or author-defined name of the default browsing context to show the results of navigation from <a>, <area>, or <form> elements without explicit target attributes. The following keywords have special meanings:
      *
@@ -297,7 +298,7 @@ export type SkruvBaseHTMLAttributes = AsyncContent<HTMLAttributes<'base', {
      *
      * _top: Show the result in the topmost browsing context (the browsing context that is an ancestor of the current one and has no parent). If there is no parent, acts the same as _self.
      */
-    'target'?: string | undefined;
+    'target'?: string | number | undefined;
 }>>;
 export interface SkruvBaseHTMLElement extends SkruvVnode<'base', SkruvBaseHTMLAttributes, VoidCheck> {
 }
@@ -328,7 +329,7 @@ export type SkruvScriptHTMLAttributes = AsyncContent<HTMLAttributes<'script', {
     /**
      * Normal script elements pass minimal information to the window.onerror for scripts which do not pass the standard CORS checks. To allow error logging for sites which use a separate domain for static media, use this attribute. See CORS settings attributes for a more descriptive explanation of its valid arguments.
      */
-    'crossorigin'?: string | undefined;
+    'crossorigin'?: string | number | undefined;
     /**
      * This Boolean attribute is set to indicate to a browser that the script is meant to be executed after the document has been parsed, but before firing DOMContentLoaded.
      *
@@ -358,11 +359,11 @@ export type SkruvScriptHTMLAttributes = AsyncContent<HTMLAttributes<'script', {
      *
      * Default: Signals automatic determination of fetch priority relative to other external scripts.
      */
-    'fetchpriority'?: string | undefined;
+    'fetchpriority'?: string | number | undefined;
     /**
      * This attribute contains inline metadata that a user agent can use to verify that a fetched resource has been delivered free of unexpected manipulation. See Subresource Integrity.
      */
-    'integrity'?: string | undefined;
+    'integrity'?: string | number | undefined;
     /**
      * This Boolean attribute is set to indicate that the script should not be executed in browsers that support ES modules — in effect, this can be used to serve fallback scripts to older browsers that do not support modular JavaScript code.
      */
@@ -392,11 +393,11 @@ export type SkruvScriptHTMLAttributes = AsyncContent<HTMLAttributes<'script', {
      *
      * Note: An empty string value ("") is both the default value, and a fallback value if referrerpolicy is not supported. If referrerpolicy is not explicitly specified on the <script> element, it will adopt a higher-level referrer policy, i.e. one set on the whole document or domain. If a higher-level policy is not available, the empty string is treated as being equivalent to strict-origin-when-cross-origin.
      */
-    'referrerpolicy'?: string | undefined;
+    'referrerpolicy'?: string | number | undefined;
     /**
      * This attribute specifies the URI of an external script; this can be used as an alternative to embedding a script directly within a document.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
     /**
      * This attribute indicates the type of script represented.
      *
@@ -436,7 +437,7 @@ export type SkruvScriptHTMLAttributes = AsyncContent<HTMLAttributes<'script', {
      *
      * All of the other attributes will be ignored, including the src attribute.
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     /**
      * This attribute explicitly indicates that certain operations should be blocked on the fetching of the script. The operations that are to be blocked must be a space-separated list of blocking attributes listed below.
      *
@@ -450,7 +451,7 @@ export type SkruvStyleHTMLAttributes = AsyncContent<HTMLAttributes<'style', {
     /**
      * This attribute defines which media the style should be applied to. Its value is a media query, which defaults to all if the attribute is missing.
      */
-    'media'?: string | undefined;
+    'media'?: string | number | undefined;
     /**
      * A cryptographic nonce (number used once) used to allow inline styles in a style-src Content-Security-Policy. The server must generate a unique nonce value each time it transmits a policy. It is critical to provide a nonce that cannot be guessed as bypassing a resource's policy is otherwise trivial.
      */
@@ -458,7 +459,7 @@ export type SkruvStyleHTMLAttributes = AsyncContent<HTMLAttributes<'style', {
     /**
      * This attribute specifies alternative style sheet sets.
      */
-    'title'?: string | undefined;
+    'title'?: string | number | undefined;
     /**
      * This attribute explicitly indicates that certain operations should be blocked on the fetching of critical subresources. @import-ed stylesheets are generally considered as critical subresources, whereas background-image and fonts are not.
      *
@@ -540,7 +541,7 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * Worker, SharedWorker
      */
-    'as'?: string | undefined;
+    'as'?: string | number | undefined;
     /**
      * This enumerated attribute indicates whether CORS must be used when fetching the resource.
      *
@@ -564,7 +565,7 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * See CORS settings attributes for additional information.
      */
-    'crossorigin'?: string | undefined;
+    'crossorigin'?: string | number | undefined;
     /**
      * For rel="stylesheet" only, the disabled Boolean attribute indicates whether the described stylesheet should be loaded and applied to the document.
      *
@@ -590,11 +591,11 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * Default: Signals automatic determination of fetch priority relative to other resources of the same type.
      */
-    'fetchpriority'?: string | undefined;
+    'fetchpriority'?: string | number | undefined;
     /**
      * This attribute specifies the URL of the linked resource. A URL can be absolute or relative.
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * This attribute indicates the language of the linked resource.
      *
@@ -604,15 +605,15 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * Use this attribute only if the href attribute is present.
      */
-    'hreflang'?: string | undefined;
+    'hreflang'?: string | number | undefined;
     /**
      * For rel="preload" and as="image" only, the imagesizes attribute is a sizes attribute that indicates to preload the appropriate resource used by an img element with corresponding values for its srcset and sizes attributes.
      */
-    'imagesizes'?: string | undefined;
+    'imagesizes'?: string | number | undefined;
     /**
      * For rel="preload" and as="image" only, the imagesrcset attribute is a sourceset attribute that indicates to preload the appropriate resource used by an img element with corresponding values for its srcset and sizes attributes.
      */
-    'imagesrcset'?: string | undefined;
+    'imagesrcset'?: string | number | undefined;
     /**
      * Contains inline metadata — a base64-encoded cryptographic hash of the resource (file) you're telling the browser to fetch.
      *
@@ -620,7 +621,7 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * See Subresource Integrity.
      */
-    'integrity'?: string | undefined;
+    'integrity'?: string | number | undefined;
     /**
      * This attribute specifies the media that the linked resource applies to. Its value must be a media type / media query.
      *
@@ -634,7 +635,7 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * Browsers not supporting CSS Media Queries won't necessarily recognize the adequate link; do not forget to set fallback links, the restricted set of media queries defined in HTML 4.
      */
-    'media'?: string | undefined;
+    'media'?: string | number | undefined;
     /**
      * Identifies a resource that might be required by the next navigation and that the user agent should retrieve it.
      *
@@ -658,11 +659,11 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * This case is unsafe because it can leak origins and paths from TLS-protected resources to insecure origins.
      */
-    'referrerpolicy'?: string | undefined;
+    'referrerpolicy'?: string | number | undefined;
     /**
      * This attribute names a relationship of the linked document to the current document. The attribute must be a space-separated list of link type values.
      */
-    'rel'?: string | undefined;
+    'rel'?: string | number | undefined;
     /**
      * This attribute defines the sizes of the icons for visual media contained in the resource.
      *
@@ -678,13 +679,13 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * MS's ICO format does, as well as Apple's ICNS. ICO is more ubiquitous, so you should use this format if cross-browser support is a concern (especially for old IE versions).
      */
-    'sizes'?: string | undefined;
+    'sizes'?: string | number | undefined;
     /**
      * The title attribute has special semantics on the <link> element.
      *
      * When used on a <link rel="stylesheet"> it defines a default or an alternate stylesheet.
      */
-    'title'?: string | undefined;
+    'title'?: string | number | undefined;
     /**
      * This attribute is used to define the type of the content linked to.
      *
@@ -694,7 +695,7 @@ export type SkruvLinkHTMLAttributes = AsyncContent<HTMLAttributes<'link', {
      *
      * It is also used on rel="preload" link types, to make sure the browser only downloads file types that it supports.
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     /**
      * This attribute explicitly indicates that certain operations should be blocked on the fetching of an external resource. The operations that are to be blocked must be a space-separated list of blocking attributes listed below.
      *
@@ -708,11 +709,11 @@ export type SkruvMetaHTMLAttributes = AsyncContent<HTMLAttributes<'meta', {
     /**
      * This attribute declares the document's character encoding. If the attribute is present, its value must be an ASCII case-insensitive match for the string "utf-8", because UTF-8 is the only valid encoding for HTML5 documents. <meta> elements which declare a character encoding must be located entirely within the first 1024 bytes of the document.
      */
-    'charset'?: string | undefined;
+    'charset'?: string | number | undefined;
     /**
      * This attribute contains the value for the http-equiv or name attribute, depending on which is used.
      */
-    'content'?: string | undefined;
+    'content'?: string | number | undefined;
     /**
      * Defines a pragma directive. The attribute is named http-equiv(alent) because all the allowed values are names of particular HTTP headers:
      *
@@ -752,13 +753,13 @@ export type SkruvMetaHTMLAttributes = AsyncContent<HTMLAttributes<'meta', {
      *
      * Understanding Success Criterion 3.2.5 | W3C Understanding WCAG 2.0
      */
-    'http-equiv'?: string | undefined;
+    'http-equiv'?: string | number | undefined;
     /**
      * The name and content attributes can be used together to provide document metadata in terms of name-value pairs, with the name attribute giving the metadata name, and the content attribute giving the value.
      *
      * See standard metadata names for details about the set of standard metadata names defined in the HTML specification.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
 }>>;
 export interface SkruvMetaHTMLElement extends SkruvVnode<'meta', SkruvMetaHTMLAttributes, VoidCheck> {
 }
@@ -817,7 +818,7 @@ export type SkruvBlockquoteHTMLAttributes = AsyncContent<HTMLAttributes<'blockqu
     /**
      * A URL that designates a source document or message for the information quoted. This attribute is intended to point to information explaining the context or the reference for the quote.
      */
-    'cite'?: string | undefined;
+    'cite'?: string | number | undefined;
 }>>;
 export interface SkruvBlockquoteHTMLElement extends SkruvVnode<'blockquote', SkruvBlockquoteHTMLAttributes, AsyncContent<SkruvHTMLFlowContentGroup>> {
 }
@@ -851,11 +852,11 @@ export type SkruvHrHTMLAttributes = AsyncContent<HTMLAttributes<'hr', {
     /**
      * Sets the alignment of the rule on the page. If no value is specified, the default value is left.
      */
-    'align'?: string | undefined;
+    'align'?: string | number | undefined;
     /**
      * Sets the color of the rule through color name or hexadecimal value.
      */
-    'color'?: string | undefined;
+    'color'?: string | number | undefined;
     /**
      * Sets the rule to have no shading.
      */
@@ -863,7 +864,7 @@ export type SkruvHrHTMLAttributes = AsyncContent<HTMLAttributes<'hr', {
     /**
      * Sets the height, in pixels, of the rule.
      */
-    'size'?: string | undefined;
+    'size'?: string | number | undefined;
     /**
      * Sets the length of the rule on the page through a pixel or percentage value.
      */
@@ -929,7 +930,7 @@ export type SkruvAHTMLAttributes = AsyncContent<HTMLAttributes<'a', {
      *
      * If the header specifies a disposition of inline, Chrome and Firefox prioritize the attribute and treat it as a download. Old Firefox versions (before 82) prioritize the header and will display the content inline.
      */
-    'download'?: string | undefined;
+    'download'?: string | number | undefined;
     /**
      * The URL that the hyperlink points to. Links are not restricted to HTTP-based URLs — they can use any URL scheme supported by browsers:
      *
@@ -945,15 +946,15 @@ export type SkruvAHTMLAttributes = AsyncContent<HTMLAttributes<'a', {
      *
      * While web browsers may not support other URL schemes, websites can with registerProtocolHandler()
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * Hints at the human language of the linked URL. No built-in functionality. Allowed values are the same as the global lang attribute.
      */
-    'hreflang'?: string | undefined;
+    'hreflang'?: string | number | undefined;
     /**
      * A space-separated list of URLs. When the link is followed, the browser will send POST requests with the body PING to the URLs. Typically for tracking.
      */
-    'ping'?: string | undefined;
+    'ping'?: string | number | undefined;
     /**
      * How much of the referrer to send when following the link.
      *
@@ -973,11 +974,11 @@ export type SkruvAHTMLAttributes = AsyncContent<HTMLAttributes<'a', {
      *
      * unsafe-url: The referrer will include the origin and the path (but not the fragment, password, or username). This value is unsafe, because it leaks origins and paths from TLS-protected resources to insecure origins.
      */
-    'referrerpolicy'?: string | undefined;
+    'referrerpolicy'?: string | number | undefined;
     /**
      * The relationship of the linked URL as space-separated link types.
      */
-    'rel'?: string | undefined;
+    'rel'?: string | number | undefined;
     /**
      * Where to display the linked URL, as the name for a browsing context (a tab, window, or <iframe>). The following keywords have special meanings for where to load the URL:
      *
@@ -991,11 +992,11 @@ export type SkruvAHTMLAttributes = AsyncContent<HTMLAttributes<'a', {
      *
      * Note: Setting target="_blank" on <a> elements implicitly provides the same rel behavior as setting rel="noopener" which does not set window.opener.
      */
-    'target'?: string | undefined;
+    'target'?: string | number | undefined;
     /**
      * Hints at the linked URL's format with a MIME type. No built-in functionality.
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
 }>>;
 export interface SkruvAHTMLElement extends SkruvVnode<'a', SkruvAHTMLAttributes, AsyncContent<SkruvHTMLPhrasingContentGroup>> {
 }
@@ -1016,7 +1017,7 @@ export type SkruvBdoHTMLAttributes = AsyncContent<HTMLAttributes<'bdo', {
      *
      * rtl: Indicates that the text should go in a right-to-left direction.
      */
-    'dir'?: string | undefined;
+    'dir'?: string | number | undefined;
 }>>;
 export interface SkruvBdoHTMLElement extends SkruvVnode<'bdo', SkruvBdoHTMLAttributes, AsyncContent<SkruvHTMLPhrasingContentGroup>> {
 }
@@ -1053,7 +1054,7 @@ export type SkruvQHTMLAttributes = AsyncContent<HTMLAttributes<'q', {
     /**
      * The value of this attribute is a URL that designates a source document or message for the information quoted. This attribute is intended to point to information explaining the context or the reference for the quote.
      */
-    'cite'?: string | undefined;
+    'cite'?: string | number | undefined;
 }>>;
 export interface SkruvQHTMLElement extends SkruvVnode<'q', SkruvQHTMLAttributes, AsyncContent<SkruvHTMLPhrasingContentGroup>> {
 }
@@ -1091,7 +1092,7 @@ export type SkruvTimeHTMLAttributes = AsyncContent<HTMLAttributes<'time', {
     /**
      * This attribute indicates the time and/or date of the element and must be in one of the formats described below.
      */
-    'datetime'?: string | undefined;
+    'datetime'?: string | number | undefined;
 }>>;
 export interface SkruvTimeHTMLElement extends SkruvVnode<'time', SkruvTimeHTMLAttributes, AsyncContent<SkruvHTMLPhrasingContentGroup>> {
 }
@@ -1112,7 +1113,7 @@ export type SkruvAreaHTMLAttributes = AsyncContent<HTMLAttributes<'area', {
      *
      * This attribute is required only if the href attribute is used.
      */
-    'alt'?: string | undefined;
+    'alt'?: string | number | undefined;
     /**
      * The coords attribute details the coordinates of the shape attribute in size, shape, and placement of an <area>.
      *
@@ -1134,13 +1135,13 @@ export type SkruvAreaHTMLAttributes = AsyncContent<HTMLAttributes<'area', {
      *
      * The values are numbers of CSS pixels.
      */
-    'coords'?: string | undefined;
+    'coords'?: string | number | undefined;
     /**
      * This attribute, if present, indicates that the author intends the hyperlink to be used for downloading a resource.
      *
      * See <a> for a full description of the download attribute.
      */
-    'download'?: string | undefined;
+    'download'?: string | number | undefined;
     /**
      * The hyperlink target for the area.
      *
@@ -1148,19 +1149,19 @@ export type SkruvAreaHTMLAttributes = AsyncContent<HTMLAttributes<'area', {
      *
      * This attribute may be omitted; if so, the <area> element does not represent a hyperlink.
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * Indicates the language of the linked resource. Allowed values are defined by RFC 5646: Tags for Identifying Languages (also known as BCP 47).
      *
      * Use this attribute only if the href attribute is present.
      */
-    'hreflang'?: string | undefined;
+    'hreflang'?: string | number | undefined;
     /**
      * Contains a space-separated list of URLs to which, when the hyperlink is followed, POST requests with the body PING will be sent by the browser (in the background).
      *
      * Typically used for tracking.
      */
-    'ping'?: string | undefined;
+    'ping'?: string | number | undefined;
     /**
      * A string indicating which referrer to use when fetching the resource:
      *
@@ -1182,7 +1183,7 @@ export type SkruvAreaHTMLAttributes = AsyncContent<HTMLAttributes<'area', {
      *
      * This value is unsafe, because it leaks origins and paths from TLS-protected resources to insecure origins.
      */
-    'referrerpolicy'?: string | undefined;
+    'referrerpolicy'?: string | number | undefined;
     /**
      * For anchors containing the href attribute, this attribute specifies the relationship of the target object to the link object.
      *
@@ -1192,11 +1193,11 @@ export type SkruvAreaHTMLAttributes = AsyncContent<HTMLAttributes<'area', {
      *
      * The default relationship, if no other is given, is void. Use this attribute only if the href attribute is present.
      */
-    'rel'?: string | undefined;
+    'rel'?: string | number | undefined;
     /**
      * The shape of the associated hot spot. The specifications for HTML defines the values rect, which defines a rectangular region; circle, which defines a circular region; poly, which defines a polygon; and default, which indicates the entire region beyond any defined shapes.
      */
-    'shape'?: string | undefined;
+    'shape'?: string | number | undefined;
     /**
      * A keyword or author-defined name of the browsing context to display the linked resource.
      *
@@ -1218,7 +1219,7 @@ export type SkruvAreaHTMLAttributes = AsyncContent<HTMLAttributes<'area', {
      *
      * Note: Setting target="_blank" on <area> elements implicitly provides the same rel behavior as setting rel="noopener" which does not set window.opener. See browser compatibility for support status.
      */
-    'target'?: string | undefined;
+    'target'?: string | number | undefined;
 }>>;
 export interface SkruvAreaHTMLElement extends SkruvVnode<'area', SkruvAreaHTMLAttributes, VoidCheck> {
 }
@@ -1252,7 +1253,7 @@ export type SkruvAudioHTMLAttributes = AsyncContent<HTMLAttributes<'audio', {
      *
      * When not present, the resource is fetched without a CORS request (i.e. without sending the Origin: HTTP header), preventing its non-tainted use in <canvas> elements. If invalid, it is handled as if the enumerated keyword anonymous was used. See CORS settings attributes for additional information.
      */
-    'crossorigin'?: string | undefined;
+    'crossorigin'?: string | number | undefined;
     /**
      * A Boolean attribute used to disable the capability of remote playback in devices that are attached using wired (HDMI, DVI, etc.) and wireless technologies (Miracast, Chromecast, DLNA, AirPlay, etc.). See this proposed specification for more information.
      *
@@ -1286,11 +1287,11 @@ export type SkruvAudioHTMLAttributes = AsyncContent<HTMLAttributes<'audio', {
      *
      * The browser is not forced by the specification to follow the value of this attribute; it is a mere hint.
      */
-    'preload'?: string | undefined;
+    'preload'?: string | number | undefined;
     /**
      * The URL of the audio to embed. This is subject to HTTP access controls. This is optional; you may instead use the <source> element within the audio block to specify the audio to embed.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
 }>>;
 export interface SkruvAudioHTMLElement extends SkruvVnode<'audio', SkruvAudioHTMLAttributes, AsyncContent<SkruvHTMLTransparentContentGroup | SkruvTrackHTMLElement | SkruvSourceHTMLElement>> {
 }
@@ -1312,7 +1313,7 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * This attribute is also used when copying and pasting the image to text, or saving a linked image to a bookmark.
      */
-    'alt'?: string | undefined;
+    'alt'?: string | number | undefined;
     /**
      * Indicates if the fetching of the image must be done using a CORS request. Image data from a CORS-enabled image returned from a CORS request can be reused in the <canvas> element without being marked "tainted".
      *
@@ -1332,7 +1333,7 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * If the attribute has an invalid value, browsers handle it as if the anonymous value was used. See CORS settings attributes for additional information.
      */
-    'crossorigin'?: string | undefined;
+    'crossorigin'?: string | number | undefined;
     /**
      * Provides an image decoding hint to the browser. Allowed values:
      *
@@ -1348,7 +1349,7 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * Default: no preference for the decoding mode. The browser decides what is best for the user.
      */
-    'decoding'?: string | undefined;
+    'decoding'?: string | number | undefined;
     /**
      * Marks the image for observation by the PerformanceElementTiming API. The value given becomes an identifier for the observed image element. See also the elementtiming attribute page.
      */
@@ -1368,13 +1369,13 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * Default: Signals automatic determination of fetch priority relative to other images.
      */
-    'fetchpriority'?: string | undefined;
+    'fetchpriority'?: string | number | undefined;
     /**
      * The intrinsic height of the image, in pixels. Must be an integer without a unit.
      *
      * Note: Including height and width enables the aspect ratio of the image to be calculated by the browser prior to the image being loaded. This aspect ratio is used to reserve the space needed to display the image, reducing or even preventing a layout shift when the image is downloaded and painted to the screen. Reducing layout shift is a major component of good user experience and web performance.
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * This Boolean attribute indicates that the image is part of a server-side map. If so, the coordinates where the user clicked on the image are sent to the server.
      *
@@ -1394,7 +1395,7 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * Note: Loading is only deferred when JavaScript is enabled. This is an anti-tracking measure, because if a user agent supported lazy loading when scripting is disabled, it would still be possible for a site to track a user's approximate scroll position throughout a session, by strategically placing images in a page's markup such that a server can track how many images are requested and when.
      */
-    'loading'?: string | undefined;
+    'loading'?: string | number | undefined;
     /**
      * A string indicating which referrer to use when fetching the resource:
      *
@@ -1414,7 +1415,7 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * unsafe-url: The referrer will include the origin and the path (but not the fragment, password, or username). This value is unsafe, because it leaks origins and paths from TLS-protected resources to insecure origins.
      */
-    'referrerpolicy'?: string | undefined;
+    'referrerpolicy'?: string | number | undefined;
     /**
      * One or more strings separated by commas, indicating a set of source sizes. Each source size consists of:
      *
@@ -1426,11 +1427,11 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * Source size values specify the intended display size of the image. User agents use the current source size to select one of the sources supplied by the srcset attribute, when those sources are described using width (w) descriptors. The selected source size affects the intrinsic size of the image (the image's display size if no CSS styling is applied). If the srcset attribute is absent, or contains no values with a width descriptor, then the sizes attribute has no effect.
      */
-    'sizes'?: string | undefined;
+    'sizes'?: string | number | undefined;
     /**
      * The image URL. Mandatory for the <img> element. On browsers supporting srcset, src is treated like a candidate image with a pixel density descriptor 1x, unless an image with this pixel density descriptor is already defined in srcset, or unless srcset contains w descriptors.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
     /**
      * One or more strings separated by commas, indicating possible image sources for the user agent to use. Each string is composed of:
      *
@@ -1450,7 +1451,7 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * The user agent selects any of the available sources at its discretion. This provides them with significant leeway to tailor their selection based on things like user preferences or bandwidth conditions. See our Responsive images tutorial for an example.
      */
-    'srcset'?: string | undefined;
+    'srcset'?: string | number | undefined;
     /**
      * The intrinsic width of the image in pixels. Must be an integer without a unit.
      */
@@ -1460,7 +1461,7 @@ export type SkruvImgHTMLAttributes = AsyncContent<HTMLAttributes<'img', {
      *
      * Note: You cannot use this attribute if the <img> element is inside an <a> or <button> element.
      */
-    'usemap'?: string | undefined;
+    'usemap'?: string | number | undefined;
 }>>;
 export interface SkruvImgHTMLElement extends SkruvVnode<'img', SkruvImgHTMLAttributes, VoidCheck> {
 }
@@ -1468,7 +1469,7 @@ export type SkruvMapHTMLAttributes = AsyncContent<HTMLAttributes<'map', {
     /**
      * The name attribute gives the map a name so that it can be referenced. The attribute must be present and must have a non-empty value with no space characters. The value of the name attribute must not be equal to the value of the name attribute of another <map> element in the same document. If the id attribute is also specified, both attributes must have the same value.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
 }>>;
 export interface SkruvMapHTMLElement extends SkruvVnode<'map', SkruvMapHTMLAttributes, AsyncContent<SkruvHTMLTransparentContentGroup>> {
 }
@@ -1508,19 +1509,19 @@ export type SkruvTrackHTMLAttributes = AsyncContent<HTMLAttributes<'track', {
      *
      * Tracks used by scripts. Not visible to the user.
      */
-    'kind'?: string | undefined;
+    'kind'?: string | number | undefined;
     /**
      * A user-readable title of the text track which is used by the browser when listing available text tracks.
      */
-    'label'?: string | undefined;
+    'label'?: string | number | undefined;
     /**
      * Address of the track (.vtt file). Must be a valid URL. This attribute must be specified and its URL value must have the same origin as the document — unless the <audio> or <video> parent element of the track element has a crossorigin attribute.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
     /**
      * Language of the track text data. It must be a valid BCP 47 language tag. If the kind attribute is set to subtitles, then srclang must be defined.
      */
-    'srclang'?: string | undefined;
+    'srclang'?: string | number | undefined;
 }>>;
 export interface SkruvTrackHTMLElement extends SkruvVnode<'track', SkruvTrackHTMLAttributes, VoidCheck> {
 }
@@ -1560,7 +1561,7 @@ export type SkruvVideoHTMLAttributes = AsyncContent<HTMLAttributes<'video', {
      *
      * When not present, the resource is fetched without a CORS request (i.e. without sending the Origin: HTTP header), preventing its non-tainted use in <canvas> elements. If invalid, it is handled as if the enumerated keyword anonymous was used. See CORS settings attributes for additional information.
      */
-    'crossorigin'?: string | undefined;
+    'crossorigin'?: string | number | undefined;
     /**
      * Prevents the browser from suggesting a Picture-in-Picture context menu or to request Picture-in-Picture automatically in some cases.
      */
@@ -1574,7 +1575,7 @@ export type SkruvVideoHTMLAttributes = AsyncContent<HTMLAttributes<'video', {
     /**
      * The height of the video's display area, in CSS pixels (absolute values only; no percentages).
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * A Boolean attribute; if specified, the browser will automatically seek back to the start upon reaching the end of the video.
      */
@@ -1590,7 +1591,7 @@ export type SkruvVideoHTMLAttributes = AsyncContent<HTMLAttributes<'video', {
     /**
      * A URL for an image to be shown while the video is downloading. If this attribute isn't specified, nothing is displayed until the first frame is available, then the first frame is shown as the poster frame.
      */
-    'poster'?: string | undefined;
+    'poster'?: string | number | undefined;
     /**
      * This enumerated attribute is intended to provide a hint to the browser about what the author thinks will lead to the best user experience regarding what content is loaded before the video is played. It may have one of the following values:
      *
@@ -1610,11 +1611,11 @@ export type SkruvVideoHTMLAttributes = AsyncContent<HTMLAttributes<'video', {
      *
      * The specification does not force the browser to follow the value of this attribute; it is a mere hint.
      */
-    'preload'?: string | undefined;
+    'preload'?: string | number | undefined;
     /**
      * The URL of the video to embed. This is optional; you may instead use the <source> element within the video block to specify the video to embed.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
     /**
      * The width of the video's display area, in CSS pixels (absolute values only; no percentages).
      */
@@ -1626,15 +1627,15 @@ export type SkruvEmbedHTMLAttributes = AsyncContent<HTMLAttributes<'embed', {
     /**
      * The displayed height of the resource, in CSS pixels. This must be an absolute value; percentages are not allowed.
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * The URL of the resource being embedded.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
     /**
      * The MIME type to use to select the plug-in to instantiate.
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     /**
      * The displayed width of the resource, in CSS pixels. This must be an absolute value; percentages are not allowed.
      */
@@ -1652,7 +1653,7 @@ export type SkruvIframeHTMLAttributes = AsyncContent<HTMLAttributes<'iframe', {
      *
      * Note: A Permissions Policy specified by the allow attribute implements a further restriction on top of the policy specified in the Permissions-Policy header. It doesn't replace it.
      */
-    'allow'?: string | undefined;
+    'allow'?: string | number | undefined;
     /**
      * Set to true to make the <iframe> credentialless, meaning that its content will be loaded in a new, ephemeral context. It doesn't have access to the network, cookies, and storage data associated with its origin. It uses a new context local to the top-level document lifetime. In return, the Cross-Origin-Embedder-Policy (COEP) embedding rules can be lifted, so documents with COEP set can embed third-party documents that do not. See IFrame credentialless for more details.
      */
@@ -1664,7 +1665,7 @@ export type SkruvIframeHTMLAttributes = AsyncContent<HTMLAttributes<'iframe', {
     /**
      * The height of the frame in CSS pixels. Default is 150.
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * Indicates how the browser should load the iframe:
      *
@@ -1672,11 +1673,11 @@ export type SkruvIframeHTMLAttributes = AsyncContent<HTMLAttributes<'iframe', {
      *
      * lazy: Defer loading of the iframe until it reaches a calculated distance from the viewport, as defined by the browser.
      */
-    'loading'?: string | undefined;
+    'loading'?: string | number | undefined;
     /**
      * A targetable name for the embedded browsing context. This can be used in the target attribute of the <a>, <form>, or <base> elements; the formtarget attribute of the <input> or <button> elements; or the windowName parameter in the window.open() method.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
     /**
      * Indicates which referrer to send when fetching the frame's resource:
      *
@@ -1696,7 +1697,7 @@ export type SkruvIframeHTMLAttributes = AsyncContent<HTMLAttributes<'iframe', {
      *
      * unsafe-url: The referrer will include the origin and the path (but not the fragment, password, or username). This value is unsafe, because it leaks origins and paths from TLS-protected resources to insecure origins.
      */
-    'referrerpolicy'?: string | undefined;
+    'referrerpolicy'?: string | number | undefined;
     /**
      * Controls the restrictions applied to the content embedded in the <iframe>. The value of the attribute can either be empty to apply all restrictions, or space-separated tokens to lift particular restrictions:
      *
@@ -1748,11 +1749,11 @@ export type SkruvIframeHTMLAttributes = AsyncContent<HTMLAttributes<'iframe', {
     /**
      * The URL of the page to embed. Use a value of about:blank to embed an empty page that conforms to the same-origin policy. Also note that programmatically removing an <iframe>'s src attribute (e.g. via Element.removeAttribute()) causes about:blank to be loaded in the frame in Firefox (from version 65), Chromium-based browsers, and Safari/iOS.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
     /**
      * Inline HTML to embed, overriding the src attribute. If a browser does not support the srcdoc attribute, it will fall back to the URL in the src attribute.
      */
-    'srcdoc'?: string | undefined;
+    'srcdoc'?: string | number | undefined;
     /**
      * The width of the frame in CSS pixels. Default is 300.
      */
@@ -1764,11 +1765,11 @@ export type SkruvObjectHTMLAttributes = AsyncContent<HTMLAttributes<'object', {
     /**
      * A space-separated list of URIs for archives of resources for the object.
      */
-    'archive'?: string | undefined;
+    'archive'?: string | number | undefined;
     /**
      * The width of a border around the control, in pixels.
      */
-    'border'?: string | undefined;
+    'border'?: string | number | undefined;
     /**
      * The URI of the object's implementation. It can be used together with, or in place of, the data attribute.
      */
@@ -1784,7 +1785,7 @@ export type SkruvObjectHTMLAttributes = AsyncContent<HTMLAttributes<'object', {
     /**
      * The address of the resource as a valid URL. At least one of data and type must be defined.
      */
-    'data'?: string | undefined;
+    'data'?: string | number | undefined;
     /**
      * The presence of this Boolean attribute makes this element a declaration only. The object must be instantiated by a subsequent <object> element. Repeat the <object> element completely each time the resource is reused.
      */
@@ -1792,27 +1793,27 @@ export type SkruvObjectHTMLAttributes = AsyncContent<HTMLAttributes<'object', {
     /**
      * The form element, if any, that the object element is associated with (its form owner). The value of the attribute must be an ID of a <form> element in the same document.
      */
-    'form'?: string | undefined;
+    'form'?: string | number | undefined;
     /**
      * The height of the displayed resource, in CSS pixels. — (Absolute values only. NO percentages)
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * The name of valid browsing context (HTML5), or the name of the control (HTML 4).
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
     /**
      * A message that the browser can show while loading the object's implementation and data.
      */
-    'standby'?: string | undefined;
+    'standby'?: string | number | undefined;
     /**
      * The content type of the resource specified by data. At least one of data and type must be defined.
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     /**
      * A hash-name reference to a <map> element; that is a '#' followed by the value of a name of a map element.
      */
-    'usemap'?: string | undefined;
+    'usemap'?: string | number | undefined;
     /**
      * The width of the display resource, in CSS pixels. — (Absolute values only. NO percentages)
      */
@@ -1827,13 +1828,13 @@ export type SkruvSourceHTMLAttributes = AsyncContent<HTMLAttributes<'source', {
     /**
      * The MIME media type of the image or other media type, optionally with a codecs parameter.
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     /**
      * Required if the source element's parent is an <audio> and <video> element, but not allowed if the source element's parent is a <picture> element.
      *
      * Address of the media resource.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
     /**
      * Required if the source element's parent is a <picture> element, but not allowed if the source element's parent is an <audio> or <video> element.
      *
@@ -1847,25 +1848,25 @@ export type SkruvSourceHTMLAttributes = AsyncContent<HTMLAttributes<'source', {
      *
      * Each string in the list must have at least a width descriptor or a pixel density descriptor to be valid. The two types of descriptors should not be mixed together and only one should be used consistently throughout the list. Among the list, the value of each descriptor must be unique. The browser chooses the most adequate image to display at a given point of time. If the sizes attribute is present, then a width descriptor must be specified for each string. If the browser does not support srcset, then src will be used for the default source.
      */
-    'srcset'?: string | undefined;
+    'srcset'?: string | number | undefined;
     /**
      * Allowed if the source element's parent is a <picture> element, but not allowed if the source element's parent is an <audio> or <video> element.
      *
      * A list of source sizes that describes the final rendered width of the image represented by the source. Each source size consists of a comma-separated list of media condition-length pairs. Before laying the page out, the browser uses this information to determine which image is defined in srcset to use. Please note that sizes will have its effect only if width dimension descriptors are provided with srcset instead of pixel ratio values (200w instead of 2x for example).
      */
-    'sizes'?: string | undefined;
+    'sizes'?: string | number | undefined;
     /**
      * Allowed if the source element's parent is a <picture> element, but not allowed if the source element's parent is an <audio> or <video> element.
      *
      * Media query of the resource's intended media.
      */
-    'media'?: string | undefined;
+    'media'?: string | number | undefined;
     /**
      * Allowed if the source element's parent is a <picture> element, but not allowed if the source element's parent is an <audio> or <video> element.
      *
      * The intrinsic height of the image, in pixels. Must be an integer without a unit.
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * Allowed if the source element's parent is a <picture> element, but not allowed if the source element's parent is an <audio> or <video> element.
      *
@@ -1879,11 +1880,11 @@ export type SkruvPortalHTMLAttributes = AsyncContent<HTMLAttributes<'portal', {
     /**
      * Sets the referrer policy to use when requesting the page at the URL given as the value of the src attribute.
      */
-    'referrerpolicy'?: string | undefined;
+    'referrerpolicy'?: string | number | undefined;
     /**
      * The URL of the page to embed.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
 }>>;
 export interface SkruvPortalHTMLElement extends SkruvVnode<'portal', SkruvPortalHTMLAttributes, VoidCheck> {
 }
@@ -1891,7 +1892,7 @@ export type SkruvCanvasHTMLAttributes = AsyncContent<HTMLAttributes<'canvas', {
     /**
      * The height of the coordinate space in CSS pixels. Defaults to 150.
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * The width of the coordinate space in CSS pixels. Defaults to 300.
      */
@@ -1906,11 +1907,11 @@ export type SkruvDelHTMLAttributes = AsyncContent<HTMLAttributes<'del', {
     /**
      * A URI for a resource that explains the change (for example, meeting minutes).
      */
-    'cite'?: string | undefined;
+    'cite'?: string | number | undefined;
     /**
      * This attribute indicates the time and date of the change and must be a valid date string with an optional time. If the value cannot be parsed as a date with an optional time string, the element does not have an associated timestamp. For the format of the string without a time, see Date strings. The format of the string if it includes both date and time is covered in Local date and time strings.
      */
-    'datetime'?: string | undefined;
+    'datetime'?: string | number | undefined;
 }>>;
 export interface SkruvDelHTMLElement extends SkruvVnode<'del', SkruvDelHTMLAttributes, AsyncContent<SkruvHTMLTransparentContentGroup>> {
 }
@@ -1918,11 +1919,11 @@ export type SkruvInsHTMLAttributes = AsyncContent<HTMLAttributes<'ins', {
     /**
      * This attribute defines the URI of a resource that explains the change, such as a link to meeting minutes or a ticket in a troubleshooting system.
      */
-    'cite'?: string | undefined;
+    'cite'?: string | number | undefined;
     /**
      * This attribute indicates the time and date of the change and must be a valid date with an optional time string. If the value cannot be parsed as a date with an optional time string, the element does not have an associated timestamp. For the format of the string without a time, see Format of a valid date string. The format of the string if it includes both date and time is covered in Format of a valid local date and time string.
      */
-    'datetime'?: string | undefined;
+    'datetime'?: string | number | undefined;
 }>>;
 export interface SkruvInsHTMLElement extends SkruvVnode<'ins', SkruvInsHTMLAttributes, AsyncContent<SkruvHTMLTransparentContentGroup>> {
 }
@@ -1964,7 +1965,7 @@ export type SkruvTdHTMLAttributes = AsyncContent<HTMLAttributes<'td', {
     /**
      * This attribute contains a list of space-separated strings, each corresponding to the id attribute of the <th> elements that apply to this element.
      */
-    'headers'?: string | undefined;
+    'headers'?: string | number | undefined;
     /**
      * This attribute contains a non-negative integer value that indicates for how many rows the cell extends. Its default value is 1; if its value is set to 0, it extends until the end of the table section (<thead>, <tbody>, <tfoot>, even if implicitly defined), that the cell belongs to. Values higher than 65534 are clipped down to 65534.
      */
@@ -1979,7 +1980,7 @@ export type SkruvThHTMLAttributes = AsyncContent<HTMLAttributes<'th', {
     /**
      * This attribute contains a short abbreviated description of the cell's content. Some user-agents, such as speech readers, may present this description before the content itself.
      */
-    'abbr'?: string | undefined;
+    'abbr'?: string | number | undefined;
     /**
      * This attribute contains a non-negative integer value that indicates for how many columns the cell extends. Its default value is 1. Values higher than 1000 will be considered as incorrect and will be set to the default value (1).
      */
@@ -1987,7 +1988,7 @@ export type SkruvThHTMLAttributes = AsyncContent<HTMLAttributes<'th', {
     /**
      * This attribute contains a list of space-separated strings, each corresponding to the id attribute of the <th> elements that apply to this element.
      */
-    'headers'?: string | undefined;
+    'headers'?: string | number | undefined;
     /**
      * This attribute contains a non-negative integer value that indicates for how many rows the cell extends. Its default value is 1; if its value is set to 0, it extends until the end of the table section (<thead>, <tbody>, <tfoot>, even if implicitly defined), that the cell belongs to. Values higher than 65534 are clipped down to 65534.
      */
@@ -2005,7 +2006,7 @@ export type SkruvThHTMLAttributes = AsyncContent<HTMLAttributes<'th', {
      *
      * If the scope attribute is not specified, or its value is not row, col, or rowgroup, or colgroup, then browsers automatically select the set of cells to which the header cell applies.
      */
-    'scope'?: string | undefined;
+    'scope'?: string | number | undefined;
 }>>;
 export interface SkruvThHTMLElement extends SkruvVnode<'th', SkruvThHTMLAttributes, AsyncContent<Exclude<Exclude<Exclude<Exclude<SkruvHTMLFlowContentGroup, SkruvFooterHTMLElement>, SkruvHeaderHTMLElement>, SkruvHTMLSectioningContentGroup>, SkruvHTMLHeadingContentGroup>>> {
 }
@@ -2020,7 +2021,7 @@ export type SkruvButtonHTMLAttributes = AsyncContent<HTMLAttributes<'button', {
     /**
      * This attribute on a <button> is nonstandard and Firefox-specific. Unlike other browsers, Firefox persists the dynamic disabled state of a <button> across page loads. Setting autocomplete="off" on the button disables this feature; see Firefox bug 654072.
      */
-    'autocomplete'?: string | undefined;
+    'autocomplete'?: string | number | undefined;
     /**
      * This Boolean attribute prevents the user from interacting with the button: it cannot be pressed or focused.
      *
@@ -2032,11 +2033,11 @@ export type SkruvButtonHTMLAttributes = AsyncContent<HTMLAttributes<'button', {
      *
      * This attribute lets you associate <button> elements to <form>s anywhere in the document, not just inside a <form>. It can also override an ancestor <form> element.
      */
-    'form'?: string | undefined;
+    'form'?: string | number | undefined;
     /**
      * The URL that processes the information submitted by the button. Overrides the action attribute of the button's form owner. Does nothing if there is no form owner.
      */
-    'formaction'?: string | undefined;
+    'formaction'?: string | number | undefined;
     /**
      * If the button is a submit button (it's inside/associated with a <form> and doesn't have type="button"), specifies how to encode the form data that is submitted. Possible values:
      *
@@ -2048,7 +2049,7 @@ export type SkruvButtonHTMLAttributes = AsyncContent<HTMLAttributes<'button', {
      *
      * If this attribute is specified, it overrides the enctype attribute of the button's form owner.
      */
-    'formenctype'?: string | undefined;
+    'formenctype'?: string | number | undefined;
     /**
      * If the button is a submit button (it's inside/associated with a <form> and doesn't have type="button"), this attribute specifies the HTTP method used to submit the form. Possible values:
      *
@@ -2060,7 +2061,7 @@ export type SkruvButtonHTMLAttributes = AsyncContent<HTMLAttributes<'button', {
      *
      * If specified, this attribute overrides the method attribute of the button's form owner.
      */
-    'formmethod'?: string | undefined;
+    'formmethod'?: string | number | undefined;
     /**
      * If the button is a submit button, this Boolean attribute specifies that the form is not to be validated when it is submitted. If this attribute is specified, it overrides the novalidate attribute of the button's form owner.
      *
@@ -2078,15 +2079,15 @@ export type SkruvButtonHTMLAttributes = AsyncContent<HTMLAttributes<'button', {
      *
      * _top: Load the response into the top-level browsing context (that is, the browsing context that is an ancestor of the current one, and has no parent). If there is no parent, this option behaves the same way as _self.
      */
-    'formtarget'?: string | undefined;
+    'formtarget'?: string | number | undefined;
     /**
      * The name of the button, submitted as a pair with the button's value as part of the form data, when that button is used to submit the form.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
     /**
      * Turns a <button> element into a popover control button; takes the ID of the popover element to control as its value. See the Popover API landing page for more details.
      */
-    'popovertarget'?: string | undefined;
+    'popovertarget'?: string | number | undefined;
     /**
      * Specifies the action to be performed on a popover element being controlled by a control <button>. Possible values are:
      *
@@ -2112,7 +2113,7 @@ export type SkruvButtonHTMLAttributes = AsyncContent<HTMLAttributes<'button', {
      *
      * button: The button has no default behavior, and does nothing when pressed by default. It can have client-side scripts listen to the element's events, which are triggered when the events occur.
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     /**
      * Defines the value associated with the button's name when it's submitted with the form data. This value is passed to the server in params when the form is submitted using this button.
      */
@@ -2131,7 +2132,7 @@ export type SkruvOptionHTMLAttributes = AsyncContent<HTMLAttributes<'option', {
     /**
      * This attribute is text for the label indicating the meaning of the option. If the label attribute isn't defined, its value is that of the element text content.
      */
-    'label'?: string | undefined;
+    'label'?: string | number | undefined;
     /**
      * If present, this Boolean attribute indicates that the option is initially selected. If the <option> element is the descendant of a <select> element whose multiple attribute is not set, only one single <option> of this <select> element may have the selected attribute.
      */
@@ -2151,13 +2152,13 @@ export type SkruvFieldsetHTMLAttributes = AsyncContent<HTMLAttributes<'fieldset'
     /**
      * This attribute takes the value of the id attribute of a <form> element you want the <fieldset> to be part of, even if it is not inside the form. Please note that usage of this is confusing — if you want the <input> elements inside the <fieldset> to be associated with the form, you need to use the form attribute directly on those elements. You can check which elements are associated with a form via JavaScript, using HTMLFormElement.elements.
      */
-    'form'?: string | undefined;
+    'form'?: string | number | undefined;
     /**
      * The name associated with the group.
      *
      * Note: The caption for the fieldset is given by the first <legend> element nested inside it.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
 }>>;
 export interface SkruvFieldsetHTMLElement extends SkruvVnode<'fieldset', SkruvFieldsetHTMLAttributes, AsyncContent<SkruvLegendHTMLElement | SkruvHTMLFlowContentGroup>> {
 }
@@ -2173,7 +2174,7 @@ export type SkruvLabelHTMLAttributes = AsyncContent<HTMLAttributes<'label', {
      *
      * Note: A <label> element can have both a for attribute and a contained control element, as long as the for attribute points to the contained control element.
      */
-    'for'?: string | undefined;
+    'for'?: string | number | undefined;
 }>>;
 export interface SkruvLabelHTMLElement extends SkruvVnode<'label', SkruvLabelHTMLAttributes, AsyncContent<SkruvHTMLPhrasingContentGroup>> {
 }
@@ -2187,7 +2188,7 @@ export type SkruvFormHTMLAttributes = AsyncContent<HTMLAttributes<'form', {
      *
      * (In previous versions of HTML, character encodings could also be delimited by commas.)
      */
-    'accept-charset'?: string | undefined;
+    'accept-charset'?: string | number | undefined;
     /**
      * A nonstandard attribute used by iOS Safari that controls how textual form elements should be automatically capitalized. autocapitalize attributes on a form elements override it on <form>. Possible values:
      *
@@ -2199,7 +2200,7 @@ export type SkruvFormHTMLAttributes = AsyncContent<HTMLAttributes<'form', {
      *
      * characters: Capitalize all characters — that is, uppercase.
      */
-    'autocapitalize'?: string | undefined;
+    'autocapitalize'?: string | number | undefined;
     /**
      * Indicates whether input elements can by default have their values automatically completed by the browser. autocomplete attributes on form elements override it on <form>. Possible values:
      *
@@ -2207,15 +2208,15 @@ export type SkruvFormHTMLAttributes = AsyncContent<HTMLAttributes<'form', {
      *
      * on: The browser may automatically complete entries.
      */
-    'autocomplete'?: string | undefined;
+    'autocomplete'?: string | number | undefined;
     /**
      * The name of the form. The value must not be the empty string, and must be unique among the form elements in the forms collection that it is in, if any.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
     /**
      * Controls the annotations and what kinds of links the form creates. Annotations include external, nofollow, opener, noopener, and noreferrer. Link types include help, prev, next, search, and license. The rel value is a space-separated list of these enumerated values.
      */
-    'rel'?: string | undefined;
+    'rel'?: string | number | undefined;
 }>>;
 export interface SkruvFormHTMLElement extends SkruvVnode<'form', SkruvFormHTMLAttributes, AsyncContent<SkruvHTMLFlowContentGroup>> {
 }
@@ -2231,15 +2232,15 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<'input', {
     /**
      * Hint for expected file type in file upload controls
      */
-    'accept'?: string | undefined;
+    'accept'?: string | number | undefined;
     /**
      * alt attribute for the image type. Required for accessibility
      */
-    'alt'?: string | undefined;
+    'alt'?: string | number | undefined;
     /**
      * Hint for form autofill feature
      */
-    'autocomplete'?: string | undefined;
+    'autocomplete'?: string | number | undefined;
     /**
      * Media capture input method in file upload controls
      */
@@ -2251,7 +2252,7 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<'input', {
     /**
      * Name of form field to use for sending the element's directionality in form submission
      */
-    'dirname'?: string | undefined;
+    'dirname'?: string | number | undefined;
     /**
      * Whether the form control is disabled
      */
@@ -2259,19 +2260,19 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<'input', {
     /**
      * Associates the control with a form element
      */
-    'form'?: string | undefined;
+    'form'?: string | number | undefined;
     /**
      * URL to use for form submission
      */
-    'formaction'?: string | undefined;
+    'formaction'?: string | number | undefined;
     /**
      * Form data set encoding type to use for form submission
      */
-    'formenctype'?: string | undefined;
+    'formenctype'?: string | number | undefined;
     /**
      * HTTP method to use for form submission
      */
-    'formmethod'?: string | undefined;
+    'formmethod'?: string | number | undefined;
     /**
      * Bypass form control validation for form submission
      */
@@ -2279,15 +2280,15 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<'input', {
     /**
      * Browsing context for form submission
      */
-    'formtarget'?: string | undefined;
+    'formtarget'?: string | number | undefined;
     /**
      * Same as height attribute for <img>; vertical dimension
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * Value of the id attribute of the <datalist> of autocomplete options
      */
-    'list'?: string | undefined;
+    'list'?: string | number | undefined;
     /**
      * Maximum value
      */
@@ -2311,19 +2312,19 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<'input', {
     /**
      * Name of the form control. Submitted with the form as part of a name/value pair
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
     /**
      * Pattern the value must match to be valid
      */
-    'pattern'?: string | undefined;
+    'pattern'?: string | number | undefined;
     /**
      * Text that appears in the form control when it has no value set
      */
-    'placeholder'?: string | undefined;
+    'placeholder'?: string | number | undefined;
     /**
      * Designates an <input type="button"> as a control for a popover element
      */
-    'popovertarget'?: string | undefined;
+    'popovertarget'?: string | number | undefined;
     /**
      * Specifies the action that a popover control should perform
      */
@@ -2339,19 +2340,19 @@ export type SkruvInputHTMLAttributes = AsyncContent<HTMLAttributes<'input', {
     /**
      * Size of the control
      */
-    'size'?: string | undefined;
+    'size'?: string | number | undefined;
     /**
      * Same as src attribute for <img>; address of image resource
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
     /**
      * Incremental values that are valid
      */
-    'step'?: string | undefined;
+    'step'?: string | number | undefined;
     /**
      * Type of form control
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     /**
      * The initial value of the control
      */
@@ -2396,7 +2397,7 @@ export type SkruvMeterHTMLAttributes = AsyncContent<HTMLAttributes<'meter', {
     /**
      * This optional attribute is used to explicitly set a <form> owner for the <meter> element. If omitted, the <meter> is associated with its ancestor <form> element or the form association set by the form attribute on another ancestor element, such as on a <fieldset>, if any. If included, the value must be the id of a <form> in the same tree.
      */
-    'form'?: string | undefined;
+    'form'?: string | number | undefined;
 }>>;
 export interface SkruvMeterHTMLElement extends SkruvVnode<'meter', SkruvMeterHTMLAttributes, AsyncContent<SkruvHTMLPhrasingContentGroup>> {
 }
@@ -2408,7 +2409,7 @@ export type SkruvOptgroupHTMLAttributes = AsyncContent<HTMLAttributes<'optgroup'
     /**
      * The name of the group of options, which the browser can use when labeling the options in the user interface. This attribute is mandatory if this element is used.
      */
-    'label'?: string | undefined;
+    'label'?: string | number | undefined;
 }>>;
 export interface SkruvOptgroupHTMLElement extends SkruvVnode<'optgroup', SkruvOptgroupHTMLAttributes, AsyncContent<SkruvOptionHTMLElement>> {
 }
@@ -2416,7 +2417,7 @@ export type SkruvSelectHTMLAttributes = AsyncContent<HTMLAttributes<'select', {
     /**
      * A string providing a hint for a user agent's autocomplete feature. See The HTML autocomplete attribute for a complete list of values and details on how to use autocomplete.
      */
-    'autocomplete'?: string | undefined;
+    'autocomplete'?: string | number | undefined;
     /**
      * This Boolean attribute lets you specify that a form control should have input focus when the page loads. Only one form element in a document can have the autofocus attribute.
      */
@@ -2430,7 +2431,7 @@ export type SkruvSelectHTMLAttributes = AsyncContent<HTMLAttributes<'select', {
      *
      * This attribute lets you associate <select> elements to <form>s anywhere in the document, not just inside a <form>. It can also override an ancestor <form> element.
      */
-    'form'?: string | undefined;
+    'form'?: string | number | undefined;
     /**
      * This Boolean attribute indicates that multiple options can be selected in the list. If it is not specified, then only one option can be selected at a time. When multiple is specified, most browsers will show a scrolling list box instead of a single line dropdown.
      */
@@ -2438,7 +2439,7 @@ export type SkruvSelectHTMLAttributes = AsyncContent<HTMLAttributes<'select', {
     /**
      * This attribute is used to specify the name of the control.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
     /**
      * A Boolean attribute indicating that an option with a non-empty string value must be selected.
      */
@@ -2448,7 +2449,7 @@ export type SkruvSelectHTMLAttributes = AsyncContent<HTMLAttributes<'select', {
      *
      * Note: According to the HTML specification, the default value for size should be 1; however, in practice, this has been found to break some websites, and no other browser currently does that, so Mozilla has opted to continue to return 0 for the time being with Firefox.
      */
-    'size'?: string | undefined;
+    'size'?: string | number | undefined;
 }>>;
 export interface SkruvSelectHTMLElement extends SkruvVnode<'select', SkruvSelectHTMLAttributes, AsyncContent<SkruvOptionHTMLElement | SkruvOptgroupHTMLElement>> {
 }
@@ -2456,17 +2457,17 @@ export type SkruvOutputHTMLAttributes = AsyncContent<HTMLAttributes<'output', {
     /**
      * A space-separated list of other elements' ids, indicating that those elements contributed input values to (or otherwise affected) the calculation.
      */
-    'for'?: string | undefined;
+    'for'?: string | number | undefined;
     /**
      * The <form> element to associate the output with (its form owner). The value of this attribute must be the id of a <form> in the same document. (If this attribute is not set, the <output> is associated with its ancestor <form> element, if any.)
      *
      * This attribute lets you associate <output> elements to <form>s anywhere in the document, not just inside a <form>. It can also override an ancestor <form> element.
      */
-    'form'?: string | undefined;
+    'form'?: string | number | undefined;
     /**
      * The element's name. Used in the form.elements API.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
 }>>;
 export interface SkruvOutputHTMLElement extends SkruvVnode<'output', SkruvOutputHTMLAttributes, AsyncContent<SkruvHTMLPhrasingContentGroup>> {
 }
@@ -2492,7 +2493,7 @@ export type SkruvTextareaHTMLAttributes = AsyncContent<HTMLAttributes<'textarea'
      *
      * If the autocomplete attribute is not specified on a <textarea> element, then the browser uses the autocomplete attribute value of the <textarea> element's form owner. The form owner is either the <form> element that this <textarea> element is a descendant of or the form element whose id is specified by the form attribute of the input element. For more information, see the autocomplete attribute in <form>.
      */
-    'autocomplete'?: string | undefined;
+    'autocomplete'?: string | number | undefined;
     /**
      * A string which indicates whether to activate automatic spelling correction and processing of text substitutions (if any are configured) while the user is editing this textarea. Permitted values are:
      *
@@ -2512,13 +2513,13 @@ export type SkruvTextareaHTMLAttributes = AsyncContent<HTMLAttributes<'textarea'
     /**
      * The visible width of the text control, in average character widths. If it is specified, it must be a positive integer. If it is not specified, the default value is 20.
      */
-    'cols'?: string | undefined;
+    'cols'?: string | number | undefined;
     /**
      * This attribute is used to indicate the text directionality of the element contents similar to the dirname attribute of the <input> element.
      *
      * For more information, see the dirname attribute.
      */
-    'dirname'?: string | undefined;
+    'dirname'?: string | number | undefined;
     /**
      * This Boolean attribute indicates that the user cannot interact with the control. If this attribute is not specified, the control inherits its setting from the containing element, for example <fieldset>; if there is no containing element when the disabled attribute is set, the control is enabled.
      */
@@ -2526,7 +2527,7 @@ export type SkruvTextareaHTMLAttributes = AsyncContent<HTMLAttributes<'textarea'
     /**
      * The form element that the <textarea> element is associated with (its "form owner"). The value of the attribute must be the id of a form element in the same document. If this attribute is not specified, the <textarea> element must be a descendant of a form element. This attribute enables you to place <textarea> elements anywhere within a document, not just as descendants of form elements.
      */
-    'form'?: string | undefined;
+    'form'?: string | number | undefined;
     /**
      * The maximum string length (measured in UTF-16 code units) that the user can enter. If this value isn't specified, the user can enter an unlimited number of characters.
      */
@@ -2538,13 +2539,13 @@ export type SkruvTextareaHTMLAttributes = AsyncContent<HTMLAttributes<'textarea'
     /**
      * The name of the control.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
     /**
      * A hint to the user of what can be entered in the control. Carriage returns or line-feeds within the placeholder text must be treated as line breaks when rendering the hint.
      *
      * Note: Placeholders should only be used to show an example of the type of data that should be entered into a form; they are not a substitute for a proper <label> element tied to the input. See <input> labels for a full explanation.
      */
-    'placeholder'?: string | undefined;
+    'placeholder'?: string | number | undefined;
     /**
      * This Boolean attribute indicates that the user cannot modify the value of the control. Unlike the disabled attribute, the readonly attribute does not prevent the user from clicking or selecting in the control. The value of a read-only control is still submitted with the form.
      */
@@ -2556,7 +2557,7 @@ export type SkruvTextareaHTMLAttributes = AsyncContent<HTMLAttributes<'textarea'
     /**
      * The number of visible text lines for the control. If it is specified, it must be a positive integer. If it is not specified, the default value is 2.
      */
-    'rows'?: string | undefined;
+    'rows'?: string | number | undefined;
     /**
      * Specifies whether the <textarea> is subject to spell checking by the underlying browser/OS. The value can be:
      *
@@ -2582,7 +2583,7 @@ export type SkruvTextareaHTMLAttributes = AsyncContent<HTMLAttributes<'textarea'
      *
      * If this attribute is not specified, soft is its default value.
      */
-    'wrap'?: string | undefined;
+    'wrap'?: string | number | undefined;
 }>>;
 export interface SkruvTextareaHTMLElement extends SkruvVnode<'textarea', SkruvTextareaHTMLAttributes, AsyncContent<StringChild>> {
 }
@@ -2615,7 +2616,7 @@ export type SkruvSlotHTMLAttributes = AsyncContent<HTMLAttributes<'slot', {
      *
      * A named slot is a <slot> element with a name attribute.
      */
-    'name'?: string | undefined;
+    'name'?: string | number | undefined;
 }>>;
 export interface SkruvSlotHTMLElement extends SkruvVnode<'slot', SkruvSlotHTMLAttributes, AsyncContent<AnyHTMLContent>> {
 }
@@ -2660,49 +2661,49 @@ export type SkruvASVGAttributes = AsyncContent<SVGAttributes<'a', {
      *
      * Value type: <string> ; Default value: none; Animatable: no
      */
-    'download'?: string | undefined;
+    'download'?: string | number | undefined;
     /**
      * The URL or URL fragment the hyperlink points to.
      *
      * Value type: <URL> ; Default value: none; Animatable: yes
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * The human language of the URL or URL fragment that the hyperlink points to.
      *
      * Value type: <string> ; Default value: none; Animatable: yes
      */
-    'hreflang'?: string | undefined;
+    'hreflang'?: string | number | undefined;
     /**
      * A space-separated list of URLs to which, when the hyperlink is followed, POST requests with the body PING will be sent by the browser (in the background). Typically used for tracking. For a more widely-supported feature addressing the same use cases, see Navigator.sendBeacon().
      *
      * Value type: <list-of-URLs> ; Default value: none; Animatable: no
      */
-    'ping'?: string | undefined;
+    'ping'?: string | number | undefined;
     /**
      * Which referrer to send when fetching the URL.
      *
      * Value type: no-referrer|no-referrer-when-downgrade|same-origin|origin|strict-origin|origin-when-cross-origin|strict-origin-when-cross-origin|unsafe-url ; Default value: none; Animatable: no
      */
-    'referrerpolicy'?: string | undefined;
+    'referrerpolicy'?: string | number | undefined;
     /**
      * The relationship of the target object to the link object.
      *
      * Value type: <list-of-Link-Types> ; Default value: none; Animatable: yes
      */
-    'rel'?: string | undefined;
+    'rel'?: string | number | undefined;
     /**
      * Where to display the linked URL.
      *
      * Value type: _self|_parent|_top|_blank|<name> ; Default value: _self; Animatable: yes
      */
-    'target'?: string | undefined;
+    'target'?: string | number | undefined;
     /**
      * A MIME type for the linked URL.
      *
      * Value type: <string> ; Default value: none; Animatable: yes
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
 } & SVGPresentationAttributes>>;
 export interface SkruvASVGElement extends SkruvVnode<'a', SkruvASVGAttributes, AsyncContent<AnySVGElement>> {
 }
@@ -2821,7 +2822,7 @@ export interface SkruvFeblendSVGElement extends SkruvVnode<'feBlend', SkruvFeble
 }
 export type SkruvFecolormatrixSVGAttributes = AsyncContent<SVGAttributes<'feColorMatrix', {
     'in'?: string | number | boolean;
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     'values'?: string | number | boolean;
 } & SVGPresentationAttributes & SVGFilterAttributes>>;
 export interface SkruvFecolormatrixSVGElement extends SkruvVnode<'feColorMatrix', SkruvFecolormatrixSVGAttributes, AsyncContent<SkruvAnimateSVGElement | SkruvSetSVGElement>> {
@@ -2927,7 +2928,7 @@ export type SkruvFegaussianblurSVGAttributes = AsyncContent<SVGAttributes<'feGau
 export interface SkruvFegaussianblurSVGElement extends SkruvVnode<'feGaussianBlur', SkruvFegaussianblurSVGAttributes, AsyncContent<SkruvAnimateSVGElement | SkruvSetSVGElement>> {
 }
 export type SkruvFeimageSVGAttributes = AsyncContent<SVGAttributes<'feImage', {
-    'crossorigin'?: string | undefined;
+    'crossorigin'?: string | number | undefined;
     'preserveAspectRatio'?: string | number | boolean;
 } & SVGPresentationAttributes & SVGFilterAttributes>>;
 export interface SkruvFeimageSVGElement extends SkruvVnode<'feImage', SkruvFeimageSVGAttributes, AsyncContent<SkruvAnimateSVGElement | SkruvSetSVGElement | SkruvAnimatetransformSVGElement>> {
@@ -2992,7 +2993,7 @@ export type SkruvFeturbulenceSVGAttributes = AsyncContent<SVGAttributes<'feTurbu
     'numOctaves'?: string | number | boolean;
     'seed'?: string | number | boolean;
     'stitchTiles'?: string | number | boolean;
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
 } & SVGPresentationAttributes & SVGFilterAttributes>>;
 export interface SkruvFeturbulenceSVGElement extends SkruvVnode<'feTurbulence', SkruvFeturbulenceSVGAttributes, AsyncContent<SkruvAnimateSVGElement | SkruvSetSVGElement>> {
 }
@@ -3000,7 +3001,7 @@ export type SkruvFilterSVGAttributes = AsyncContent<SVGAttributes<'filter', {
     'x'?: string | number | boolean;
     'y'?: string | number | boolean;
     'width'?: number | string | undefined;
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     'filterUnits'?: string | number | boolean;
     'primitiveUnits'?: string | number | boolean;
 } & SVGPresentationAttributes>>;
@@ -3012,7 +3013,7 @@ export type SkruvForeignobjectSVGAttributes = AsyncContent<SVGAttributes<'foreig
      *
      * Value type: <length>|<percentage> ; Default value: auto; Animatable: yes
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * The width of the foreignObject.
      *
@@ -3092,7 +3093,7 @@ export type SkruvLineargradientSVGAttributes = AsyncContent<SVGAttributes<'linea
      *
      * Value type: <URL> ; Default value: none; Animatable: yes
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * This attribute indicates how the gradient behaves if it starts or ends inside the bounds of the shape containing the gradient.
      *
@@ -3184,7 +3185,7 @@ export type SkruvMaskSVGAttributes = AsyncContent<SVGAttributes<'mask', {
      *
      * Value type: <length> ; Default value: 120%; Animatable: yes
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * This attribute defines the coordinate system for the contents of the <mask>.
      *
@@ -3246,13 +3247,13 @@ export type SkruvPatternSVGAttributes = AsyncContent<SVGAttributes<'pattern', {
      *
      * Value type: <length>|<percentage>; Default value: 0; Animatable: yes
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * This attribute reference a template pattern that provides default values for the <pattern> attributes.
      *
      * Value type: <URL>; Default value: none; Animatable: yes
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * This attribute defines the coordinate system for the contents of the <pattern>.
      *
@@ -3386,7 +3387,7 @@ export type SkruvRadialgradientSVGAttributes = AsyncContent<SVGAttributes<'radia
      *
      * Value type: <URL> ; Default value: none; Animatable: yes
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * This attribute defines the radius of the end circle of the radial gradient. The gradient will be drawn such that the 100% <stop> is mapped to the perimeter of the end circle.
      *
@@ -3426,7 +3427,7 @@ export type SkruvRectSVGAttributes = AsyncContent<SVGAttributes<'rect', {
      *
      * Value type: auto|<length>|<percentage> ; Default value: auto; Animatable: yes
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * The horizontal corner radius of the rect. Defaults to ry if it is specified.
      *
@@ -3454,19 +3455,19 @@ export type SkruvScriptSVGAttributes = AsyncContent<SVGAttributes<'script', {
      *
      * Value type: <string>; Default value: ?; Animatable: yes
      */
-    'crossorigin'?: string | undefined;
+    'crossorigin'?: string | number | undefined;
     /**
      * The URL to the script to load.
      *
      * Value type: <URL> ; Default value: none; Animatable: no
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * This attribute defines type of the script language to use.
      *
      * Value type: <string>; Default value: application/ecmascript; Animatable: no
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
 }>>;
 export interface SkruvScriptSVGElement extends SkruvVnode<'script', SkruvScriptSVGAttributes, AsyncContent<StringChild>> {
 }
@@ -3508,19 +3509,19 @@ export type SkruvStyleSVGAttributes = AsyncContent<SVGAttributes<'style', {
      *
      * Value type: <string>; Default value: text/css; Animatable: no
      */
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
     /**
      * This attribute defines to which media the style applies.
      *
      * Value type: <string>; Default value: all; Animatable: no
      */
-    'media'?: string | undefined;
+    'media'?: string | number | undefined;
     /**
      * This attribute the title of the style sheet which can be used to switch between alternate style sheets.
      *
      * Value type: <string>; Default value: none; Animatable: no
      */
-    'title'?: string | undefined;
+    'title'?: string | number | undefined;
 }>>;
 export interface SkruvStyleSVGElement extends SkruvVnode<'style', SkruvStyleSVGAttributes, AsyncContent<StringChild>> {
 }
@@ -3548,7 +3549,7 @@ export type SkruvSvgSVGAttributes = AsyncContent<SVGAttributes<'svg', {
      *
      * Value type: <length>|<percentage> ; Default value: auto; Animatable: yes
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * How the svg fragment must be deformed if it is displayed with a different aspect ratio.
      *
@@ -3560,7 +3561,7 @@ export type SkruvSvgSVGAttributes = AsyncContent<SVGAttributes<'svg', {
      *
      * Value type: <number> ; Default value: none; Animatable: no
      */
-    'version'?: string | undefined;
+    'version'?: string | number | undefined;
     /**
      * The SVG viewport coordinates for the current SVG fragment.
      *
@@ -3597,7 +3598,7 @@ export type SkruvSymbolSVGAttributes = AsyncContent<SVGAttributes<'symbol', {
      *
      * Value type: <length>|<percentage> ; Default value: auto; Animatable: yes
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * This attribute defines how the svg fragment must be deformed if it is embedded in a container with a different aspect ratio.
      *
@@ -3695,7 +3696,7 @@ export type SkruvTextpathSVGAttributes = AsyncContent<SVGAttributes<'textPath', 
      *
      * Value type: <URL> ; Default value: none; Animatable: yes
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * Where length adjustment should be applied to the text: the space between glyphs, or both the space and the glyphs themselves.
      *
@@ -3707,7 +3708,7 @@ export type SkruvTextpathSVGAttributes = AsyncContent<SVGAttributes<'textPath', 
      *
      * Value type: align|stretch ; Default value: align; Animatable: yes
      */
-    'method'?: string | undefined;
+    'method'?: string | number | undefined;
     /**
      * The path on which the text should be rendered.
      *
@@ -3794,7 +3795,7 @@ export type SkruvUseSVGAttributes = AsyncContent<SVGAttributes<'use', {
     /**
      * The URL to an element/fragment that needs to be duplicated.Value type: <URL> ; Default value: none; Animatable: yes
      */
-    'href'?: string | undefined;
+    'href'?: string | number | undefined;
     /**
      * The x coordinate of an additional final offset transformation applied to the <use> element.Value type: <coordinate> ; Default value: 0; Animatable: yes
      */
@@ -3810,7 +3811,7 @@ export type SkruvUseSVGAttributes = AsyncContent<SVGAttributes<'use', {
     /**
      * The height of the use element.Value type: <length> ; Default value: 0; Animatable: yes
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
 } & SVGPresentationAttributes>>;
 export interface SkruvUseSVGElement extends SkruvVnode<'use', SkruvUseSVGAttributes, AsyncContent<SkruvSVGDescriptiveElementsGroup | SkruvSVGAnimationElementsGroup>> {
 }
@@ -3857,11 +3858,11 @@ export type SkruvSemanticsMathMLAttributes = AsyncContent<MathMLAttributes<'sema
     /**
      * The encoding of the semantic information in the annotation (e.g. "MathML-Content", "MathML-Presentation", "application/openmath+xml", "image/png")
      */
-    'encoding'?: string | undefined;
+    'encoding'?: string | number | undefined;
     /**
      * The location of an external source for semantic information.
      */
-    'src'?: string | undefined;
+    'src'?: string | number | undefined;
 }>>;
 export interface SkruvSemanticsMathMLElement extends SkruvVnode<'semantics', SkruvSemanticsMathMLAttributes, AsyncContent<AnyMathMLElement>> {
 }
@@ -3974,7 +3975,7 @@ export type SkruvMpaddedMathMLAttributes = AsyncContent<MathMLAttributes<'mpadde
     /**
      * A <length-percentage> indicating the desired height (above the baseline) of the <mpadded> element.
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * A <length-percentage> indicating the horizontal location of the positioning point of the child content with respect to the positioning point of the <mpadded> element.
      */
@@ -4019,7 +4020,7 @@ export type SkruvMspaceMathMLAttributes = AsyncContent<MathMLAttributes<'mspace'
     /**
      * A <length-percentage> indicating the desired height (above the baseline) of the space.
      */
-    'height'?: string | undefined;
+    'height'?: string | number | undefined;
     /**
      * A <length-percentage> indicating the desired width of the space.
      */
@@ -4088,7 +4089,7 @@ export type SkruvMtableMathMLAttributes = AsyncContent<MathMLAttributes<'mtable'
      *
      * In addition, values of the align attribute can end with a rownumber (e.g. align="center 3"). This allows you to align the specified row of the table rather than the whole table. A negative Integer value counts rows from the bottom of the table.
      */
-    'align'?: string | undefined;
+    'align'?: string | number | undefined;
     /**
      * Specifies the horizontal alignment of the cells. Multiple values separated by space are allowed and apply to the corresponding columns (e.g. columnalign="left right center"). Possible values are: left, center (default) and right.
      */
@@ -4104,7 +4105,7 @@ export type SkruvMtableMathMLAttributes = AsyncContent<MathMLAttributes<'mtable'
     /**
      * Specifies borders of the entire table. Possible values are: none (default), solid and dashed.
      */
-    'frame'?: string | undefined;
+    'frame'?: string | number | undefined;
     /**
      * Specifies additional space added between the table and frame. The first value specifies the spacing on the right and left; the second value specifies the spacing above and below. Possible values are <length-percentage>.
      */
@@ -4199,7 +4200,7 @@ export type SkruvIdAtomAttributes = AsyncContent<XMLAttributes<{}>>;
 export interface SkruvIdAtomElement extends SkruvVnode<'id', SkruvIdAtomAttributes, AsyncContent<StringChild>> {
 }
 export type SkruvTitleAtomAttributes = AsyncContent<XMLAttributes<{
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
 }>>;
 export interface SkruvTitleAtomElement extends SkruvVnode<'title', SkruvTitleAtomAttributes, AsyncContent<StringChild>> {
 }
@@ -4219,19 +4220,19 @@ export type SkruvEmailAtomAttributes = AsyncContent<XMLAttributes<{}>>;
 export interface SkruvEmailAtomElement extends SkruvVnode<'email', SkruvEmailAtomAttributes, AsyncContent<StringChild>> {
 }
 export type SkruvLinkAtomAttributes = AsyncContent<XMLAttributes<{
-    'href'?: string | undefined;
-    'rel'?: string | undefined;
-    'type'?: string | undefined;
-    'hreflang'?: string | undefined;
-    'title'?: string | undefined;
+    'href'?: string | number | undefined;
+    'rel'?: string | number | undefined;
+    'type'?: string | number | undefined;
+    'hreflang'?: string | number | undefined;
+    'title'?: string | number | undefined;
     'length'?: string | number | boolean;
 }>>;
 export interface SkruvLinkAtomElement extends SkruvVnode<'link', SkruvLinkAtomAttributes, VoidCheck> {
 }
 export type SkruvCategoryAtomAttributes = AsyncContent<XMLAttributes<{
     'term'?: string | number | boolean;
-    'scheme'?: string | undefined;
-    'label'?: string | undefined;
+    'scheme'?: string | number | undefined;
+    'label'?: string | number | undefined;
 }>>;
 export interface SkruvCategoryAtomElement extends SkruvVnode<'category', SkruvCategoryAtomAttributes, VoidCheck> {
 }
@@ -4239,8 +4240,8 @@ export type SkruvContributorAtomAttributes = AsyncContent<XMLAttributes<{}>>;
 export interface SkruvContributorAtomElement extends SkruvVnode<'contributor', SkruvContributorAtomAttributes, AsyncContent<SkruvNameAtomElement | SkruvUriAtomElement | SkruvEmailAtomElement>> {
 }
 export type SkruvGeneratorAtomAttributes = AsyncContent<XMLAttributes<{
-    'uri'?: string | undefined;
-    'version'?: string | undefined;
+    'uri'?: string | number | undefined;
+    'version'?: string | number | undefined;
 }>>;
 export interface SkruvGeneratorAtomElement extends SkruvVnode<'generator', SkruvGeneratorAtomAttributes, AsyncContent<StringChild>> {
 }
@@ -4251,7 +4252,7 @@ export type SkruvLogoAtomAttributes = AsyncContent<XMLAttributes<{}>>;
 export interface SkruvLogoAtomElement extends SkruvVnode<'logo', SkruvLogoAtomAttributes, AsyncContent<StringChild>> {
 }
 export type SkruvRightsAtomAttributes = AsyncContent<XMLAttributes<{
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
 }>>;
 export interface SkruvRightsAtomElement extends SkruvVnode<'rights', SkruvRightsAtomAttributes, AsyncContent<StringChild>> {
 }
@@ -4259,13 +4260,13 @@ export type SkruvSubtitleAtomAttributes = AsyncContent<XMLAttributes<{}>>;
 export interface SkruvSubtitleAtomElement extends SkruvVnode<'subtitle', SkruvSubtitleAtomAttributes, AsyncContent<StringChild>> {
 }
 export type SkruvContentAtomAttributes = AsyncContent<XMLAttributes<{
-    'type'?: string | undefined;
-    'src'?: string | undefined;
+    'type'?: string | number | undefined;
+    'src'?: string | number | undefined;
 }>>;
 export interface SkruvContentAtomElement extends SkruvVnode<'content', SkruvContentAtomAttributes, AsyncContent<StringChild>> {
 }
 export type SkruvSummaryAtomAttributes = AsyncContent<XMLAttributes<{
-    'type'?: string | undefined;
+    'type'?: string | number | undefined;
 }>>;
 export interface SkruvSummaryAtomElement extends SkruvVnode<'summary', SkruvSummaryAtomAttributes, AsyncContent<StringChild>> {
 }

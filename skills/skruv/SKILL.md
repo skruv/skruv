@@ -338,7 +338,12 @@ Errors from plain (non-async) function components are not caught.
   child only for primitives: `h1(state.getGenerator('title'))`.
 - `JSON.stringify(state)` gives plain JSON. `getGenerator` and `toJSON` are
   reserved key names.
-- TypeScript: assign objects and arrays with `setState(state, 'key', value)`.
+- TypeScript (and `checkJs`): assign objects and arrays with
+  `setState(state, 'key', value)`. Type empty arrays, or strict mode infers
+  `never[]` for `createState({ todos: [] })`:
+  `createState({ todos: /** @type {{ text: string, done: boolean }[]} */ ([]) })`.
+  `globalThis.isSkruvSSR` and `globalThis.skruvSSRScript` are declared by
+  skruv's types; don't declare them again.
 - Do not start state subscriptions per request on a long-running server.
 
 ## Scoped CSS
@@ -354,6 +359,7 @@ with the class). Needs Chrome/Edge 118, Safari 17.4 or Firefox 146.
 | Primitive `skruvKey` (`skruvKey: todo.id`) | Throws a `TypeError`. Key by the state item or another object. |
 | One `skruvKey` in two places (the same todo in two lists) | Keys are unique per page: the last place takes the node and the first loses the item, silently. Key the second place with its own object per item (a `WeakMap` from item to `{}`). |
 | camelCase attribute names on HTML elements (`tabIndex`, `readOnly`) | Silently removed. Write them in lowercase (`tabindex`, `readonly`). SVG keeps its case (`viewBox`). |
+| An attribute whose name starts with `on` (`only`, `one`, `onboarding`) | Every `on…` key is an event listener: a text or number value throws a `TypeError`. Rename it (`data-only`). |
 | An element named `skruv-…` (`skruv-card`) | Names starting with `skruv` are reserved for the SSR helpers and dropped in the browser. Use another prefix. |
 | `state.list[i] = {…}` | New proxy: old references and loops go stale, and the row gets a new DOM node. Use `Object.assign(state.list[i], patch)`. |
 | Changing a key's type (`[]` → `null` → `[]`) | Loops over the old value stop updating (warned). Keep the type, or iterate the parent / use `getGenerator(key)`. |
@@ -376,9 +382,50 @@ with the class). Needs Chrome/Edge 118, Safari 17.4 or Firefox 146.
   `skruv-ssr-dev app.ts app.min.js` rebuilds and reloads on change, and
   `skruv-ssg https://example.com/ app.min.js index.html` writes one page. All
   need `esbuild-wasm`.
-- The app must `await hydrationPromise` before `render(dom)` and
-  `export default` that function (`examples/ssr/index.js` and its
-  `README.md`).
+- The app must `await hydrationPromise` before `render(dom)`,
+  `export default` that function, and **put its own script in the page**.
+  The server sends only what the tree renders: without a `script` the page
+  arrives complete but never becomes interactive, with no error. The SSR
+  commands set `globalThis.skruvSSRScript` to the bundle's source; inline it
+  as the last child of `body`:
+
+  ```js
+  import { elementFactory, render } from 'skruv'
+  import { createState } from 'skruv/utils/state.js'
+  import { syncify, hydrationPromise } from 'skruv/utils/syncify.js'
+
+  const { html, head, title, body, main, h1, button, script } = elementFactory
+  export const state = createState({ count: 0 })
+
+  const counter = async function* () {
+    for await (const s of state) {
+      yield button({ onclick: () => state.count++ }, `Clicked ${s.count} times`)
+    }
+  }
+
+  const tree = html(
+    head(title('Counter')),
+    body(
+      main(h1('Counter'), counter),
+      // Set on the server only. In the browser the child is false, so the
+      // first render removes the script element (it has already run)
+      !!globalThis.skruvSSRScript && script({ type: 'module' }, globalThis.skruvSSRScript),
+    ),
+  )
+
+  const dom = syncify(tree)
+  const doRender = async () => {
+    await hydrationPromise   // the server sends the finished page; the browser takes over its nodes
+    render(dom)
+  }
+  doRender()
+  export default doRender
+  ```
+
+  To load the bundle as a file instead, render
+  `script({ type: 'module', src: '/app.min.js' })` in both places and serve
+  that file from another server (`skruv-ssr` serves only pages).
+  `examples/ssr/` and its `README.md` show a bigger app.
 - Each render runs in a fresh `node:vm` context. An error is a 500; renders
   time out after 10 s (`--render-timeout=30s`, `0` = off). Do not `fetch` the
   SSR server from its own render.
@@ -528,6 +575,8 @@ installed; add `--no-sandbox` only where Chromium cannot start without it
 - [ ] Every async component sits under a `skruvOnError` or handles its own
       errors; components are defined at module level.
 - [ ] Long-running components use their `AbortSignal`.
+- [ ] With SSR: the rendered page contains the app's `<script>`
+      (`skruvSSRScript`), and clicking works after it loads.
 
 ## Reference
 

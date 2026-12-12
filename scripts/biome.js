@@ -84,6 +84,8 @@ for (const path of walk(root)) {
     projectKey,
     path,
     features: ["format", "lint", "assist"],
+    // Skip files inside ignored folders too, as the biome CLI does
+    ignoreKind: "ancestors",
   })
   const supports = (/** @type {"format" | "lint" | "assist"} */ feature) =>
     featuresSupported[feature] === "supported"

@@ -177,7 +177,11 @@ argument is a plain object it holds the attributes; everything else is a child.
 - **Event handlers** (`onclick`, …) are compared by function identity: the same
   function keeps its listener, a new function replaces it, and a removed key
   removes it. A handler written inline is a new function on every render. Any
-  `on<name>` listens for `<name>`, so custom events work too.
+  `on<name>` listens for `<name>`, so custom events work too. Because every
+  key starting with `on` is a listener, a string, number or `true` under
+  such a key (`only: "yes"`, `one: 1`) throws a `TypeError` naming the key,
+  in the browser and on the server. Rename such attributes (`data-only`).
+  `null`, `undefined` and `false` remove the listener.
 - **Boolean attributes** (`disabled`, `checked`, `open`, …): `true` adds the
   attribute and `false` removes it. Any other value also adds it, because in
   HTML a boolean attribute is on whenever it is present, even as
@@ -582,6 +586,15 @@ Set `jsxImportSource` in `tsconfig.json`:
   `export default` a function that does so. See
   [examples/ssr/index.js](./examples/ssr/index.js) and the
   [SSR walkthrough](./examples/ssr/README.md).
+- **The page needs the app's script, and only the tree puts it there.** The
+  servers set `globalThis.skruvSSRScript` to the bundle's source. Render it
+  as the last child of `body`:
+  `!!globalThis.skruvSSRScript && script({ type: "module" }, globalThis.skruvSSRScript)`.
+  In the browser that child is `false`, so the first render removes the
+  script element, which has already run. Without it the server sends a
+  complete page that never becomes interactive, with no error. To load the
+  bundle as a file instead, render `script({ type: "module", src: "/app.min.js" })`
+  and serve the file from another server.
 - Each render runs in a new `node:vm` context: the app, skruv and the document
   are fresh for every request, nothing is shared between concurrent requests,
   and the context is garbage collected afterwards (timers it left are
@@ -722,6 +735,15 @@ declare module "skruv/utilityTypes" {
   }
 }
 ```
+
+- Free-text attributes accept strings and numbers (`height: 10`,
+  `rows: 3`), as skruv writes every value as text. Attributes with a fixed
+  set of values (`dir`, `autocapitalize`, …) accept only those values.
+- The globals skruv sets, `isSkruvSSR` and `skruvSSRScript`, are declared
+  (as `boolean | undefined` and `string | undefined`), so
+  `globalThis.isSkruvSSR` type-checks without a declaration of your own.
+- In strict mode, type empty arrays given to `createState`, or they are
+  `never[]`: `createState({ todos: /** @type {Todo[]} */ ([]) })`.
 
 ## liten (`skruv/liten`)
 

@@ -206,6 +206,24 @@ isolated("boolean-attributes", () => {
     )
   })
 
+  test("an on* key with a text, number or true value throws a clear error", () => {
+    for (const attrs of [{ only: "yes" }, { one: 1 }, { onclick: true }]) {
+      assert.throws(
+        () => render(html(body(div(/** @type {any} */ (attrs))))),
+        {
+          name: "TypeError",
+          message: /keys starting with "on" are event listeners/,
+        },
+        JSON.stringify(attrs),
+      )
+    }
+    // Functions, listener objects and values that remove the listener still work
+    const listener = { handleEvent: () => {} }
+    for (const value of [() => {}, listener, null, undefined, false]) {
+      render(html(body(div(/** @type {any} */ ({ onclick: value })))))
+    }
+  })
+
   test('attributes where "false" is a value keep it', () => {
     render(
       html(
