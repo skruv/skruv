@@ -1,8 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-12)
+
+Migration checklist: [Upgrading from 0.9.1](./UPGRADING.md#upgrading-from-091).
+Check every `skruvText` before upgrading: its text is no longer escaped, so
+text from users in one is now an HTML injection (see Fixed).
 
 ### Added
+
+- An agent skill in `skills/skruv/SKILL.md`, published with the package. It
+  teaches coding agents how to build, test and server-render skruv apps for
+  this version. `tests/skill.test.js` runs its examples, so they stay
+  correct. See README "AI coding agents".
 
 - `skruvOnError: (error) => content`: the nearest element around a failed
   async component (a generator that throws, a promise that rejects) with
@@ -77,6 +86,11 @@
   arrays are now compared by identity, like functions; strings and numbers
   are still compared as text. Mutating the same object and rendering again
   does not set the prop again: pass a new object.
+- Rendering something that is not a vnode or text (usually an async
+  component, promise or function given to `render` without `syncify`)
+  throws `TypeError: cannot render … in <parent>: syncify the tree first`.
+  It failed with an unrelated error such as "Cannot read properties of
+  undefined".
 
 ## 0.9.1 (2026-12-01)
 
