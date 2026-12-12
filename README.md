@@ -693,6 +693,26 @@ A separate, smaller (about 0.5 kB) renderer with its own API and no async
 components or SSR. See [liten/README.md](./liten/README.md). It was previously
 published as `@skruv/liten`, which is now deprecated.
 
+## AI coding agents
+
+skruv ships an [Agent Skill](https://agentskills.io) for coding agents in
+[`skills/skruv/SKILL.md`](./skills/skruv/SKILL.md): the app pattern, testing
+with minidom, server-side rendering, and the mistakes an agent is likely to
+make. It is plain Markdown, so you can read it too. Each skruv release ships
+the skill written for that release.
+
+To make it available to your agent, sync it from your installed packages with
+the [`skills`](https://www.npmjs.com/package/skills) command, which finds the
+agents you use and installs the skill where each one looks for it:
+
+```sh
+npm install -D skills
+npx skills sync -y
+```
+
+Or point your agent at `node_modules/skruv/skills/skruv` yourself, for
+example by linking it into the folder your agent reads skills from.
+
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md). `npm run pre-release` builds, tests,
