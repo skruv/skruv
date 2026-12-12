@@ -191,6 +191,33 @@ describe("minidom: serializing", () => {
       )
     })
   }
+
+  test("script and style text cannot close its element, in any case", () => {
+    const { head, script, style } = elementFactory
+    const data = JSON.stringify({
+      text: "</SCRIPT><img src=x onerror=alert(1)></Script ></script/></script>",
+    })
+    const css = "a{} </STYLE><img src=x onerror=alert(2)></Style ></style>"
+    const { output } = serialize(
+      html(
+        head(script({ type: "application/json" }, data), style(css)),
+        body(),
+      ),
+    )
+    const scriptText = output.slice(
+      output.indexOf('json">') + 6,
+      output.lastIndexOf("</script>"),
+    )
+    const styleText = output.slice(
+      output.indexOf("<style>") + 7,
+      output.lastIndexOf("</style>"),
+    )
+    assert.doesNotMatch(scriptText, /<\/script/i)
+    assert.doesNotMatch(styleText, /<\/style/i)
+    // The escape keeps the data: `<\/` parses back to `</` in JSON
+    assert.deepEqual(JSON.parse(scriptText), JSON.parse(data))
+    assert.equal(styleText, css.replace(/<\/(style)/gi, "<\\/$1"))
+  })
 })
 
 describe("minidom: errors and small accessors", () => {

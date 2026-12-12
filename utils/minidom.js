@@ -863,10 +863,13 @@ export const toHTML = (vDom, context, headers) => {
       return `<?xml version="1.0" encoding="UTF-8"?>${toHTML(vDom, "root", headers)}`
     }
   }
+  // The parser ends a script or style at `</script` / `</style` in any case
+  // and followed by anything (`>`, a space, `/`), so match the prefix
+  // case-insensitively. `<\/` reads the same in JS strings, JSON and CSS.
   if (vDom.nodeName.toLowerCase() === "#text" && context === "script") {
-    return vDom.data.replace(/<\/script>/g, "<\\/script>")
+    return vDom.data.replace(/<\/(script)/gi, "<\\/$1")
   } else if (vDom.nodeName.toLowerCase() === "#text" && context === "style") {
-    return vDom.data.replace(/<\/style>/g, "<\\/style>")
+    return vDom.data.replace(/<\/(style)/gi, "<\\/$1")
   } else if (
     vDom.nodeName.toLowerCase() === "#text" &&
     (context === "skruvtext" || context === "" || context === "skruvcomment")
