@@ -218,6 +218,24 @@ describe("minidom: serializing", () => {
     assert.deepEqual(JSON.parse(scriptText), JSON.parse(data))
     assert.equal(styleText, css.replace(/<\/(style)/gi, "<\\/$1"))
   })
+
+  test("<!-- in script text cannot keep the script open", () => {
+    const { head, script, p } = elementFactory
+    // `<!--<script>` makes the parser skip the next `</script>`, so the
+    // rest of the page would become script text
+    const data = JSON.stringify({ text: "<!--<script>", other: "a <!-- b" })
+    const { output } = serialize(
+      html(head(script({ type: "application/json" }, data)), body(p("end"))),
+    )
+    const scriptText = output.slice(
+      output.indexOf('json">') + 6,
+      output.indexOf("</script>"),
+    )
+    assert.doesNotMatch(scriptText, /<!--/)
+    // `\u003C` parses back to `<` in JSON (and in JS strings)
+    assert.deepEqual(JSON.parse(scriptText), JSON.parse(data))
+    assert.match(output, /<\/script><\/head><body><p>end<\/p>/)
+  })
 })
 
 describe("minidom: errors and small accessors", () => {

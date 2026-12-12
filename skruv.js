@@ -109,6 +109,27 @@ const falseValueAttributes = new Set(
  */
 const liveProperties = new Set(["checked", "selected", "value", "muted"])
 /**
+ * Whether live property `key` of `el` already shows `value`. A number is
+ * compared as a number: while the user types into a field bound to a number
+ * (`valueAsNumber`), the text ("1.0", "1.50") can differ from the number's
+ * text, and writing the number back would remove what they typed. An empty
+ * field (or a number input holding a partial number) is NaN.
+ * @param {Element} el
+ * @param {string} key
+ * @param {unknown} value
+ */
+const liveMatches = (el, key, value) => {
+  const live = Reflect.get(el, key)
+  if (key !== "value") {
+    return `${live}` === `${!!value}`
+  }
+  if (typeof value === "number") {
+    const n = live === "" ? Number.NaN : Number(live)
+    return n === value || (Number.isNaN(n) && Number.isNaN(value))
+  }
+  return `${live}` === `${value}`
+}
+/**
  * Whether `false` is written as the text "false" for attribute `key`.
  * @param {string} key
  */
@@ -468,7 +489,7 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
           value != null &&
           liveProperties.has(key) &&
           key in el &&
-          `${Reflect.get(el, key)}` !== `${key === "value" ? value : !!value}`
+          !liveMatches(el, key, value)
         ) {
           Reflect.set(el, key, value)
         }
@@ -516,11 +537,14 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
         continue
       }
       if (
-        liveProperties.has(key) ||
-        el.nodeName.includes("-") // Support complex data passing for custom elements
+        el.nodeName.includes("-") || // Support complex data passing for custom elements
+        (liveProperties.has(key) &&
+          !(value != null && key in el && liveMatches(el, key, value)))
       ) {
         // These attributes only hold the default; the live state is the property
         // (defaultChecked/checked, …). Custom elements get every value as a property.
+        // A property that already shows the value is left alone (a number
+        // field holding "1.50" for 1.5 keeps the text)
         Reflect.set(el, key, value)
       }
       // null, undefined and false render nothing, as they do for children,

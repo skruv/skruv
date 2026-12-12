@@ -151,6 +151,35 @@ isolated("boolean-attributes", () => {
     assert.strictEqual(writes, 0)
   })
 
+  test("a number value is compared with the field by number, so typing is kept", () => {
+    const tree = (/** @type {number} */ value) =>
+      html(body(input({ type: "number", value })))
+    render(tree(1))
+    const tx = mini(document.documentElement).childNodes[0].childNodes[0]
+    // The user types on; the app stores valueAsNumber, which loses the text
+    tx.value = "1.0"
+    render(tree(1))
+    assert.strictEqual(tx.value, "1.0")
+    tx.value = "1.50"
+    render(tree(1.5)) // a changed value that the field already shows
+    assert.strictEqual(tx.value, "1.50")
+    // An empty or partial number field is NaN, as valueAsNumber gives
+    tx.value = ""
+    render(tree(Number.NaN))
+    assert.strictEqual(tx.value, "")
+    render(tree(Number.NaN))
+    assert.strictEqual(tx.value, "")
+    // Empty is not 0: the tree still wins over a different number
+    render(tree(0))
+    assert.strictEqual(`${tx.value}`, "0")
+    tx.value = ""
+    render(tree(0))
+    assert.strictEqual(`${tx.value}`, "0")
+    tx.value = "7"
+    render(tree(0))
+    assert.strictEqual(`${tx.value}`, "0")
+  })
+
   test("value: undefined or null leaves what the user typed", () => {
     for (const value of [undefined, null]) {
       // A new element each time: a change from undefined to null is a change

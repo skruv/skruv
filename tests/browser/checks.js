@@ -236,6 +236,43 @@ test("a nested state change re-renders a keyed item in place, keeping focus", as
 })
 
 // ---------------------------------------------------------------------------
+// Controlled inputs
+// ---------------------------------------------------------------------------
+
+test("a number input bound to valueAsNumber keeps what the user types", () => {
+  const { el, wrapper } = mount("div")
+  let n = 0
+  const draw = () =>
+    render(
+      div(
+        input({
+          type: "number",
+          value: n,
+          oninput: (/** @type {Event} */ e) => {
+            n = /** @type {HTMLInputElement} */ (e.currentTarget).valueAsNumber
+            draw()
+          },
+        }),
+      ),
+      el,
+      wrapper,
+    )
+  draw()
+  const field = /** @type {HTMLInputElement} */ (wrapper.querySelector("input"))
+  const seen = []
+  for (const typed of ["1", "1.0", "1.05", "1.050", ""]) {
+    field.value = typed
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+    seen.push(field.value)
+  }
+  wrapper.remove()
+  assert(
+    seen.join() === "1,1.0,1.05,1.050,",
+    `the field was rewritten while typing: ${JSON.stringify(seen)}`,
+  )
+})
+
+// ---------------------------------------------------------------------------
 // Teardown
 // ---------------------------------------------------------------------------
 

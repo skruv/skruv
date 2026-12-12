@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.2 (2026-12-12)
+
+### Fixed
+
+- A number input bound to a number (`value: n` with
+  `oninput: (e) => { n = e.currentTarget.valueAsNumber }`) could not be
+  typed into: since 0.10.1 every render wrote the number back, so typing
+  `1.05` gave `15`. A number `value` is now compared with the field by
+  number (`"1.0"` shows `1`; an empty or partial field is `NaN`), and the
+  field is left alone when it already shows the value.
+- SSR: `<!--` followed by `<script` in a `script`'s text kept the element
+  open, so the rest of the page became script text. One string from a user
+  in an inline JSON `script` broke the page (no script ran). `<!--` in
+  script text is now written as `<!--`, which reads the same in JSON
+  and JS strings.
+
 ## 0.10.1 (2026-12-12)
 
 ### Fixed
