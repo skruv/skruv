@@ -111,6 +111,72 @@ isolated("boolean-attributes", () => {
     assert.strictEqual(vid.muted, false)
   })
 
+  test("an unchanged value, checked or muted resets what the user changed", () => {
+    const tree = () =>
+      html(
+        body(
+          input({ type: "text", value: "" }),
+          input({ type: "checkbox", checked: false }),
+          video({ muted: true }),
+        ),
+      )
+    render(tree())
+    const [tx, cb, vid] = mini(document.documentElement).childNodes[0]
+      .childNodes
+    // The user types, ticks and unmutes; the next render passes the same values
+    tx.value = "typed"
+    cb.checked = true
+    vid.muted = false
+    render(tree())
+    assert.strictEqual(tx.value, "")
+    assert.strictEqual(cb.checked, false)
+    assert.strictEqual(vid.muted, true)
+  })
+
+  test("a live property that already matches is not written again", () => {
+    render(html(body(input({ type: "text", value: 0 }))))
+    const tx = mini(document.documentElement).childNodes[0].childNodes[0]
+    let writes = 0
+    let current = tx.value
+    Object.defineProperty(tx, "value", {
+      configurable: true,
+      get: () => current,
+      set: (v) => {
+        writes++
+        current = v
+      },
+    })
+    current = "0" // a browser reads a number value back as text
+    render(html(body(input({ type: "text", value: 0 }))))
+    assert.strictEqual(writes, 0)
+  })
+
+  test("value: undefined or null leaves what the user typed", () => {
+    for (const value of [undefined, null]) {
+      // A new element each time: a change from undefined to null is a change
+      render(html(body(div(), input({ type: "text", value }))))
+      render(html(body(input({ type: "text", value }))))
+      const tx = mini(document.documentElement).childNodes[0].childNodes[0]
+      tx.value = "typed"
+      render(html(body(input({ type: "text", value }))))
+      assert.strictEqual(tx.value, "typed", String(value))
+    }
+  })
+
+  test("an invalid attribute name throws, like in a browser", () => {
+    for (const name of ["x onmouseover=alert(1) y", "a/b", "a>b", "", "a\tb"]) {
+      assert.throws(
+        () => render(html(body(div({ [name]: "1" })))),
+        { name: "InvalidCharacterError" },
+        JSON.stringify(name),
+      )
+    }
+    // Names the DOM accepts still work
+    render(
+      html(body(div(/** @type {any} */ ({ "a:b": "1", "1a": "2", é: "3" })))),
+    )
+  })
+
   test('attributes where "false" is a value keep it', () => {
     render(
       html(

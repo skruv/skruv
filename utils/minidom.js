@@ -302,6 +302,15 @@ export class Element {
    * @param {string} value
    */
   setAttribute(name, value) {
+    // Like a browser, reject names that would end the attribute or the tag
+    // when serialized (`x onclick=alert(1) y`): empty, or with ASCII
+    // whitespace, NUL, "/", "=" or ">" (the DOM's valid attribute local name)
+    if (!`${name}` || /[\t\n\f\r \0/=>]/.test(`${name}`)) {
+      throw new DOMException(
+        `Failed to execute 'setAttribute' on 'Element': '${name}' is not a valid attribute name.`,
+        "InvalidCharacterError",
+      )
+    }
     this.attributes[name] = value
   }
 
