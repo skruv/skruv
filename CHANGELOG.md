@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- SSR: text inside `<script>` and `<style>` could end its element when it
+  held a closing tag in another case (`</SCRIPT>`, `</Style >`). Only
+  `</script>` and `</style>` in lowercase were escaped, so user data in an
+  inline JSON `script` could inject HTML and run script (XSS) in pages from
+  `skruv-ssr`, `skruv-ssg` and `renderBundle`. Every `</script` and `</style`
+  is now written as `<\/script` and `<\/style`, whatever its case and
+  whatever follows it; `<\/` reads as `</` in JSON and JS strings, so the
+  data does not change. The browser was not affected. Upgrade if a page
+  puts text from users in a `script` or `style`.
+
+### Documentation
+
+- Known limits, now documented in the README and the skill: a `skruvKey` must
+  be unique in the whole page (rendered in two places, the first loses its
+  node); attribute names on HTML elements must be lowercase (`tabIndex` is
+  silently removed); element names starting with `skruv` are reserved and
+  dropped in the browser.
+
 ## 0.10.0 (2026-12-12)
 
 Migration checklist: [Upgrading from 0.9.1](./UPGRADING.md#upgrading-from-091).

@@ -146,6 +146,10 @@ argument is a plain object it holds the attributes; everything else is a child.
   components. A key starting with `on` is still an event listener
   (`onPick` listens for the event `Pick`), so name callback props without
   it (`pick`).
+- **Names starting with `skruv` are reserved** for the SSR helpers below. In
+  the browser every element whose name starts with `skruv` is dropped, so a
+  custom element such as `skruv-card` renders on the server but is removed
+  when the page takes over. Give your own elements another prefix.
 - **SSR helpers:** `skruvComment` (an HTML comment), `skruvText` (its text
   written as it is, not escaped, e.g. a JSON or HTML fragment; never put
   untrusted text in it) and `skruvHeader({ name, value })` (an HTTP response
@@ -158,6 +162,13 @@ argument is a plain object it holds the attributes; everything else is a child.
 
 ## Attributes
 
+- **Write attribute names in lowercase on HTML elements** (`tabindex`,
+  `readonly`, `maxlength`, `colspan`), as in HTML, not as DOM properties.
+  The browser stores an HTML attribute's name in lowercase, and skruv then
+  removes it as an attribute not in the tree, so `tabIndex: 3` or
+  `readOnly: true` never shows up, with no error. The TypeScript types only
+  accept the lowercase names. SVG and MathML attributes keep their case
+  (`viewBox`, `preserveAspectRatio`): write them as the spec does.
 - **Event handlers** (`onclick`, …) are compared by function identity: the same
   function keeps its listener, a new function replaces it, and a removed key
   removes it. A handler written inline is a new function on every render. Any
@@ -224,6 +235,20 @@ argument is a plain object it holds the attributes; everything else is a child.
 - A `createState` item is a good key: it keeps its identity when the array is
   reordered (`li({ skruvKey: todo }, todo.text)`). The key can also be
   mutated in place.
+- **A key must be unique in the whole page**, not only among its siblings:
+  skruv keeps one node per key. If the same key is rendered in two places
+  (the same todo in an "All" and a "Starred" list), the last place takes the
+  node and the first loses that item, with no error. Key the second place
+  with an object of its own, e.g. one kept per item in a `WeakMap`:
+
+  ```js
+  const starredKeys = new WeakMap()
+  const starredKey = (todo) => {
+    if (!starredKeys.has(todo)) starredKeys.set(todo, {})
+    return starredKeys.get(todo)
+  }
+  li({ skruvKey: starredKey(todo) }, todo.text)
+  ```
 
 ### Skipping unchanged elements
 

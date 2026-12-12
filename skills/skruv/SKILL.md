@@ -349,6 +349,9 @@ with the class). Needs Chrome/Edge 118, Safari 17.4 or Firefox 146.
 | Pitfall | What to do |
 |---|---|
 | Primitive `skruvKey` (`skruvKey: todo.id`) | Throws a `TypeError`. Key by the state item or another object. |
+| One `skruvKey` in two places (the same todo in two lists) | Keys are unique per page: the last place takes the node and the first loses the item, silently. Key the second place with its own object per item (a `WeakMap` from item to `{}`). |
+| camelCase attribute names on HTML elements (`tabIndex`, `readOnly`) | Silently removed. Write them in lowercase (`tabindex`, `readonly`). SVG keeps its case (`viewBox`). |
+| An element named `skruv-…` (`skruv-card`) | Names starting with `skruv` are reserved for the SSR helpers and dropped in the browser. Use another prefix. |
 | `state.list[i] = {…}` | New proxy: old references and loops go stale, and the row gets a new DOM node. Use `Object.assign(state.list[i], patch)`. |
 | Changing a key's type (`[]` → `null` → `[]`) | Loops over the old value stop updating (warned). Keep the type, or iterate the parent / use `getGenerator(key)`. |
 | A state object as a child (`h1(state.todos.getGenerator(0))`) | A plain object as the first child becomes the attributes (`<h1 text="Buy milk">`). Yield vnodes built from it. |
