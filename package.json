@@ -53,6 +53,35 @@
     "./examples/*": "./examples/*"
   },
   "main": "skruv.js",
+  "files": [
+    "skruv.js",
+    "skruv.d.ts",
+    "skruv.min.js",
+    "skruv.min.js.map",
+    "utilityTypes.d.ts",
+    "types/global.d.ts",
+    "utils/**/*.js",
+    "utils/**/*.d.ts",
+    "liten/index.js",
+    "liten/index.d.ts",
+    "liten/index.min.js",
+    "liten/index.min.js.map",
+    "liten/README.md",
+    "liten/icon.svg",
+    "examples/**/*.html",
+    "examples/**/*.js",
+    "examples/**/*.tsx",
+    "examples/**/*.d.ts",
+    "examples/**/*.md",
+    "tests/isolated.js",
+    "tests/render.test.js",
+    "tests/syncify.test.js",
+    "tests/keys.test.js",
+    "skills/skruv/SKILL.md",
+    "icon.svg",
+    "CHANGELOG.md",
+    "UPGRADING.md"
+  ],
   "bin": {
     "skruv-bundle": "./utils/bundle.js",
     "skruv-bundle-react": "./utils/bundle-react.js",
@@ -80,10 +109,10 @@
     "typecheck": "npm run type-cleanup && node --disable-warning=ExperimentalWarning scripts/tsc.js"
   },
   "devDependencies": {
-    "@biomejs/wasm-nodejs": "^2.6.9",
-    "@types/node": "^26.6.11",
+    "@biomejs/wasm-nodejs": "2.6.11",
+    "@types/node": "26.6.11",
     "@typescript/typescript-wasip1-wasm": "7.1.0-dev.20261129.1",
-    "esbuild-wasm": "^0.28.2"
+    "esbuild-wasm": "0.28.2"
   },
   "peerDependencies": {
     "esbuild-wasm": "^0.28.2"

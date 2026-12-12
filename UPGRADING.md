@@ -3,6 +3,18 @@
 What to change when moving to a new version of skruv, newest first. For every
 change, see [CHANGELOG.md](./CHANGELOG.md).
 
+## Upgrading from 0.10.2
+
+- **An attribute starting with `on` must hold a function** (or `null`,
+  `undefined`, `false`). A string, number or `true` there (`only: "yes"`)
+  now throws a `TypeError`, on the server too. Such pages already threw in
+  the browser, so working apps only see it if they render such a key on
+  the server alone. Rename the attribute (`data-only`).
+- If your app declared `isSkruvSSR` or `skruvSSRScript` itself, remove the
+  declaration, or match skruv's (`boolean | undefined`,
+  `string | undefined`): TypeScript rejects two different types for the
+  same global.
+
 ## Upgrading from 0.9.1
 
 [CHANGELOG.md](./CHANGELOG.md) lists every change in 0.10.0. The ones that

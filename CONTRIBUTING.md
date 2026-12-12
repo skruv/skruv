@@ -38,8 +38,13 @@ small shims in `scripts/` fill the gap:
   `lint` and `lint-fix` use, and it reports unformatted files without a diff.
 - `scripts/tsc.js` runs `tsc.wasm` from `@typescript/typescript-wasip1-wasm`
   under `node:wasi`. That package is experimental and only published as
-  nightlies, so it is pinned to an exact version; bump it deliberately and check
-  that `pre-release` still leaves the tree unchanged.
+  nightlies.
+
+Both shims use internal APIs that change in patch releases (Biome 2.6.11
+made `ignoreKind` required in `fileFeatures`), so every devDependency is
+pinned to an exact version, and an install without the lockfile gets the
+same tools as CI. Bump them deliberately and check that `pre-release` still
+leaves the tree unchanged.
 
 The shims are meant to be temporary. Now and then (for example when bumping
 these packages, or before a release) check whether upstream has caught up, and

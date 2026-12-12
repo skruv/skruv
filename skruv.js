@@ -520,6 +520,15 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
       }
       if (key[0] === "o" && key[1] === "n") {
         const evt = key.slice(2)
+        // Any on* key is a listener (a function, or an object with
+        // handleEvent), so a text value (`only: "yes"`) would be dropped on
+        // the server and make addEventListener throw an opaque error in the
+        // browser. Say why instead, in both places.
+        if (value && typeof value !== "function" && typeof value !== "object") {
+          throw new TypeError(
+            `${key} needs a function, got ${typeof value}: keys starting with "on" are event listeners`,
+          )
+        }
         // Rebind on any change: remove the old listener, add the new one
         if (oldAttributes[key] !== value) {
           const oldVal = oldAttributes[key]

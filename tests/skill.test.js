@@ -7,6 +7,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { after, before, describe, test } from "node:test"
 import { promisify } from "node:util"
+import { compileBundle, renderBundle } from "../utils/renderBundle.js"
 import { makeProject, root } from "./server.js"
 
 const run = promisify(execFile)
@@ -127,5 +128,30 @@ console.log(toHTML(getDocumentElement(), "", {}))
       await page({ FAIL: "1" }),
       /<p role="alert">Could not load: HTTP 500<\/p>/,
     )
+  })
+
+  test("the SSR example inlines its own script in the page", async () => {
+    const dir = join(project.dir, "ssr")
+    await mkdir(dir)
+    await writeFile(
+      join(dir, "app.js"),
+      codeBlock("- The app must `await hydrationPromise`", "js"),
+    )
+    await run(
+      process.execPath,
+      [join(root, "utils/bundle.js"), "app.js", "app.min.js"],
+      { cwd: dir },
+    )
+    const source = await readFile(join(dir, "app.min.js"), "utf8")
+    const { body, status } = await renderBundle(
+      await compileBundle(source),
+      "http://localhost/",
+    )
+    assert.equal(status, 200)
+    assert.match(body, /<button>Clicked 0 times<\/button>/)
+    // The page carries the bundle, so the browser can take it over
+    const inline = body.match(/<script type="module">([\s\S]*)<\/script>/)
+    assert.ok(inline, "the page has an inline module script")
+    assert.ok(inline[1].includes("Clicked"), "the script is the app bundle")
   })
 })
