@@ -21,6 +21,10 @@
   the bundle size report. CI runs it and fails if any file changed afterwards, so
   commit the regenerated `*.d.ts`, `*.min.js`, `*.map` and `examples/ssr/index.html`
   with your change.
+- The agent skill in `skills/skruv/SKILL.md` is part of the package: update it
+  with any change to the public API or documented behaviour.
+  `tests/skill.test.js` runs its code examples as written. See
+  [AGENTS.md](./AGENTS.md).
 - Keep the core small: `pre-release` prints the size of `skruv.min.js`
   (raw, gzip and brotli). Mention the before/after size when changing `skruv.js`.
 

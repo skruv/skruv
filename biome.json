@@ -10,7 +10,8 @@
       "!utils/jsx-runtime.js",
       "!utils/jsx-react-runtime.js",
       "!**/*.d.ts",
-      "!**/*.html"
+      "!**/*.html",
+      "!**/SKILL.md"
     ]
   },
   "formatter": {

@@ -22,8 +22,8 @@ surprises you, read it there.
 
 ## Setup (no build)
 
-1. `package.json`: `"type": "module"`, scripts `"start": "node server.js"`,
-   `"test": "node --test test/"`. Needs Node ≥ 26. Install with
+1. `package.json`: `"type": "module"`, script `"test": "node --test test/"`.
+   Needs Node ≥ 26. Install with
    `npm install --save-exact skruv@latest`; for bundling and SSR also
    `npm install --save-dev esbuild-wasm`. Run the CLIs with
    `npx skruv-bundle …` (`skruv-ssr`, `skruv-ssg`, `skruv-ssr-dev`).
@@ -39,37 +39,11 @@ surprises you, read it there.
    <script type="module" src="/app.js"></script>
    ```
 
-3. `server.js`: a static file server for development (pages need http, not
-   `file://`). Browsers refuse module scripts not served as
-   `text/javascript`, and `node --test` cannot catch that, so set content
-   types. It listens on `127.0.0.1` only and refuses dot-files (`.env`,
-   `.git/`), because it would otherwise serve every file in the project:
-
-   ```js
-   import { createServer } from 'node:http'
-   import { readFile } from 'node:fs/promises'
-   import { extname, join, normalize } from 'node:path'
-
-   const root = process.cwd()
-   const port = process.env.PORT ?? 8000
-   const types = {
-     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-     '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
-   }
-   createServer(async (req, res) => {
-     try {
-       // Inside the try: a malformed URL (e.g. /%E0%A4%A) must not crash the server
-       const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname))
-       if (path.split('/').some(part => part.startsWith('.'))) throw new Error('dot-file')
-       const file = join(root, path.endsWith('/') ? `${path}index.html` : path)
-       const body = await readFile(file)
-       res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(body)
-     } catch (e) {
-       const bad = e instanceof URIError || e instanceof TypeError
-       res.writeHead(bad ? 400 : 404, { 'content-type': 'text/plain' }).end(bad ? 'Bad request' : 'Not found')
-     }
-   }).listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}/`))
-   ```
+3. Serve the project folder with any static file server, over http (not
+   `file://`), so the import map's `/node_modules/skruv/…` paths resolve and
+   `.js` files are sent as JavaScript: e.g. `npx serve` or
+   `python3 -m http.server --bind 127.0.0.1`. Browsers refuse module scripts
+   sent with another content type, and `node --test` cannot catch that.
 
    In Node the same specifiers resolve through the package's `exports`, so
    `app.js` runs unchanged in tests and SSR. Always write the `.js`
@@ -288,7 +262,7 @@ const tree = html(body(main(
   stays blank until the data arrives and the loader never shows. For a
   browser-only app, call `render(dom)` at once instead; keep the await for
   SSR, where the server should send the loaded page.
-- Where `/api/` lives: in development, `server.js` above serves
+- Where `/api/` lives: in development, your static server serves
   `api/todos.json` as a file. With SSR, run the API as its own server and
   route `/api/` to it in the reverse proxy in front of `skruv-ssr`, so the
   browser's same-origin request reaches it too. The server-side address
@@ -498,7 +472,7 @@ test('add, then toggle patches the same node', async () => {
 ### Checking in a real browser
 
 For what minidom cannot show (real events, focus, CSS, browser APIs), serve
-the app with `server.js` and run a check page in headless Chromium. The page
+the app with your static server and run a check page in headless Chromium. The page
 reuses the import map and logs results:
 
 ```html
@@ -524,7 +498,8 @@ try {
 ```
 
 ```sh
-PORT=8000 node server.js &
+python3 -m http.server 8000 --bind 127.0.0.1 &   # one process, so kill %1 stops it
+until curl -s -o /dev/null http://localhost:8000/; do sleep 0.2; done
 chromium --headless=new --disable-gpu --enable-logging=stderr --v=0 \
   --virtual-time-budget=5000 --dump-dom http://localhost:8000/check.html 2>&1 \
   | grep -o 'CHECK.*' | sed 's/", source:.*//'
