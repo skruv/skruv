@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1 (2026-12-12)
 
 ### Fixed
 
@@ -13,6 +13,23 @@
   whatever follows it; `<\/` reads as `</` in JSON and JS strings, so the
   data does not change. The browser was not affected. Upgrade if a page
   puts text from users in a `script` or `style`.
+- SSR: attribute names were written as given, so a name such as
+  `x onmouseover=alert(1) y` (from an attributes object with keys from
+  users) added attributes in server-rendered pages, while a browser throws on
+  it. minidom's `setAttribute` now throws an `InvalidCharacterError` for a
+  name that is empty or has ASCII whitespace, NUL, `/`, `=` or `>`, as
+  browsers do, so such a render fails on the server too.
+
+### Changed
+
+- `value`, `checked`, `selected` and `muted` reset what the user changed on
+  every render, not only when the given value changed. Before, if the user
+  typed into `input({ value: "" })` and the next render passed `""` again,
+  the typed text stayed, so clearing an input after submit did not work.
+  The property is written only when it differs, and `null`/`undefined`
+  still leave it alone. An app that passes a fixed `value` and relies on the
+  user's text surviving a re-render must keep that text in state
+  (`oninput`) or leave the key out.
 
 ### Documentation
 

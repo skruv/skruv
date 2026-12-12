@@ -162,6 +162,11 @@ argument is a plain object it holds the attributes; everything else is a child.
 
 ## Attributes
 
+- **Attribute names** follow the DOM's rule: a name that is empty or has
+  whitespace, `/`, `=` or `>` throws an `InvalidCharacterError`, in the
+  browser and on the server (minidom), so the server never writes a name
+  that would end the attribute or the tag. Do not use keys from untrusted
+  data as attribute names.
 - **Write attribute names in lowercase on HTML elements** (`tabindex`,
   `readonly`, `maxlength`, `colspan`), as in HTML, not as DOM properties.
   The browser stores an HTML attribute's name in lowercase, and skruv then
@@ -183,8 +188,14 @@ argument is a plain object it holds the attributes; everything else is a child.
   `draggable`, `spellcheck`, `writingsuggestions`, `preserveAlpha`) get
   `false` as the text `"false"` instead.
 - **`checked`, `selected`, `value`, `muted`** are also set as DOM properties,
-  because the attribute only holds the initial value. Leaving the key out keeps
-  what the user changed. `value: undefined` after a value sets the text
+  because the attribute only holds the initial value. The tree wins over what
+  the user changed: every render puts the property back to the given value,
+  even when the value did not change since the last render, so `value: ""`
+  clears an input after submit. The property is only written when it
+  differs, so an input kept in sync with `oninput` keeps its caret. Keep
+  what the user types in state (`oninput`) if the element can re-render while
+  they type, or leave the key out (or pass `undefined`) to let the user's
+  change stay. `value: undefined` after a value sets the text
   `"undefined"` (on a first render it sets nothing, as `undefined` equals the
   missing previous value); use `""` to clear a value.
 - **skruv attributes:**

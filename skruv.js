@@ -103,6 +103,12 @@ const falseValueAttributes = new Set(
   ),
 )
 /**
+ * Attributes that only hold a control's initial state: the live state is the
+ * DOM property, so they are also set as properties, and an unchanged value
+ * still resets a property the user changed.
+ */
+const liveProperties = new Set(["checked", "selected", "value", "muted"])
+/**
  * Whether `false` is written as the text "false" for attribute `key`.
  * @param {string} key
  */
@@ -452,6 +458,20 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
         ? `${old}` === `${value}`
         : old === value
       if (same) {
+        // The user can change a control's live state (type, tick, pick)
+        // without a render. The tree wins: an unchanged value still resets
+        // it, so `value: ""` clears an input after submit even when the last
+        // render also had "". Only a property that differs is written, so a
+        // value kept in sync (oninput) does not move the caret. null and
+        // undefined are skipped, as they set nothing on a first render
+        if (
+          value != null &&
+          liveProperties.has(key) &&
+          key in el &&
+          `${Reflect.get(el, key)}` !== `${key === "value" ? value : !!value}`
+        ) {
+          Reflect.set(el, key, value)
+        }
         continue
       }
       if (key === "skruvAfterCreate") {
@@ -496,10 +516,7 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
         continue
       }
       if (
-        key === "checked" ||
-        key === "selected" ||
-        key === "value" ||
-        key === "muted" ||
+        liveProperties.has(key) ||
         el.nodeName.includes("-") // Support complex data passing for custom elements
       ) {
         // These attributes only hold the default; the live state is the property

@@ -79,6 +79,9 @@ surprises you, read it there.
     (`draggable`, `spellcheck`, `contenteditable`, …), which get `"false"`.
   - Boolean attributes (`checked`, `disabled`, `open`, …) take real
     booleans; any string, even `'false'`, turns them on.
+  - `value`, `checked`, `selected`, `muted` are controlled: every render
+    puts the DOM property back to the given value (`value: ''` clears an
+    input), so keep typed text in state with `oninput`, or leave the key out.
   - Custom elements (a dash in the name) also get every non-`on*` value as a
     property (objects and arrays work); functions are passed as callback
     props. Do not name a callback prop `on…`: that is an event listener.
