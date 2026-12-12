@@ -875,8 +875,14 @@ export const toHTML = (vDom, context, headers) => {
   // The parser ends a script or style at `</script` / `</style` in any case
   // and followed by anything (`>`, a space, `/`), so match the prefix
   // case-insensitively. `<\/` reads the same in JS strings, JSON and CSS.
+  // In a script, `<!--` followed by `<script` also stops the next
+  // `</script>` from closing it, so the rest of the page becomes script
+  // text: write it as `\u003C!--`, which reads the same in JSON and JS
+  // strings (outside a string, `<!--` is not valid module code anyway)
   if (vDom.nodeName.toLowerCase() === "#text" && context === "script") {
-    return vDom.data.replace(/<\/(script)/gi, "<\\/$1")
+    return vDom.data
+      .replace(/<\/(script)/gi, "<\\/$1")
+      .replaceAll("<!--", "\\u003C!--")
   } else if (vDom.nodeName.toLowerCase() === "#text" && context === "style") {
     return vDom.data.replace(/<\/(style)/gi, "<\\/$1")
   } else if (
