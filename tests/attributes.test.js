@@ -426,3 +426,42 @@ isolated("attributes-other-realms", () => {
     assert.deepStrictEqual(image.getAttributeNames(), ["viewBox"])
   })
 })
+
+isolated("attributes from several objects", () => {
+  const { div, p } = elementFactory
+
+  test("plain objects at the start of the children are merged, later ones winning", () => {
+    render(
+      div(
+        { id: "a", class: "one", title: "kept" },
+        // @ts-expect-error: the types allow later attributes only from an async child
+        { class: "two", lang: "en" },
+        p("text"),
+      ),
+      document.documentElement,
+    )
+    const el = mini(document.documentElement)
+    assert.strictEqual(el.getAttribute("id"), "a")
+    assert.strictEqual(el.getAttribute("class"), "two")
+    assert.strictEqual(el.getAttribute("title"), "kept")
+    assert.strictEqual(el.getAttribute("lang"), "en")
+    assert.strictEqual(el.textContent, "text")
+    // A later render without the second object drops what only it set
+    render(div({ id: "a", class: "one" }, p("text")), document.documentElement)
+    assert.strictEqual(el.getAttribute("class"), "one")
+    assert.strictEqual(el.getAttribute("lang"), null)
+    assert.strictEqual(el.getAttribute("title"), null)
+  })
+
+  test("a plain object after content is still not renderable", () => {
+    assert.throws(
+      () =>
+        render(
+          // @ts-expect-error: attributes come before content
+          div({ id: "a" }, p("text"), { class: "late" }),
+          document.documentElement,
+        ),
+      /cannot render \[object Object\] in div/,
+    )
+  })
+})

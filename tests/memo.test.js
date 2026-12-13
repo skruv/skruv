@@ -366,4 +366,120 @@ isolated("memo", () => {
     assert.notStrictEqual(row(todo, true), first)
     assert.strictEqual(builds, 2)
   })
+
+  test("follow can give the row's own element attributes: they are merged after its static ones", async () => {
+    const state = createState({
+      todos: [
+        { text: "a", done: false },
+        { text: "b", done: false },
+      ],
+    })
+    const row = memo(
+      /** @param {import("../utils/stateTypes.js").State<{ text: string, done: boolean }>} todo */
+      (todo) =>
+        li(
+          { skruvKey: todo, class: "row" },
+          follow(todo, (t) => [
+            { class: t.done ? "row done" : "row", title: t.text },
+            span(t.text),
+          ]),
+        ),
+      { follows: true },
+    )
+    const list = async function* () {
+      for await (const todos of shallow(state.todos)) yield todos.map(row)
+    }
+    render(syncify(html(body(ol(list)))))
+    await wait(10)
+    const rows = findAll(document.documentElement, "li")
+    /** @param {unknown[]} els */
+    const classes = (els) => els.map((r) => mini(r).getAttribute("class"))
+    assert.deepStrictEqual(classes(rows), ["row", "row"])
+    assert.strictEqual(mini(rows[0]).getAttribute("title"), "a")
+    const first = state.todos[0]
+    if (first) first.done = true
+    await wait(10)
+    assert.deepStrictEqual(classes(findAll(document.documentElement, "li")), [
+      "row done",
+      "row",
+    ])
+    // Keys still come from the static attributes: moving keeps the elements
+    state.todos.reverse()
+    await wait(10)
+    assert.deepStrictEqual(findAll(document.documentElement, "li"), [
+      rows[1],
+      rows[0],
+    ])
+    if (first) first.done = false
+    await wait(10)
+    assert.deepStrictEqual(classes(findAll(document.documentElement, "li")), [
+      "row",
+      "row",
+    ])
+  })
+
+  test("a removed row's source is closed with the quiet close when it has one", async () => {
+    const detach = Symbol.for("skruv.detach")
+    const state = createState({ todos: [{ text: "a" }, { text: "b" }] })
+    let detached = 0
+    let returned = 0
+    let builds = 0
+    /**
+     * A subscription to `todo` that has the quiet close.
+     * @param {object} todo
+     */
+    const quiet = (todo) => ({
+      [Symbol.asyncIterator]: () => {
+        const it =
+          /** @type {AsyncIterator<unknown> & { [detach]: () => void }} */ (
+            /** @type {AsyncIterable<unknown>} */ (todo)[Symbol.asyncIterator]()
+          )
+        return {
+          next: () => it.next(),
+          return: async () => {
+            returned++
+            return (await it.return?.()) ?? { done: true, value: undefined }
+          },
+          [detach]: () => {
+            detached++
+            it[detach]()
+          },
+        }
+      },
+    })
+    const row = memo(
+      /** @param {import("../utils/stateTypes.js").State<{ text: string }>} todo */
+      (todo) =>
+        li(
+          { skruvKey: todo },
+          follow(
+            /** @type {AsyncIterable<typeof todo>} */ (quiet(todo)),
+            (t) => {
+              builds++
+              return t.text
+            },
+          ),
+        ),
+      { follows: true },
+    )
+    const list = async function* () {
+      for await (const todos of shallow(state.todos)) yield todos.map(row)
+    }
+    render(syncify(html(body(ol(list)))))
+    await wait(10)
+    const removed = state.todos[0]
+    state.todos.splice(0, 1)
+    await wait(10)
+    assert.strictEqual(detached, 1)
+    assert.strictEqual(returned, 0)
+    // Its state subscription is gone: a change to the removed todo builds nothing
+    const before = builds
+    if (removed) removed.text = "changed"
+    await wait(10)
+    assert.strictEqual(builds, before)
+    assert.deepStrictEqual(
+      findAll(document.documentElement, "li").map((r) => mini(r).textContent),
+      ["b"],
+    )
+  })
 })

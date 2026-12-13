@@ -209,7 +209,8 @@ hydrationPromise.then(() => render(dom))
 With thousands of rows, the pattern above walks every todo on each change:
 the list filters and maps them, the counter counts them, and saving
 serialises them. This version keeps all three off a toggle. At 10,000 rows
-in Chromium a toggle (click to painted frame) takes 25 ms instead of 68 ms.
+in Chromium a toggle (click to painted frame) takes 25 ms instead of about 70 ms;
+creating and clearing the list cost about 10 % more.
 
 ```js
 import { elementFactory, render } from 'skruv'
@@ -225,8 +226,8 @@ const { html, head, title, style, body, main, h1, p, form, input, button, div, o
 // filters the list in JavaScript
 const styles = css`
   :scope { font-family: system-ui }
-  .done span { text-decoration: line-through }
-  [data-filter=open] li:has(.done), [data-filter=done] li:not(:has(.done)) { display: none }`
+  li.done span { text-decoration: line-through }
+  [data-filter=open] li.done, [data-filter=done] li:not(.done) { display: none }`
 
 /** @type {{ todos: { text: string, done: boolean }[], filter: string }} */
 const saved = JSON.parse(globalThis.localStorage?.getItem('todos') ?? 'null') ?? { todos: [], filter: 'all' }
@@ -237,11 +238,12 @@ const add = text => { state.todos.push({ text, done: false }); state.left++ }
 const toggle = todo => { todo.done = !todo.done; state.left += todo.done ? -1 : 1 }
 const remove = todo => { if (!todo.done) state.left--; state.todos.splice(state.todos.indexOf(todo), 1) }
 
-// A row follows its own todo: a toggle renders this row only. With
-// follows: true, memo keeps the row when the todo changes.
+// A row follows its own todo: a toggle renders this row only. What follow
+// builds may start with attributes for the li. With follows: true, memo
+// keeps the row when the todo changes.
 const row = memo(todo => li({ skruvKey: todo }, follow(todo, t => [
-  label({ class: t.done && 'done' },
-    input({ type: 'checkbox', checked: t.done, onchange: () => toggle(todo) }), span(t.text)),
+  { class: t.done && 'done' },
+  label(input({ type: 'checkbox', checked: t.done, onchange: () => toggle(todo) }), span(t.text)),
   button({ 'aria-label': `Delete ${t.text}`, onclick: () => remove(todo) }, '×'),
 ])), { follows: true })
 
@@ -283,10 +285,11 @@ globalThis.addEventListener?.('pagehide', save)
 - The list wakes only when todos are added, removed or moved (`shallow`).
   Each row follows its own todo (`follow`), and `{ follows: true }` keeps
   `memo` from building it again when the todo changes.
-- What a row follows is its content: put what changes (`class: 'done'`)
-  inside it, not on the `li`.
+- What `follow` builds may start with an attributes object: it is merged
+  into the `li`'s own (`skruvKey` stays on the `li`), so the row's class
+  changes with its todo.
 - The filter is CSS on `data-filter`, so toggling never filters 10,000 rows
-  in JavaScript. Switching the filter still costs about what filtering in
+  in JavaScript. Switching the filter costs about what filtering in
   JavaScript does (the browser lays out every row), and a filter that hides
   every row shows an empty list, not "Nothing here.".
 - `left` is kept by the actions: change todos only through them (replacing

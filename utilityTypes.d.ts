@@ -233,10 +233,18 @@ type MathMLAttributes<N, A> = ElementAttributes<TagElement<N, MathMLElementTagNa
 /** Atom and sitemap elements: plain XML, no events or global attributes. */
 type XMLAttributes<A> = A & JSXProps;
 /** A vnode: tag `N`, attributes `A` (optional, first) and children `C`. */
+/** The plain attribute objects of an attributes type, without its async forms. */
+type PlainAttributes<A> = Exclude<A, readonly unknown[] | null | undefined | AsyncIterable<unknown> | PromiseLike<unknown> | ((...args: never[]) => unknown)>;
+/**
+ * An async child whose results start with attributes for the element it is
+ * in, merged after the element's own (later ones win), then its content:
+ * `li({ skruvKey: todo }, follow(todo, (t) => [{ class: t.done && "done" }, t.text]))`.
+ */
+export type AttributesAndContent<A, C> = AsyncIterable<readonly [PlainAttributes<A>, ...C[]]>;
 export type SkruvVnode<N, A, C> = {
     isSkruvDom: true;
     t: N;
-    c: [(A | C)?, ...C[]];
+    c: [(A | C | AttributesAndContent<A, C>)?, ...(C | AttributesAndContent<A, C>)[]];
     r?: () => boolean;
     /** Whether `r` would still render, without rendering (set by `render`) */
     alive?: () => boolean;
