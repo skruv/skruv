@@ -927,3 +927,47 @@ isolated("state-other-realms", () => {
     assert.throws(() => shallow({}), /shallow needs a createState object/)
   })
 })
+
+isolated("state-take-current", () => {
+  const takeCurrent = Symbol.for("skruv.takeCurrent")
+  /**
+   * @param {AsyncIterable<unknown>} iterable
+   * @returns {AsyncIterator<unknown> & { [takeCurrent]: () => { value: unknown } | undefined }}
+   */
+  const open = (iterable) =>
+    /** @type {any} */ (iterable[Symbol.asyncIterator]())
+
+  test("takeCurrent gives the value next() would give at once, once, and nothing once closed", async () => {
+    const state = createState({ n: 1 })
+    const iterator = open(state)
+    assert.equal(/** @type {any} */ (iterator[takeCurrent]())?.value.n, 1)
+    // Taken: the value counts as given, so there is nothing new to take
+    assert.equal(iterator[takeCurrent](), undefined)
+    // and next() waits for a change
+    const next = iterator.next()
+    state.n = 2
+    assert.equal(/** @type {any} */ (await next).value.n, 2)
+    state.n = 3
+    await wait(0)
+    assert.equal(/** @type {any} */ (iterator[takeCurrent]())?.value.n, 3)
+    await iterator.return?.()
+    state.n = 4
+    assert.equal(iterator[takeCurrent](), undefined)
+  })
+
+  test("getGenerator: takeCurrent gives the first value, and repeats of a primitive are not taken", async () => {
+    const state = createState({ title: "a", other: 0 })
+    const iterator = open(state.getGenerator("title"))
+    assert.deepEqual(iterator[takeCurrent](), { value: "a" })
+    // Another key changed: the parent level woke, but the title is the same
+    state.other = 1
+    assert.equal(iterator[takeCurrent](), undefined)
+    state.title = "b"
+    assert.deepEqual(iterator[takeCurrent](), { value: "b" })
+    // shallow subscriptions have it too
+    const shallowIterator = open(shallow(state))
+    assert.ok(shallowIterator[takeCurrent]())
+    await iterator.return?.()
+    await shallowIterator.return?.()
+  })
+})

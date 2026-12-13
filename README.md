@@ -447,6 +447,10 @@ const list = async function* () {
 - Adding, removing or moving todos wakes the list. Rows keep their
   elements and what they follow; a row removed and shown again starts
   following anew.
+- A state item has its value at once, so `follow` builds a new row's
+  content while syncify walks the list: the row is complete, attributes
+  included, when it first renders, and is not rendered again until its
+  todo changes.
 - `follow(source, build)` shows `build(value)` for every value of `source`.
   What it builds may start with attributes for the element it is in (see
   [Elements](#elements)). Keep `skruvKey` on the element itself: the list
@@ -465,16 +469,18 @@ const list = async function* () {
 
   |                       | `memo`   | rows that update themselves |
   | --------------------- | -------- | --------------------------- |
-  | create                | 1,300 ms | 1,242 ms                    |
-  | toggle 1 row          | 37 ms    | 10 ms (one frame)           |
-  | update every 10th row | 110 ms   | 81 ms                       |
-  | swap 2 rows           | 306 ms   | 297 ms                      |
-  | reverse               | 651 ms   | 744 ms                      |
-  | remove first row      | 334 ms   | 355 ms                      |
-  | clear                 | 137 ms   | 159 ms                      |
+  | create                | 1,071 ms | 1,009 ms                    |
+  | toggle 1 row          | 38 ms    | 12 ms (one frame)           |
+  | update every 10th row | 84 ms    | 79 ms                       |
+  | swap 2 rows           | 241 ms   | 289 ms                      |
+  | reverse               | 719 ms   | 718 ms                      |
+  | remove first row      | 328 ms   | 329 ms                      |
+  | clear                 | 120 ms   | 146 ms                      |
 
-  Each row keeps a subscription to its item, so clearing costs a little
-  more. Use it when single items change often in a long list; `memo` alone
+  Single runs vary by about 10 %. Measured more carefully (75 rounds
+  each, garbage collected before each), creating 10,000 rows that update
+  themselves took 7 % longer than `memo` rows, and clearing them 11 %
+  longer (about 1.4 µs per row): each row keeps a subscription to its item. Use it when single items change often in a long list; `memo` alone
   is simpler and enough for most lists.
 
 ## Component lifecycle
@@ -587,7 +593,9 @@ state.todos.unshift("Another one") // updates both
 ## Async components (`utils/syncify.js`)
 
 `syncify(tree)` returns a copy of the tree in which async generators, promises
-and functions are replaced by their latest result (`null` until the first one).
+and functions are replaced by their latest result (`null` until the first one;
+a state subscription, `getGenerator` or `follow` of state has its first
+result at once, so it is in the first render).
 When a new result arrives, only that part of the page is re-rendered: the
 element that holds the result is diffed, but its other children are skipped
 when they have not changed (each async part re-renders itself when it yields).

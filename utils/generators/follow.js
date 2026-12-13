@@ -11,6 +11,13 @@ const detach = Symbol.for("skruv.detach")
  * untilAborted).
  */
 const endsOnReturn = Symbol.for("skruv.endsOnReturn")
+/**
+ * Hands out the value `next()` would give right away, or undefined when it
+ * would wait (see state.js). A state item has its value at once, so syncify
+ * builds the row's first content while it first walks the row, and the row is
+ * complete when it first renders.
+ */
+const takeCurrent = Symbol.for("skruv.takeCurrent")
 
 /**
  * Show `build(value)` for every value of `source`: a lighter alternative to
@@ -43,7 +50,7 @@ const endsOnReturn = Symbol.for("skruv.endsOnReturn")
 const follow = (source, build) => ({
   [Symbol.asyncIterator]: () => {
     const iterator = source[Symbol.asyncIterator]()
-    /** @type {AsyncIterator<R> & { [endsOnReturn]?: true, [detach]?: () => void }} */
+    /** @type {AsyncIterator<R> & { [endsOnReturn]?: true, [detach]?: () => void, [takeCurrent]?: () => { value: R } | undefined }} */
     const mapped = {
       next: () =>
         iterator
@@ -59,9 +66,18 @@ const follow = (source, build) => ({
     if (endsOnReturn in iterator) {
       mapped[endsOnReturn] = true
     }
-    const inner = /** @type {{ [detach]?: () => void }} */ (iterator)
+    const inner =
+      /** @type {{ [detach]?: () => void, [takeCurrent]?: () => { value: T } | undefined }} */ (
+        iterator
+      )
     if (inner[detach]) {
       mapped[detach] = () => inner[detach]?.()
+    }
+    if (inner[takeCurrent]) {
+      mapped[takeCurrent] = () => {
+        const result = inner[takeCurrent]?.()
+        return result && { value: build(result.value) }
+      }
     }
     return mapped
   },

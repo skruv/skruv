@@ -97,6 +97,14 @@ const ignore = () => {}
  * dropped. Much cheaper when a long list of rows is removed at once.
  */
 const detach = Symbol.for("skruv.detach")
+/**
+ * Hands out an iterator's current value without a promise, or undefined when
+ * `next()` would wait (state subscriptions and `follow` have it). The value
+ * counts as given. syncify takes a new source's first value this way and
+ * shows it in the same walk, so the element is complete when it first
+ * renders instead of rendering again a moment later.
+ */
+const takeCurrent = Symbol.for("skruv.takeCurrent")
 let hydrationResolve = () => {}
 export let hydrationPromise = new Promise((resolve) => {
   hydrationResolve = () => {
@@ -546,6 +554,35 @@ const processResult = (value, result) => {
 }
 
 /**
+ * Walk the first result of an async source that had it at once, in the place
+ * being walked: the caller puts it there, as for a plain child. Hydration no
+ * longer waits for the source; whoever walks the tree resolves it when
+ * nothing else is waiting (copy at the root, or process for an enclosing
+ * source), since parts after this one may not have started yet.
+ * @param {object} value the async source
+ * @param {unknown} result
+ * @param {string} key
+ * @param {Container} parent
+ * @param {Rerenderable} cbparent
+ * @returns {unknown}
+ */
+const firstResult = (value, result, key, parent, cbparent) => {
+  const outer = walkingResult
+  walkingResult = true
+  let walked
+  try {
+    walked = walk(result, key, parent, cbparent, false)
+  } finally {
+    walkingResult = outer
+  }
+  runOf(value).result = walked
+  if (hydrating && !isUnfinished(walked)) {
+    waitingGens.delete(value)
+  }
+  return walked
+}
+
+/**
  * A plain (not async) function child, as opposed to an async source.
  * @param {unknown} value
  */
@@ -608,10 +645,29 @@ const walk = (value, key, parent, cbparent, root) => {
       const { signal } = controller
       const run = runOf(value)
       const current = () => run.controller === controller
-      const hydrate = async () => {
+      /** @type {AsyncIterator<unknown> & { [takeCurrent]?: () => { value: unknown } | undefined } | undefined} */
+      let iterator
+      /** @type {unknown} */
+      let shown = null
+      /** @type {{ error: unknown } | undefined} */
+      let failed
+      try {
         const iterable = typeof value === "function" ? value(signal) : value
-        const iterator = iterable[Symbol.asyncIterator]()
+        iterator = iterable[Symbol.asyncIterator]()
         run.iterator = iterator
+        const first = iterator[takeCurrent]?.()
+        if (first) {
+          shown = firstResult(value, first.value, key, parent, cbparent)
+        }
+      } catch (error) {
+        // Failed like a rejected next(), through the loop below
+        shown = null
+        failed = { error }
+      }
+      const hydrate = async () => {
+        if (failed || !iterator) {
+          throw failed?.error
+        }
         for (;;) {
           const next = await iterator.next()
           if (next.done || signal.aborted || !current()) {
@@ -633,7 +689,7 @@ const walk = (value, key, parent, cbparent, root) => {
           fail(value, error)
         }
       })
-      return null
+      return shown
     }
     if (isPromiseSource(value)) {
       const controller = start(value, { key, parent, cbparent })

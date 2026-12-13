@@ -229,6 +229,13 @@ const detach = Symbol.for("skruv.detach")
  * `untilAborted` can pass their values through without racing each one.
  */
 const endsOnReturn = Symbol.for("skruv.endsOnReturn")
+/**
+ * Hands out the value `next()` would give right away, without a promise, or
+ * returns undefined when `next()` would wait. A value taken counts as given:
+ * the next `next()` waits for a change. syncify takes a source's first value
+ * this way, so a row that follows its item is complete when it first renders.
+ */
+const takeCurrent = Symbol.for("skruv.takeCurrent")
 
 /**
  * An endless async iterator over a state level. It yields `read()` right away,
@@ -291,6 +298,11 @@ const iterate = (handler, read, own = false) => {
       return Promise.resolve(DONE)
     },
     [detach]: close,
+    [takeCurrent]: () => {
+      if (closed || seen === version()) return undefined
+      seen = version()
+      return { value: read() }
+    },
   })
 }
 
@@ -333,6 +345,22 @@ const skipRepeats = (iterator) => {
     [detach]: () => {
       const inner = /** @type {{ [detach]?: () => void }} */ (iterator)
       inner[detach]?.()
+    },
+    [takeCurrent]: () => {
+      const inner =
+        /** @type {{ [takeCurrent]?: () => { value: V } | undefined }} */ (
+          iterator
+        )
+      const result = inner[takeCurrent]?.()
+      if (!result) return undefined
+      const value = result.value
+      const isObject =
+        (typeof value === "object" && value !== null) ||
+        typeof value === "function"
+      if (!first && !isObject && Object.is(value, last)) return undefined
+      first = false
+      last = value
+      return result
     },
   })
 }

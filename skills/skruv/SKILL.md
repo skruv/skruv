@@ -212,8 +212,8 @@ hydrationPromise.then(() => render(dom))
 With thousands of rows, the pattern above walks every todo on each change:
 the list filters and maps them, the counter counts them, and saving
 serialises them. This version keeps all three off a toggle. At 10,000 rows
-in Chromium a toggle (click to painted frame) takes 25 ms instead of about 70 ms;
-creating and clearing the list cost about 10 % more.
+in Chromium a toggle (click to painted frame) takes 24 ms instead of about 74 ms,
+and creating and clearing the list cost about the same.
 
 ```js
 import { elementFactory, render } from 'skruv'
