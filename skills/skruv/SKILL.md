@@ -8,7 +8,7 @@ description: |
   `node --test`. Use when a project depends on `skruv` or imports from
   `skruv` / `skruv/utils/…` / `skruv/liten`, when writing or testing such an
   app, or when asked for a no-build ESM UI with skruv.
-compatibility: Requires skruv 0.10.0 or later and Node.js 26 or later.
+compatibility: Requires skruv 0.10.3 or later and Node.js 26 or later.
 ---
 
 # Using skruv
@@ -323,6 +323,11 @@ Errors from plain (non-async) function components are not caught.
   re-render leaves the element alone (its own async children still update
   it). For new content, use a new key object. Its handlers keep their
   first-render closures, so read live state in them.
+- Long lists (hundreds of rows or more): wrap the row function in `memo`
+  from `skruv/utils/memo.js` (`const item = memo(todo => li(...))`). A row
+  is rebuilt only when its `createState` item changed; render skips the
+  rest. Pass anything else the row shows as extra arguments
+  (`item(todo, s.editing === todo)`), never read other state inside it.
 
 ## State rules
 

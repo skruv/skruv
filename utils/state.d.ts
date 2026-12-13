@@ -26,3 +26,14 @@ export declare const setState: <T extends object, K extends keyof T>(state: Stat
  * @returns {State<T>}
  */
 export declare const createState: <T extends object>(stateObj: T) => State<T>;
+/**
+ * How many times `value` or anything inside it has changed, if it is a state
+ * object or array; `undefined` for anything else. Two equal versions of the
+ * same state object mean nothing in it changed in between (changes to its
+ * parent or siblings do not count). `memo` uses it to tell an unchanged list
+ * item apart from a changed one.
+ *
+ * @param {unknown} value
+ * @returns {number | undefined}
+ */
+export declare const versionOf: (value: unknown) => number | undefined;

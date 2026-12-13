@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.10.3
+
+### Added
+
+- `memo` (`utils/memo.js`) wraps a row function so a row is built again
+  only when its `createState` item or its extra arguments changed. syncify
+  reuses its copy of an unchanged row and render skips it, so changing one
+  item of a long list no longer diffs every row: toggling one row of
+  10,000 took 25 ms instead of 293 ms in Chromium.
+- `versionOf(value)` (`utils/state.js`): how many times a state object or
+  anything in it has changed.
 
 ### Changed
 

@@ -544,3 +544,15 @@ export const createState = (stateObj) => {
   // The proxy is the state, but its type is only known at runtime.
   return /** @type {State<T>} */ (/** @type {unknown} */ (rootProxy))
 }
+
+/**
+ * How many times `value` or anything inside it has changed, if it is a state
+ * object or array; `undefined` for anything else. Two equal versions of the
+ * same state object mean nothing in it changed in between (changes to its
+ * parent or siblings do not count). `memo` uses it to tell an unchanged list
+ * item apart from a changed one.
+ *
+ * @param {unknown} value
+ * @returns {number | undefined}
+ */
+export const versionOf = (value) => handlerOf(value)?._version
