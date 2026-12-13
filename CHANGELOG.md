@@ -8,7 +8,8 @@
   only when its `createState` item or its extra arguments changed. syncify
   reuses its copy of an unchanged row and render skips it, so changing one
   item of a long list no longer diffs every row: toggling one row of
-  10,000 took 25 ms instead of 293 ms in Chromium. A row function can be
+  10,000 took 25 ms instead of 293 ms in Chromium in a plain list, and
+  69 ms instead of 414 ms in a todo app with filters and a counter. A row function can be
   passed to `map` directly (`todos.map(row)`): the index and array that
   `map` adds are not compared, so they do not rebuild every row. The
   agent skill's app pattern and the todo example use it.
@@ -17,6 +18,17 @@
 
 ### Changed
 
+- A `style` attribute given an object (`style: { color: "red" }`) logs a
+  console warning, once per page, that `style` takes CSS text. It is still
+  written as `"[object Object]"`, as before, but no longer silently.
+- The README and the skill say that skruv must own the DOM it renders
+  into: nodes added by other code are removed at the next render, and
+  unkeyed elements after them are recreated. Only the inside of a
+  `skruvRenderOnce` element (and `skruvExternalChildren`) is left alone.
+- minidom lowercases attribute names on HTML elements in `setAttribute`,
+  `getAttribute` and `removeAttribute`, as a browser does. A camelCase
+  attribute (`tabIndex: 0`) is now dropped in server-rendered HTML too,
+  instead of being written on the server and removed in the browser.
 - `skruv-bundle`, `skruv-ssr` and the other tools, and
   `utils/renderBundle.js`, say how to install `esbuild-wasm` when it is
   missing, instead of failing with `ERR_MODULE_NOT_FOUND`.

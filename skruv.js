@@ -180,6 +180,8 @@ let fromYield = false
  * Whether the outermost running render call came from a vnode's `r`.
  */
 let yieldPass = false
+/** Whether the warning about a `style` object was shown (once per page). */
+let warnedStyle = false
 /**
  * A syncified vnode that render skipped never renders: release it and every
  * vnode below it that never rendered either, so syncify stops the async
@@ -567,6 +569,11 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
       ) {
         el.removeAttribute(key)
       } else {
+        // style takes CSS text; an object is written as "[object Object]"
+        if (key === "style" && typeof value === "object" && !warnedStyle) {
+          warnedStyle = true
+          console.warn(`style needs CSS text, not an object: ${value}`)
+        }
         el.setAttribute(key, isBoolean ? "" : `${value}`)
       }
       oldAttributes[key] = value

@@ -139,10 +139,12 @@ describe("skruv-bundle and skruv-bundle-react", () => {
       }),
     )
     const { div, label } = renderAndClick(mod)
+    // Not converted, so they are camelCase names on HTML elements: dropped,
+    // on the server as in a browser
     assert.equal(div.getAttribute("class"), null)
-    assert.match(div.getAttribute("className") ?? "", /^skruv-css-scope-/)
+    assert.equal(div.getAttribute("className"), null)
     assert.equal(label.getAttribute("for"), null)
-    assert.equal(label.getAttribute("htmlFor"), "name")
+    assert.equal(label.getAttribute("htmlFor"), null)
   })
 })
 
