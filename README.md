@@ -116,6 +116,13 @@ The [SSR walkthrough](./examples/ssr/README.md) explains what the server sends
 and how the browser takes over. The [rendered result](./examples/ssr/) and an
 [unbuilt version](./examples/ssr/index-nobuild.html) are in the same folder.
 
+### Sending the server's state to the browser — [source](./examples/ssr-data/index.js)
+
+A server-rendered page that loads data, and puts the state it loaded in the
+page as JSON. The browser starts from that state, keeps the server's nodes
+and does not load the data again. The [README](./examples/ssr-data/README.md)
+explains how the server knows when the state is complete.
+
 ## Rendering
 
 `render(tree, container = document.documentElement)` writes the tree into the
@@ -682,6 +689,12 @@ Set `jsxImportSource` in `tsconfig.json`:
   complete page that never becomes interactive, with no error. To load the
   bundle as a file instead, render `script({ type: "module", src: "/app.min.js" })`
   and serve the file from another server.
+- Data the app loads during the render is in the page's HTML, but not in the
+  browser's state: the browser loads it again after taking over. To send it
+  along, keep it in state, add the state to the page as JSON once
+  everything has loaded, and start the browser's `createState` from that
+  JSON. [`examples/ssr-data/`](./examples/ssr-data/README.md) shows how, and
+  how the server knows when the state is complete.
 - Each render runs in a new `node:vm` context: the app, skruv and the document
   are fresh for every request, nothing is shared between concurrent requests,
   and the context is garbage collected afterwards (timers it left are

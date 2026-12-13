@@ -449,6 +449,73 @@ with the class). Needs Chrome/Edge 118, Safari 17.4 or Firefox 146.
   `script({ type: 'module', src: '/app.min.js' })` in both places and serve
   that file from another server (`skruv-ssr` serves only pages).
   `examples/ssr/` and its `README.md` show a bigger app.
+- Data the server loaded is not in the browser: without more, the browser
+  loads it again after taking over the page. To send it along, keep loaded
+  data in state, put the state in the page as JSON once everything has
+  loaded, and start the browser's state from it. A component then loads
+  only what the state lacks (`examples/ssr-data/` is the full app):
+
+  ```js
+  import { elementFactory, render } from 'skruv'
+  import { createState } from 'skruv/utils/state.js'
+  import { syncify, hydrationPromise } from 'skruv/utils/syncify.js'
+  import untilAborted from 'skruv/utils/generators/untilAborted.js'
+
+  const { html, head, title, body, main, ul, li, p, script } = elementFactory
+  const API = globalThis.isSkruvSSR ? 'http://127.0.0.1:3000' : location.origin
+
+  // 1. The browser starts from the state in the page, if there is one
+  const sent = globalThis.isSkruvSSR ? undefined : document.getElementById('skruv-state')?.textContent
+  export const state = createState(sent ? JSON.parse(sent) : { todos: [], loaded: false })
+
+  // 2. Load only what the state lacks: on the server, or without a sent state
+  const Todos = async function* (signal) {
+    if (!state.loaded) {
+      const res = await fetch(new URL('/api/todos.json', API), { signal })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      state.todos = await res.json()
+      state.loaded = true
+    }
+    for await (const s of untilAborted(state, signal)) yield ul(s.todos.map(t => li({ skruvKey: t }, t.text)))
+  }
+
+  // 3. Server only: yields nothing first (hydration does not wait for it),
+  //    then the state as JSON once every part has loaded. It resumes after
+  //    skruv has put the script in the page, and resolves stateSent
+  let markSent
+  const stateSent = new Promise(resolve => { markSent = resolve })
+  const stateScript = async function* () {
+    yield null
+    await hydrationPromise
+    yield script({ type: 'application/json', id: 'skruv-state' }, JSON.stringify(state))
+    markSent()
+  }
+
+  const tree = html(head(title('Todos')), body(
+    main({ skruvOnError: e => p({ role: 'alert' }, `Could not load: ${e.message}`) }, Todos),
+    globalThis.isSkruvSSR && stateScript,   // false in the browser: removed once read
+    !!globalThis.skruvSSRScript && script({ type: 'module' }, globalThis.skruvSSRScript),
+  ))
+
+  const dom = syncify(tree)
+  const doRender = async () => {
+    await hydrationPromise
+    render(dom)
+    if (globalThis.isSkruvSSR) await stateSent   // the page is sent with the state in it
+  }
+  doRender()
+  export default doRender
+  ```
+
+  - Wait for `stateSent`, not only `hydrationPromise`: `doRender` runs twice
+    on the server (the module calls it, and the server calls the export),
+    and both must wait until the script is in the page.
+  - JSON in a `script` is safe to send: the server writes `</script` and
+    `<!--` inside script text so that they cannot end it.
+  - The state is sent as it is: put nothing in it that the user must not see
+    (tokens, other users' data).
+  - The browser's first render then matches the server's HTML, so the
+    server's nodes are kept, and no request is made.
 - Each render runs in a fresh `node:vm` context. An error is a 500; renders
   time out after 10 s (`--render-timeout=30s`, `0` = off). Do not `fetch` the
   SSR server from its own render.
@@ -600,6 +667,8 @@ installed; add `--no-sandbox` only where Chromium cannot start without it
 - [ ] Long-running components use their `AbortSignal`.
 - [ ] With SSR: the rendered page contains the app's `<script>`
       (`skruvSSRScript`), and clicking works after it loads.
+- [ ] With SSR and loaded data: the page contains the state as JSON, and
+      the browser makes no request for data it already got.
 
 ## Reference
 

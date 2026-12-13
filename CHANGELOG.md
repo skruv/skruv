@@ -4,6 +4,10 @@
 
 ### Added
 
+- `examples/ssr-data/`: a server-rendered page that sends the state it
+  loaded to the browser, as JSON in the page, so the browser does not load
+  the data again. The agent skill shows the same in its SSR section, tested
+  by `tests/skill.test.js`.
 - `memo` (`utils/memo.js`) wraps a row function so a row is built again
   only when its `createState` item or its extra arguments changed. syncify
   reuses its copy of an unchanged row and render skips it, so changing one
