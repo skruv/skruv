@@ -156,6 +156,12 @@ argument is a plain object it holds the attributes; everything else is a child.
   booleans, `null` and `undefined` render nothing, so `cond && el` works for
   boolean conditions; arrays are flattened. With `syncify`, children can also be async generators, promises
   and functions.
+- Plain objects at the start of the children, after flattening, are all
+  attributes, merged in order (later ones win). So an async child can set
+  attributes of the element it is in by starting its result with an
+  object: `li({ skruvKey: todo }, follow(todo, (t) => [{ class: t.done && "done" }, t.text]))`.
+  The TypeScript types check those attributes like the element's own. A
+  plain object after other content is an error.
 - `svg`, `math`, `feed`, `urlset` and `sitemapindex` switch the namespace of
   their content; `foreignObject` switches back to HTML. Names that exist in
   several namespaces have a prefix: `svgA`, `svgScript`, `svgStyle`, `svgTitle`,
@@ -401,10 +407,11 @@ const row = memo(
   (todo) =>
     li(
       { skruvKey: todo },
-      // shows the todo again whenever it changes; stops when the row is removed
-      follow(todo, (t) =>
+      // built again whenever the todo changes; stops when the row is removed
+      follow(todo, (t) => [
+        // attributes first: merged into the li's own
+        { class: t.done && "done" },
         label(
-          { class: t.done && "done" },
           input({
             type: "checkbox",
             checked: t.done,
@@ -414,7 +421,7 @@ const row = memo(
           }),
           t.text,
         ),
-      ),
+      ]),
     ),
   // the row follows its todo itself: a change to it does not build it again
   { follows: true },
@@ -431,15 +438,15 @@ const list = async function* () {
   elements and what they follow; a row removed and shown again starts
   following anew.
 - `follow(source, build)` shows `build(value)` for every value of `source`.
-  An async generator component that loops over
-  `untilAborted(todo, signal)` works too, but costs more to start and stop.
+  What it builds may start with attributes for the element it is in (see
+  [Elements](#elements)). Keep `skruvKey` on the element itself: the list
+  needs it before the row's first value.
 - `{ follows: true }` tells `memo` the row shows its item's changes itself,
   so only the row's other arguments build it again. Without it, a changed
   todo's row is built again (and starts following again) at the list's
   next change.
-- Attributes of the `li` itself are built once, by `memo`, and are not
-  followed: put what changes with the item (`class: done`) inside what
-  `follow` builds.
+- An async generator component that loops over `untilAborted(todo, signal)`
+  works too, but costs more to start and to stop than `follow`.
 - Other subscriptions still see every change: a counter that loops over
   `state` (`${s.todos.filter(…).length} left`) runs on every toggle. The
   skill's "Very long lists" app keeps the counter, the filter and saving
@@ -448,17 +455,17 @@ const list = async function* () {
 
   |                       | `memo`   | rows that update themselves |
   | --------------------- | -------- | --------------------------- |
-  | create                | 1,130 ms | 1,151 ms                    |
-  | toggle 1 row          | 32 ms    | 9 ms (one frame)            |
-  | update every 10th row | 98 ms    | 79 ms                       |
-  | swap 2 rows           | 296 ms   | 287 ms                      |
-  | reverse               | 741 ms   | 762 ms                      |
-  | remove first row      | 329 ms   | 349 ms                      |
-  | clear                 | 141 ms   | 194 ms                      |
+  | create                | 1,300 ms | 1,242 ms                    |
+  | toggle 1 row          | 37 ms    | 10 ms (one frame)           |
+  | update every 10th row | 110 ms   | 81 ms                       |
+  | swap 2 rows           | 306 ms   | 297 ms                      |
+  | reverse               | 651 ms   | 744 ms                      |
+  | remove first row      | 334 ms   | 355 ms                      |
+  | clear                 | 137 ms   | 159 ms                      |
 
-  Each row keeps a subscription to its item, so clearing costs more. Use it
-  when single items change often in a long list; `memo` alone is simpler
-  and enough for most lists.
+  Each row keeps a subscription to its item, so clearing costs a little
+  more. Use it when single items change often in a long list; `memo` alone
+  is simpler and enough for most lists.
 
 ## Component lifecycle
 

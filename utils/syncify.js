@@ -23,41 +23,80 @@ let hydrating = true
  */
 const enclosingKey = Symbol("enclosing")
 /**
+ * Key of the async sources placed directly in a syncified vnode (or
+ * container), kept on it for the same reason. @type {unique symbol}
+ */
+const sourcesKey = Symbol("sources")
+/** Key of a kept copy's original vnode, to forget the copy when released. */
+const originalKey = Symbol("original")
+/**
+ * The fields syncify keeps on its own copies under symbol keys.
+ * @param {object} copy
+ * @returns {{ [enclosingKey]?: Rerenderable, [sourcesKey]?: Set<object>, [originalKey]?: object }}
+ */
+const fields = (copy) => copy
+/**
  * @param {object} vnode a syncified vnode
  * @param {Rerenderable} parent
  */
 const setEnclosing = (vnode, parent) => {
-  const target = /** @type {Record<symbol, unknown>} */ (vnode)
-  target[enclosingKey] = parent
+  fields(vnode)[enclosingKey] = parent
 }
-/** Async source -> its latest syncified result (`null` until it resolves). @type {WeakMap<object, unknown>} */
-let generatorResults = new WeakMap()
 /**
- * Async source -> every place it is used. A source that appears again (the
- * same generator function re-yielded by a parent, or used twice) keeps
- * running once and updates each place; places whose element is gone drop out.
- * @type {WeakMap<object, Set<Placement>>}
+ * What syncify knows about one async source (or function component).
+ * @typedef {object} Run
+ * @property {unknown} result its latest syncified result (`null` until it
+ *   resolves)
+ * @property {Set<Placement> | undefined} places every place it is used. A
+ *   source that appears again (the same generator function re-yielded by a
+ *   parent, or used twice) keeps running once and updates each place; places
+ *   whose element is gone drop out
+ * @property {boolean} finished it will not produce another result
+ * @property {boolean} stopped skruv stopped it because no place used it any
+ *   more. A stopped function component starts again (a new run) when it is
+ *   used again
+ * @property {AbortController | undefined} controller of its current run. Its
+ *   signal is passed to function components and aborts when the component is
+ *   removed; it also tells the current run apart from an earlier one that is
+ *   still finishing
+ * @property {AsyncIterator<unknown> | undefined} iterator of its current
+ *   run, to close it
  */
-let placements = new WeakMap()
-/** Async sources that will not produce another result. @type {WeakSet<object>} */
-let finished = new WeakSet()
 /**
- * Async sources skruv stopped because no place used them any more. A stopped
- * function component starts again (a new run) when it is used again.
- * @type {WeakSet<object>}
+ * Async source -> its run. One record rather than a map per field: starting
+ * and stopping a source (every row of a long list) then costs one lookup.
+ * @type {WeakMap<object, Run>}
  */
-let stopped = new WeakSet()
+let runs = new WeakMap()
 /**
- * Async source -> the controller of its current run. Its signal is passed to
- * function components and aborts when the component is removed; it also tells
- * the current run apart from an earlier one that is still finishing.
- * @type {WeakMap<object, AbortController>}
+ * The run of `value`, made if it has none yet.
+ * @param {object} value
+ * @returns {Run}
  */
-let controllers = new WeakMap()
-/** Async source -> the iterator of its current run, to close it. @type {WeakMap<object, AsyncIterator<unknown>>} */
-let iterators = new WeakMap()
-/** Syncified vnode -> the async sources placed directly in it. @type {WeakMap<object, Set<object>>} */
-let placedIn = new WeakMap()
+const runOf = (value) => {
+  let run = runs.get(value)
+  if (!run) {
+    run = {
+      result: null,
+      places: undefined,
+      finished: false,
+      stopped: false,
+      controller: undefined,
+      iterator: undefined,
+    }
+    runs.set(value, run)
+  }
+  return run
+}
+/** For promises whose failure is not anyone's concern (closing a stopped run). */
+const ignore = () => {}
+/**
+ * Closes an iterator without settling a `next()` that waits (see state.js).
+ * syncify alone iterates the iterators it makes, so when it stops a run it
+ * does not need its waiting `next()` to end: the suspended run is simply
+ * dropped. Much cheaper when a long list of rows is removed at once.
+ */
+const detach = Symbol.for("skruv.detach")
 let hydrationResolve = () => {}
 export let hydrationPromise = new Promise((resolve) => {
   hydrationResolve = () => {
@@ -102,8 +141,6 @@ const reusable = new WeakSet()
  * @type {WeakMap<object, object>}
  */
 let copies = new WeakMap()
-/** Kept copy -> the vnode it was copied from, to drop it when released. @type {WeakMap<object, object>} */
-let keptFrom = new WeakMap()
 /**
  * Set while walking a vnode when it has a plain function component: such a
  * copy is not kept for reuse.
@@ -112,15 +149,8 @@ let rerun = false
 
 export const reset = () => {
   hydrating = true
-  generatorResults = new WeakMap()
-  placements = new WeakMap()
-  finished = new WeakSet()
-  stopped = new WeakSet()
-  controllers = new WeakMap()
-  iterators = new WeakMap()
-  placedIn = new WeakMap()
+  runs = new WeakMap()
   copies = new WeakMap()
-  keptFrom = new WeakMap()
   hydrationResolve = () => {}
   hydrationPromise = new Promise((resolve) => {
     hydrationResolve = () => {
@@ -189,7 +219,8 @@ const isUnfinished = (result) =>
  * @param {Placement} placement
  */
 const place = (value, placement) => {
-  const places = placements.get(value) ?? new Set()
+  const run = runOf(value)
+  const places = run.places ?? new Set()
   // Drop places whose vnode a newer one has replaced: they would only be
   // dropped when the source yields again, which may be never
   for (const old of places) {
@@ -203,10 +234,11 @@ const place = (value, placement) => {
     }
   }
   places.add(placement)
-  placements.set(value, places)
-  const sources = placedIn.get(placement.cbparent) ?? new Set()
+  run.places = places
+  const holder = fields(placement.cbparent)
+  const sources = holder[sourcesKey] ?? new Set()
   sources.add(value)
-  placedIn.set(placement.cbparent, sources)
+  holder[sourcesKey] = sources
 }
 
 /**
@@ -231,23 +263,30 @@ const removedReason = () => {
  * Stop an async source that no place uses any more: abort its signal, close
  * its iterator and stop waiting for it during hydration.
  * @param {object} value the async source
+ * @param {Run} [run] its run, if the caller has it already
  */
-const stop = (value) => {
-  if (finished.has(value)) {
+const stop = (value, run = runOf(value)) => {
+  if (run.finished) {
     return
   }
-  finished.add(value)
-  stopped.add(value)
-  placements.delete(value)
-  waitingGens.delete(value)
-  if (hydrating && !waitingGens.size) {
-    hydrationResolve()
+  run.finished = true
+  run.stopped = true
+  run.places = undefined
+  if (hydrating) {
+    waitingGens.delete(value)
+    if (!waitingGens.size) {
+      hydrationResolve()
+    }
   }
-  controllers.get(value)?.abort(removedReason())
-  iterators
-    .get(value)
-    ?.return?.()
-    ?.catch?.(() => {})
+  run.controller?.abort(removedReason())
+  const iterator = /** @type {{ [detach]?: () => void } | undefined} */ (
+    run.iterator
+  )
+  if (iterator?.[detach]) {
+    iterator[detach]()
+  } else {
+    run.iterator?.return?.()?.catch?.(ignore)
+  }
 }
 
 /**
@@ -259,19 +298,21 @@ const stop = (value) => {
 const release = (vnode) => {
   // A kept copy that no longer renders has its async parts stopped: if its
   // vnode is shown again, it is copied (and its parts started) anew
-  const original = keptFrom.get(vnode)
+  const held = fields(vnode)
+  const original = held[originalKey]
   if (original) {
     copies.delete(original)
-    keptFrom.delete(vnode)
+    held[originalKey] = undefined
   }
-  const sources = placedIn.get(vnode)
+  const sources = held[sourcesKey]
   if (!sources) {
     return
   }
-  placedIn.delete(vnode)
+  held[sourcesKey] = undefined
   for (const value of sources) {
-    const places = placements.get(value)
-    if (!places) {
+    const run = runs.get(value)
+    const places = run?.places
+    if (!run || !places) {
       continue
     }
     for (const placement of places) {
@@ -280,7 +321,7 @@ const release = (vnode) => {
       }
     }
     if (!places.size) {
-      stop(value)
+      stop(value, run)
     }
   }
 }
@@ -317,16 +358,17 @@ const start = (value, placement) => {
   if (hydrating) {
     waitingGens.add(value)
   }
-  finished.delete(value)
-  stopped.delete(value)
-  generatorResults.set(value, null)
+  const run = runOf(value)
+  run.finished = false
+  run.stopped = false
+  run.result = null
   place(value, placement)
   // Only a function receives the signal; for an iterable or a promise a
   // flag that stop() sets does the same job, and is much cheaper to make
   // and to abort for every row of a long list
   const controller =
     typeof value === "function" ? new AbortController() : stopFlag()
-  controllers.set(value, controller)
+  run.controller = controller
   return controller
 }
 
@@ -355,7 +397,7 @@ const stopFlag = () => {
 const latestPlacement = (value) => {
   /** @type {Placement | undefined} */
   let latest
-  for (const placement of placements.get(value) ?? []) {
+  for (const placement of runs.get(value)?.places ?? []) {
     latest = placement
   }
   return latest
@@ -374,8 +416,9 @@ const process = (value, result) => {
       hydrationResolve()
     }
   }
-  generatorResults.set(value, result)
-  const places = placements.get(value)
+  const run = runOf(value)
+  run.result = result
+  const places = run.places
   if (!places) {
     return false
   }
@@ -423,9 +466,10 @@ const errorHandler = (vnode) => {
  * @param {unknown} error
  */
 const fail = (value, error) => {
-  const places = placements.get(value)
-  finished.add(value)
-  placements.delete(value)
+  const run = runOf(value)
+  const places = run.places
+  run.finished = true
+  run.places = undefined
   const stopWaiting = () => {
     waitingGens.delete(value)
     if (hydrating && !waitingGens.size) {
@@ -458,7 +502,7 @@ const fail = (value, error) => {
         placement.cbparent,
         false,
       )
-      generatorResults.set(value, fallback)
+      run.result = fallback
       placement.parent[placement.key] = fallback
       placement.cbparent.r?.()
     } catch (handlerError) {
@@ -536,33 +580,38 @@ const walk = (value, key, parent, cbparent, root) => {
   if (isRecord(value) && (value.isSkruvDom === true || Array.isArray(value))) {
     return copy(value, cbparent, root)
   }
+  const run =
+    typeof value === "object" || typeof value === "function"
+      ? runs.get(value)
+      : undefined
   if (
-    (typeof value === "object" || typeof value === "function") &&
-    generatorResults.has(value) &&
+    run &&
     !(walkingResult && isSyncFunction(value)) &&
     // a stopped function component runs again when an enclosing async source
     // yields it again (repeated top-level syncify calls reuse the result)
-    !(walkingResult && stopped.has(value) && typeof value === "function")
+    !(walkingResult && run.stopped && typeof value === "function")
   ) {
     // An async source that already runs: show its latest result here too (a
     // finished one writes nothing more, so there is no place to record)
     if (isSyncFunction(value)) {
       rerun = true
     }
-    if (key && parent && cbparent && !finished.has(value)) {
-      place(value, { key, parent, cbparent })
+    if (key && parent && cbparent && !run.finished) {
+      // only objects and functions have a run
+      place(/** @type {object} */ (value), { key, parent, cbparent })
     }
-    return generatorResults.get(value)
+    return run.result
   }
   if (key && parent && cbparent) {
     if (isAsyncIterableSource(value)) {
       const controller = start(value, { key, parent, cbparent })
       const { signal } = controller
-      const current = () => controllers.get(value) === controller
+      const run = runOf(value)
+      const current = () => run.controller === controller
       const hydrate = async () => {
         const iterable = typeof value === "function" ? value(signal) : value
         const iterator = iterable[Symbol.asyncIterator]()
-        iterators.set(value, iterator)
+        run.iterator = iterator
         for (;;) {
           const next = await iterator.next()
           if (next.done || signal.aborted || !current()) {
@@ -574,8 +623,8 @@ const walk = (value, key, parent, cbparent, root) => {
           }
         }
         if (current()) {
-          finished.add(value)
-          placements.delete(value)
+          run.finished = true
+          run.places = undefined
         }
       }
       hydrate().catch((error) => {
@@ -589,16 +638,17 @@ const walk = (value, key, parent, cbparent, root) => {
     if (isPromiseSource(value)) {
       const controller = start(value, { key, parent, cbparent })
       const { signal } = controller
+      const run = runOf(value)
       const hydrate = async () => {
         const result = await (typeof value === "function"
           ? value(signal)
           : value)
-        if (signal.aborted || controllers.get(value) !== controller) {
+        if (signal.aborted || run.controller !== controller) {
           return
         }
         processResult(value, result)
-        finished.add(value)
-        placements.delete(value)
+        run.finished = true
+        run.places = undefined
       }
       hydrate().catch((error) => {
         if (!signal.aborted) {
@@ -624,7 +674,7 @@ const walk = (value, key, parent, cbparent, root) => {
       // whenever an enclosing async source yields (see walkingResult)
       rerun = true
       const newValue = walk(value(), key, parent, cbparent, false)
-      generatorResults.set(value, newValue)
+      runOf(value).result = newValue
       return newValue
     }
   }
@@ -719,7 +769,7 @@ const copy = (value, cbparent, root) => {
     }
   if (!rerun && reusable.has(value)) {
     copies.set(value, newVal)
-    keptFrom.set(newVal, value)
+    fields(newVal)[originalKey] = value
   }
   rerun ||= outerRerun
   // If we are at the root and did a pass with no async work the promise should resolve

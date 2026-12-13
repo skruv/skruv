@@ -453,15 +453,25 @@ const renderNode = (current, currentNode, parentNode, ns, forceFull) => {
   /** @type {Record<string, unknown>} */
   let attributes = {}
   let oldAttributes = attributesMap.get(el)
-  // A plain object first is the attributes: its prototype is some realm's
+  // Plain objects first are the attributes: their prototype is some realm's
   // Object.prototype (one whose own prototype is null), so an object made in
   // another realm (an iframe, or JSON fetched during SSR) counts too
-  // (text and booleans have prototypes whose own prototype is not null)
-  const first = children[0]
-  const proto = first && Object.getPrototypeOf(first)
-  if (proto && !Object.getPrototypeOf(proto) && !first.isSkruvDom) {
-    attributes = /** @type {Record<string, unknown>} */ (first)
-    children = children.slice(1)
+  // (text and booleans have prototypes whose own prototype is not null).
+  // Several are merged, later ones winning: an async child can then add
+  // attributes (li({ skruvKey }, follow(todo, t => [{ class }, …])))
+  let count = 0
+  for (const child of children) {
+    const proto = child && Object.getPrototypeOf(child)
+    if (!proto || Object.getPrototypeOf(proto) || child.isSkruvDom) {
+      break
+    }
+    count++
+  }
+  if (count) {
+    attributes = /** @type {Record<string, unknown>} */ (
+      count === 1 ? children[0] : Object.assign({}, ...children.slice(0, count))
+    )
+    children = children.slice(count)
     if (!oldAttributes) {
       oldAttributes = {}
       attributesMap.set(el, oldAttributes)

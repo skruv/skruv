@@ -8,7 +8,7 @@ import untilAborted from "../utils/generators/untilAborted.js"
 import wait from "../utils/generators/waitPromise.js"
 import { createState } from "../utils/state.js"
 import { hydrationPromise, syncify } from "../utils/syncify.js"
-import isolated, { findAll } from "./isolated.js"
+import isolated, { findAll, mini } from "./isolated.js"
 
 /** Let microtasks and one macrotask run. */
 const settle = async () => {
@@ -154,6 +154,33 @@ isolated("teardown of async components", () => {
     assert.ok(signal.reason instanceof DOMException)
     assert.strictEqual(signal.reason.name, "AbortError")
     assert.strictEqual(cleanedUp, true)
+  })
+})
+
+isolated("teardown of getGenerator children", () => {
+  const { html, head, body, main, p } = elementFactory
+
+  test("a removed getGenerator child stops following its key", async () => {
+    const state = createState({ show: true, n: 0 })
+    const view = async function* () {
+      for await (const show of state.getGenerator("show")) {
+        yield show ? p(state.getGenerator("n")) : null
+      }
+    }
+    render(syncify(html(head(), body(main(view)))))
+    await settle()
+    const [shown] = findAll(document.documentElement, "p")
+    assert.strictEqual(mini(shown).textContent, "0")
+    state.n = 1
+    await settle()
+    assert.strictEqual(mini(shown).textContent, "1")
+    state.show = false
+    await settle()
+    assert.strictEqual(findAll(document.documentElement, "p").length, 0)
+    // The removed element is not written to any more
+    state.n = 2
+    await settle()
+    assert.strictEqual(mini(shown).textContent, "1")
   })
 })
 

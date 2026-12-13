@@ -10,15 +10,20 @@
 - `follow(source, build)` (`utils/generators/follow.js`): shows
   `build(value)` for every value of `source`, and is closed with it when its
   element is removed. With `shallow`, each row of a long list follows its
-  own item, and a toggle renders that row only: 9 ms instead of 32 ms with
+  own item, and a toggle renders that row only: 10 ms instead of 37 ms with
   `memo` alone at 10,000 rows in Chromium. The README shows the pattern
   ("Rows that update themselves").
+- Plain objects at the start of an element's children are all attributes,
+  merged in order (later ones win); before, a second one was an error. An
+  async child can so set attributes of its element: `li({ skruvKey: todo },
+  follow(todo, (t) => [{ class: t.done && "done" }, t.text]))`. The types
+  allow it and check those attributes like the element's own.
 - `memo(build, { follows: true })`: for rows that show their item's changes
   themselves; only the row's other arguments build it again.
 - The skill has a "Very long lists" version of its app pattern: rows follow
   their todos, the filter is CSS, the counter is kept by the actions, and
   saving waits a second. A toggle at 10,000 rows takes 25 ms instead of
-  68 ms in Chromium.
+  about 70 ms in Chromium.
 - `memo` rows with async components are skipped too: their components keep
   running and update the row in place. A row removed and shown again starts
   its components anew.
@@ -34,7 +39,12 @@
   left on the abort promise for every value.
 - A stopped component's signal aborts with one shared `AbortError`, and
   sources that are not functions (which never see a signal) get no
-  `AbortController`. Removing many rows is cheaper.
+  `AbortController`.
+- syncify keeps what it knows about a source in one record instead of six
+  maps, and stops a removed row's state subscription without waking it just
+  to end. With `follow`, clearing 10,000 rows that update themselves takes
+  159 ms in Chromium, against 251 ms with a generator per row before these
+  changes (137 ms for `memo` rows without a subscription).
 - `examples/ssr-data/`: a server-rendered page that sends the state it
   loaded to the browser, as JSON in the page, so the browser does not load
   the data again. The agent skill shows the same in its SSR section, tested

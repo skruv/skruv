@@ -216,6 +216,14 @@ const nonReactiveKind = (v) => {
   return undefined
 }
 
+/** @type {IteratorReturnResult<undefined>} */
+const DONE = { done: true, value: undefined }
+/**
+ * Closes an iterator without settling a `next()` that waits: only for a
+ * consumer that will never look at it again. syncify uses it to stop a source
+ * it alone iterates (a removed row), which saves waking it just to end.
+ */
+const detach = Symbol.for("skruv.detach")
 /**
  * Marks iterators whose `return()` also ends a `next()` that is waiting, so
  * `untilAborted` can pass their values through without racing each one.
@@ -247,6 +255,13 @@ const iterate = (handler, read, own = false) => {
   handler._subscribers++
   /** @type {Set<() => void>} */
   const parked = new Set()
+  /** Release the subscription; parked next() calls are left as they are */
+  const close = () => {
+    if (!closed) handler._subscribers--
+    closed = true
+    for (const wake of parked) waiters.delete(wake)
+    parked.clear()
+  }
 
   // A cast, not a type: the mark is not part of AsyncIterator
   return /** @type {AsyncIterator<V, undefined>} */ ({
@@ -267,16 +282,15 @@ const iterate = (handler, read, own = false) => {
       seen = version()
       return { done: false, value: read() }
     },
-    return: async () => {
-      if (!closed) handler._subscribers--
-      closed = true
-      for (const wake of parked) {
-        waiters.delete(wake)
-        wake()
-      }
-      parked.clear()
-      return { done: true, value: undefined }
+    // Not async: closing many subscriptions at once (a long list cleared)
+    // should not cost a promise chain each
+    return: () => {
+      const waiting = [...parked]
+      close()
+      for (const wake of waiting) wake()
+      return Promise.resolve(DONE)
     },
+    [detach]: close,
   })
 }
 
@@ -312,9 +326,13 @@ const skipRepeats = (iterator) => {
         }
       }
     },
-    return: async () => {
-      await iterator.return?.()
-      return { done: true, value: undefined }
+    return: () => {
+      const closing = iterator.return?.()
+      return closing ? closing.then(() => DONE) : Promise.resolve(DONE)
+    },
+    [detach]: () => {
+      const inner = /** @type {{ [detach]?: () => void }} */ (iterator)
+      inner[detach]?.()
     },
   })
 }
