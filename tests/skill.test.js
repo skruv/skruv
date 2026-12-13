@@ -154,4 +154,44 @@ console.log(toHTML(getDocumentElement(), "", {}))
     assert.ok(inline, "the page has an inline module script")
     assert.ok(inline[1].includes("Clicked"), "the script is the app bundle")
   })
+
+  test("the SSR state example sends the loaded state with the page", async () => {
+    const dir = join(project.dir, "ssr-state")
+    await mkdir(dir)
+    await writeFile(
+      join(dir, "app.js"),
+      codeBlock("- Data the server loaded is not in the browser", "js"),
+    )
+    await run(
+      process.execPath,
+      [join(root, "utils/bundle.js"), "app.js", "app.min.js"],
+      { cwd: dir },
+    )
+    const compiled = await compileBundle(
+      await readFile(join(dir, "app.min.js"), "utf8"),
+    )
+    const realFetch = globalThis.fetch
+    /** @type {string[]} */
+    const requested = []
+    globalThis.fetch = async (url) => {
+      requested.push(String(url))
+      return Response.json([{ text: "Buy milk" }])
+    }
+    try {
+      const { body, status } = await renderBundle(compiled, "http://localhost/")
+      assert.equal(status, 200)
+      assert.match(body, /<ul><li>Buy milk<\/li><\/ul>/)
+      const sent = body.match(
+        /<script type="application\/json" id="skruv-state">([^<]*)<\/script>/,
+      )
+      assert.ok(sent, "the page has the state as JSON")
+      assert.deepEqual(JSON.parse(sent[1]), {
+        todos: [{ text: "Buy milk" }],
+        loaded: true,
+      })
+      assert.deepEqual(requested, ["http://127.0.0.1:3000/api/todos.json"])
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
 })
