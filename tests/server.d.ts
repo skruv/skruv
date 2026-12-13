@@ -49,3 +49,13 @@ export declare const startServer: (script: string, args: string[], cwd: string, 
  * @param {string} text
  */
 export declare const ssrApp: (text: string) => string;
+/**
+ * Bundles `input` into `output` like `skruv-bundle` run in `cwd`, but in this
+ * process: every esbuild-wasm process starts and warms up its own copy of
+ * esbuild, which costs about a second of CPU. Tests that are not about the
+ * command itself use this, and share the copy that renderBundle uses.
+ * @param {string} input
+ * @param {string} output
+ * @param {string} cwd
+ */
+export declare const bundleApp: (input: string, output: string, cwd: string) => Promise<void>;

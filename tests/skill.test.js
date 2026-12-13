@@ -8,7 +8,7 @@ import { join } from "node:path"
 import { after, before, describe, test } from "node:test"
 import { promisify } from "node:util"
 import { compileBundle, renderBundle } from "../utils/renderBundle.js"
-import { makeProject, root } from "./server.js"
+import { bundleApp, makeProject, root } from "./server.js"
 
 const run = promisify(execFile)
 const skillDir = join(root, "skills/skruv")
@@ -137,11 +137,7 @@ console.log(toHTML(getDocumentElement(), "", {}))
       join(dir, "app.js"),
       codeBlock("- The app must `await hydrationPromise`", "js"),
     )
-    await run(
-      process.execPath,
-      [join(root, "utils/bundle.js"), "app.js", "app.min.js"],
-      { cwd: dir },
-    )
+    await bundleApp("app.js", "app.min.js", dir)
     const source = await readFile(join(dir, "app.min.js"), "utf8")
     const { body, status } = await renderBundle(
       await compileBundle(source),
@@ -162,11 +158,7 @@ console.log(toHTML(getDocumentElement(), "", {}))
       join(dir, "app.js"),
       codeBlock("- Data the server loaded is not in the browser", "js"),
     )
-    await run(
-      process.execPath,
-      [join(root, "utils/bundle.js"), "app.js", "app.min.js"],
-      { cwd: dir },
-    )
+    await bundleApp("app.js", "app.min.js", dir)
     const compiled = await compileBundle(
       await readFile(join(dir, "app.min.js"), "utf8"),
     )
@@ -202,8 +194,10 @@ console.log(toHTML(getDocumentElement(), "", {}))
     await writeFile(
       join(dir, "test/app.test.js"),
       `import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { mock } from 'node:test'
 import 'skruv/utils/minidom.js'
+// The app saves a second after a change: a mocked clock skips the wait
+mock.timers.enable({ apis: ['setTimeout'] })
 /** @type {Map<string, string>} */
 const store = new Map()
 Object.defineProperty(globalThis, 'localStorage', { value: {
@@ -213,8 +207,9 @@ Object.defineProperty(globalThis, 'localStorage', { value: {
 const { state } = await import('../app.js')
 const { hydrationPromise } = await import('skruv/utils/syncify.js')
 
-const tick = () => new Promise(r => setTimeout(r, 0))
+const tick = () => new Promise(r => setImmediate(r))
 const act = async fn => { fn(); await tick(); await tick() }
+const later = async ms => { mock.timers.tick(ms); await tick(); await tick() }
 const findAll = (root, name) => root.childNodes.flatMap(c =>
   [...(c.nodeName === name ? [c] : []), ...findAll(c, name)])
 const $$ = (name, pred = () => true) => findAll(document.documentElement, name).filter(pred)
@@ -234,7 +229,7 @@ test('long list', async () => {
   // Text changed behind skruv's back shows which rows render again
   for (const span of $$('span')) span.textContent += '!'
   // Let the first save run (a second after start) before the toggle
-  await new Promise(r => setTimeout(r, 1100))
+  await later(1100)
   const before = store.get('todos')
   await act(() => $$('input', i => i.getAttribute('type') === 'checkbox')[1].dispatchEvent({ type: 'change' }))
   assert.equal($$('li')[1], rows[1])
@@ -250,7 +245,7 @@ test('long list', async () => {
   assert.equal($$('footer')[0].textContent, '1 left')
   assert.equal($$('li').length, 2)
 
-  await new Promise(r => setTimeout(r, 1100))
+  await later(1100)
   assert.deepEqual(JSON.parse(store.get('todos') ?? 'null'), {
     todos: [{ text: 'b', done: true }, { text: 'c', done: false }],
     filter: 'open',
