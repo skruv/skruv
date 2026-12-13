@@ -151,6 +151,8 @@ isolated("teardown of async components", () => {
     state.show = false // n never changes again: before, Counter waited forever
     await settle()
     assert.strictEqual(signal.aborted, true)
+    assert.ok(signal.reason instanceof DOMException)
+    assert.strictEqual(signal.reason.name, "AbortError")
     assert.strictEqual(cleanedUp, true)
   })
 })

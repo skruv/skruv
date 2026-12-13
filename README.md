@@ -389,33 +389,35 @@ const list = async function* () {
 
 With `memo`, a change to one item still runs the list generator, which maps
 every item. To update only that row, let the list wake only when items are
-added, removed or moved (`shallow`), and give each row a component that
-follows its own item:
+added, removed or moved (`shallow`), and let each row follow its own item
+(`follow`):
 
 ```js
-import untilAborted from "skruv/utils/generators/untilAborted.js"
+import follow from "skruv/utils/generators/follow.js"
 import { memo } from "skruv/utils/memo.js"
 import { shallow } from "skruv/utils/state.js"
 
-const row = memo((todo) =>
-  li(
-    { skruvKey: todo },
-    // follows this todo only; stops when the row is removed
-    async function* (signal) {
-      for await (const t of untilAborted(todo, signal)) {
-        yield label(
+const row = memo(
+  (todo) =>
+    li(
+      { skruvKey: todo },
+      // shows the todo again whenever it changes; stops when the row is removed
+      follow(todo, (t) =>
+        label(
+          { class: t.done && "done" },
           input({
             type: "checkbox",
             checked: t.done,
             onchange: () => {
-              t.done = !t.done
+              todo.done = !todo.done
             },
           }),
           t.text,
-        )
-      }
-    },
-  ),
+        ),
+      ),
+    ),
+  // the row follows its todo itself: a change to it does not build it again
+  { follows: true },
 )
 
 const list = async function* () {
@@ -423,30 +425,40 @@ const list = async function* () {
 }
 ```
 
-- Toggling a todo wakes only its row's component, which renders that row:
-  the list generator does not run, and no other row is touched.
+- Toggling a todo renders only its row: the list generator does not run,
+  and no other row is touched.
 - Adding, removing or moving todos wakes the list. Rows keep their
-  elements and their running components; a row removed and shown again
-  starts its component anew.
-- Attributes of the `li` itself are built once per item version, by `memo`,
-  and are not followed by the component: put what changes with the item
-  (`class: done`) inside the component's content.
+  elements and what they follow; a row removed and shown again starts
+  following anew.
+- `follow(source, build)` shows `build(value)` for every value of `source`.
+  An async generator component that loops over
+  `untilAborted(todo, signal)` works too, but costs more to start and stop.
+- `{ follows: true }` tells `memo` the row shows its item's changes itself,
+  so only the row's other arguments build it again. Without it, a changed
+  todo's row is built again (and starts following again) at the list's
+  next change.
+- Attributes of the `li` itself are built once, by `memo`, and are not
+  followed: put what changes with the item (`class: done`) inside what
+  `follow` builds.
 - Other subscriptions still see every change: a counter that loops over
-  `state` (`${s.todos.filter(…).length} left`) runs on every toggle.
+  `state` (`${s.todos.filter(…).length} left`) runs on every toggle. The
+  skill's "Very long lists" app keeps the counter, the filter and saving
+  off a toggle too.
 - Measured in Chromium with 10,000 rows (median of 5):
 
   |                       | `memo`   | rows that update themselves |
   | --------------------- | -------- | --------------------------- |
-  | create                | 1,212 ms | 1,644 ms                    |
-  | toggle 1 row          | 46 ms    | 13 ms (one frame)           |
-  | update every 10th row | 108 ms   | 98 ms                       |
-  | reverse               | 703 ms   | 648 ms                      |
-  | remove first row      | 342 ms   | 316 ms                      |
-  | clear                 | 140 ms   | 251 ms                      |
+  | create                | 1,130 ms | 1,151 ms                    |
+  | toggle 1 row          | 32 ms    | 9 ms (one frame)            |
+  | update every 10th row | 98 ms    | 79 ms                       |
+  | swap 2 rows           | 296 ms   | 287 ms                      |
+  | reverse               | 741 ms   | 762 ms                      |
+  | remove first row      | 329 ms   | 349 ms                      |
+  | clear                 | 141 ms   | 194 ms                      |
 
-  Each row is a running component, so creating and clearing cost more. Use
-  it when single items change often in a long list; `memo` alone is
-  simpler and enough for most lists.
+  Each row keeps a subscription to its item, so clearing costs more. Use it
+  when single items change often in a long list; `memo` alone is simpler
+  and enough for most lists.
 
 ## Component lifecycle
 
@@ -654,15 +666,16 @@ scanner reads JSX text as if it were code. In files with JSX this means:
 
 ## Generator helpers (`utils/generators/`)
 
-| Helper                                            | Description                                                                                                                                                       |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `addLoader(component, loader, ms = 300, signal?)` | Shows `loader` if `component` has not yielded after `ms`. Give the loader `skruvFinished: false`. See the [loader example](./examples/loader/index.js) and below. |
-| `combineGens(...gens)`                            | Yields the latest value of every generator whenever one of them yields. Ends when they all have ended.                                                            |
-| `combineGensSettled(...gens)`                     | Like `combineGens`, but only once every generator has yielded (any value, including `0` and `""`).                                                                |
-| `waitPromise(ms, value?)`                         | A promise that resolves with `value` after `ms`.                                                                                                                  |
-| `waitGen(ms, value)`, `interval(ms, value)`       | Yield `value` once after `ms`, or `ms` after each `next()`.                                                                                                       |
-| `fromCallback(setup)`                             | Turns a callback-based source into an async generator. See below.                                                                                                 |
-| `untilAborted(iterable, signal)`                  | Iterates `iterable` until `signal` aborts, then ends the loop at once and closes the source (e.g. a state subscription).                                          |
+| Helper                                            | Description                                                                                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addLoader(component, loader, ms = 300, signal?)` | Shows `loader` if `component` has not yielded after `ms`. Give the loader `skruvFinished: false`. See the [loader example](./examples/loader/index.js) and below.      |
+| `combineGens(...gens)`                            | Yields the latest value of every generator whenever one of them yields. Ends when they all have ended.                                                                 |
+| `combineGensSettled(...gens)`                     | Like `combineGens`, but only once every generator has yielded (any value, including `0` and `""`).                                                                     |
+| `waitPromise(ms, value?)`                         | A promise that resolves with `value` after `ms`.                                                                                                                       |
+| `waitGen(ms, value)`, `interval(ms, value)`       | Yield `value` once after `ms`, or `ms` after each `next()`.                                                                                                            |
+| `fromCallback(setup)`                             | Turns a callback-based source into an async generator. See below.                                                                                                      |
+| `untilAborted(iterable, signal)`                  | Iterates `iterable` until `signal` aborts, then ends the loop at once and closes the source (e.g. a state subscription).                                               |
+| `follow(source, build)`                           | Shows `build(value)` for every value of `source`; closed (with `source`) when its element is removed. See [Rows that update themselves](#rows-that-update-themselves). |
 
 Ending any of them early (`break`, `return()`, or `untilAborted` when a
 component is removed) clears their timers at once and closes the sources of

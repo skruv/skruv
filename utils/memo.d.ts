@@ -31,11 +31,24 @@
  * Each `memo` call keeps its own cache, so the same item can have different
  * rows in different lists.
  *
+ * With `{ follows: true }`, the row shows changes of its item itself (with
+ * `follow` or a component that subscribes to it), so a change to the item
+ * does not build it again: only other arguments do. Building it again would
+ * restart what follows the item, for nothing.
+ *
+ * ```js
+ * const row = memo((todo) =>
+ *   li({ skruvKey: todo }, follow(todo, (t) => span(t.text))), { follows: true })
+ * ```
+ *
  * @template [I=any] the item: a `createState` object, or anything else (built every time)
  * @template {unknown[]} [A=[]] the extra arguments
  * @template [V=unknown] what `build` returns
  * @param {(item: I, ...args: A) => V} build
+ * @param {{ follows?: boolean }} [options]
  * @returns {(item: I, ...args: A) => V}
  */
-export declare const memo: <I = any, A extends unknown[] = [], V = unknown>(build: (item: I, ...args: A) => V) => (item: I, ...args: A) => V;
+export declare const memo: <I = any, A extends unknown[] = [], V = unknown>(build: (item: I, ...args: A) => V, { follows }?: {
+    follows?: boolean;
+}) => (item: I, ...args: A) => V;
 export default memo;

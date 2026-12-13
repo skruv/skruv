@@ -5,6 +5,12 @@ const asyncDispose = /** @type {typeof Symbol.asyncDispose} */ (
 )
 
 /**
+ * Marks iterators whose `return()` also ends a `next()` that is waiting, so
+ * `untilAborted` can pass their values through without racing each one.
+ */
+const endsOnReturn = Symbol.for("skruv.endsOnReturn")
+
+/**
  * Turns a callback-style source into an async iterator. `setupFunc` is called
  * on the first `next()` with:
  *
@@ -143,6 +149,7 @@ const fromCallback = (setupFunc) => {
       close()
     },
   }
+  Object.assign(iterator, { [endsOnReturn]: true })
   const generator = /** @type {AsyncGenerator<T>} */ (iterator)
   return generator
 }

@@ -14,6 +14,22 @@
  */
 
 let hydrating = true
+/**
+ * Key of a syncified vnode's link to the syncified vnode it sits in, to find
+ * a skruvOnError above it. A field rather than a WeakMap: one is set for
+ * every vnode copy, and WeakMap entries keyed by short-lived objects cost a
+ * lot of garbage collection in long lists. A symbol keeps it out of JSON and
+ * `for…in`.
+ */
+const enclosingKey = Symbol("enclosing")
+/**
+ * @param {object} vnode a syncified vnode
+ * @param {Rerenderable} parent
+ */
+const setEnclosing = (vnode, parent) => {
+  const target = /** @type {Record<symbol, unknown>} */ (vnode)
+  target[enclosingKey] = parent
+}
 /** Async source -> its latest syncified result (`null` until it resolves). @type {WeakMap<object, unknown>} */
 let generatorResults = new WeakMap()
 /**
@@ -42,8 +58,6 @@ let controllers = new WeakMap()
 let iterators = new WeakMap()
 /** Syncified vnode -> the async sources placed directly in it. @type {WeakMap<object, Set<object>>} */
 let placedIn = new WeakMap()
-/** Syncified vnode -> the syncified vnode it sits in, to find a skruvOnError above it. @type {WeakMap<object, object>} */
-let enclosing = new WeakMap()
 let hydrationResolve = () => {}
 export let hydrationPromise = new Promise((resolve) => {
   hydrationResolve = () => {
@@ -105,7 +119,6 @@ export const reset = () => {
   controllers = new WeakMap()
   iterators = new WeakMap()
   placedIn = new WeakMap()
-  enclosing = new WeakMap()
   copies = new WeakMap()
   keptFrom = new WeakMap()
   hydrationResolve = () => {}
@@ -197,6 +210,24 @@ const place = (value, placement) => {
 }
 
 /**
+ * The reason a stopped source's signal aborts with: one AbortError shared by
+ * all, since making one per source is a noticeable part of removing many rows.
+ * Made by aborting a controller, so no DOMException global is needed (the
+ * SSR context has none).
+ * @type {unknown}
+ */
+let stopReason
+/** @returns {unknown} */
+const removedReason = () => {
+  if (stopReason === undefined) {
+    const controller = new AbortController()
+    controller.abort()
+    stopReason = controller.signal.reason
+  }
+  return stopReason
+}
+
+/**
  * Stop an async source that no place uses any more: abort its signal, close
  * its iterator and stop waiting for it during hydration.
  * @param {object} value the async source
@@ -212,7 +243,7 @@ const stop = (value) => {
   if (hydrating && !waitingGens.size) {
     hydrationResolve()
   }
-  controllers.get(value)?.abort()
+  controllers.get(value)?.abort(removedReason())
   iterators
     .get(value)
     ?.return?.()
@@ -290,9 +321,29 @@ const start = (value, placement) => {
   stopped.delete(value)
   generatorResults.set(value, null)
   place(value, placement)
-  const controller = new AbortController()
+  // Only a function receives the signal; for an iterable or a promise a
+  // flag that stop() sets does the same job, and is much cheaper to make
+  // and to abort for every row of a long list
+  const controller =
+    typeof value === "function" ? new AbortController() : stopFlag()
   controllers.set(value, controller)
   return controller
+}
+
+/**
+ * The part of an AbortController that a run without a function uses.
+ * @returns {AbortController}
+ */
+const stopFlag = () => {
+  const signal = { aborted: false }
+  return /** @type {AbortController} */ (
+    /** @type {unknown} */ ({
+      signal,
+      abort: () => {
+        signal.aborted = true
+      },
+    })
+  )
 }
 
 /**
@@ -350,7 +401,7 @@ const errorHandler = (vnode) => {
   for (
     let current = /** @type {any} */ (vnode);
     current;
-    current = enclosing.get(current)
+    current = current[enclosingKey]
   ) {
     const handler = current.isSkruvDom === true && current.c?.[0]?.skruvOnError
     if (typeof handler === "function") {
@@ -481,6 +532,10 @@ const walk = (value, key, parent, cbparent, root) => {
   if (typeof value === "function" && parent && customElementProps.has(parent)) {
     return value
   }
+  // Vnodes and arrays are never async sources: copy them right away
+  if (isRecord(value) && (value.isSkruvDom === true || Array.isArray(value))) {
+    return copy(value, cbparent, root)
+  }
   if (
     (typeof value === "object" || typeof value === "function") &&
     generatorResults.has(value) &&
@@ -574,50 +629,79 @@ const walk = (value, key, parent, cbparent, root) => {
     }
   }
   if (isRecord(value)) {
-    const kept = copies.get(value)
-    if (kept) {
-      // It may sit somewhere else now: errors in it go to the new parent
-      if (cbparent) {
-        enclosing.set(kept, cbparent)
+    return copy(value, cbparent, root)
+  }
+  // Remaining values (undefined, bigint, symbol, root-level functions) are kept
+  return value
+}
+
+/**
+ * walk for an object: a copy of it with its async parts started, or the kept
+ * copy of a reusable vnode.
+ * @param {Record<string, unknown>} value
+ * @param {Rerenderable | null} cbparent
+ * @param {boolean} root
+ * @returns {unknown}
+ */
+const copy = (value, cbparent, root) => {
+  const kept = copies.get(value)
+  if (kept) {
+    // It may sit somewhere else now: errors in it go to the new parent
+    if (cbparent) {
+      setEnclosing(kept, cbparent)
+    }
+    return kept
+  }
+  const outerRerun = rerun
+  rerun = false
+  /** @type {Container} */
+  let newVal = {}
+  /** @type {Rerenderable | null} */
+  let cb = newVal
+  if (value.isSkruvDom === true) {
+    newVal.r = () => {
+      if ((hydrating && !waitingGens.size) || !hydrating) {
+        hydrationResolve()
       }
-      return kept
+      return true
     }
-    const outerRerun = rerun
-    rerun = false
-    /** @type {Container} */
-    let newVal = {}
-    /** @type {Rerenderable | null} */
-    let cb = newVal
-    if (value.isSkruvDom === true) {
-      newVal.r = () => {
-        if ((hydrating && !waitingGens.size) || !hydrating) {
-          hydrationResolve()
-        }
-        return true
+    // render calls this when the vnode no longer renders anything
+    const vnode = newVal
+    newVal.released = () => release(vnode)
+    if (cbparent) {
+      setEnclosing(vnode, cbparent)
+    }
+  } else if (cbparent?.r) {
+    cb = cbparent
+  }
+  if (Array.isArray(value)) {
+    // Written into by index like any other container
+    newVal = /** @type {Container} */ (/** @type {unknown} */ ([]))
+  }
+  if (customElementAttributes.has(value)) {
+    customElementProps.add(newVal)
+  }
+  if (value.isSkruvDom === true && String(value.t).includes("-")) {
+    const attributes = attributesOf(value)
+    if (attributes) {
+      customElementAttributes.add(attributes)
+    }
+  }
+  // Object with dummy default rerender callback
+  if (Array.isArray(value)) {
+    // An index loop: for…in over an array is slow, and arrays have no
+    // skruvKey to keep
+    for (let i = 0; i < value.length; i++) {
+      if (!(i in value)) {
+        continue
       }
-      // render calls this when the vnode no longer renders anything
-      const vnode = newVal
-      newVal.released = () => release(vnode)
-      if (cbparent) {
-        enclosing.set(vnode, cbparent)
-      }
-    } else if (cbparent?.r) {
-      cb = cbparent
-    }
-    if (Array.isArray(value)) {
-      // Written into by index like any other container
-      newVal = /** @type {Container} */ (/** @type {unknown} */ ([]))
-    }
-    if (customElementAttributes.has(value)) {
-      customElementProps.add(newVal)
-    }
-    if (value.isSkruvDom === true && String(value.t).includes("-")) {
-      const attributes = attributesOf(value)
-      if (attributes) {
-        customElementAttributes.add(attributes)
+      const child = value[i]
+      const partialNewVal = walk(child, String(i), newVal, cb, false)
+      if (partialNewVal !== null || child === null) {
+        newVal[i] = partialNewVal
       }
     }
-    // Object with dummy default rerender callback
+  } else
     for (const key in value) {
       // skruvKey values are identity: keep them by reference so keyed
       // reconciliation can match nodes across yields (deep copying them
@@ -633,19 +717,16 @@ const walk = (value, key, parent, cbparent, root) => {
         newVal[key] = partialNewVal
       }
     }
-    if (!rerun && reusable.has(value)) {
-      copies.set(value, newVal)
-      keptFrom.set(newVal, value)
-    }
-    rerun ||= outerRerun
-    // If we are at the root and did a pass with no async work the promise should resolve
-    if (root && hydrating && !waitingGens.size) {
-      hydrationResolve()
-    }
-    return newVal
+  if (!rerun && reusable.has(value)) {
+    copies.set(value, newVal)
+    keptFrom.set(newVal, value)
   }
-  // Remaining values (undefined, bigint, symbol, root-level functions) are kept
-  return value
+  rerun ||= outerRerun
+  // If we are at the root and did a pass with no async work the promise should resolve
+  if (root && hydrating && !waitingGens.size) {
+    hydrationResolve()
+  }
+  return newVal
 }
 
 /**

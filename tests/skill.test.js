@@ -194,4 +194,77 @@ console.log(toHTML(getDocumentElement(), "", {}))
       globalThis.fetch = realFetch
     }
   })
+
+  test("the long-list app toggles one row, keeps its count and saves later", async () => {
+    const dir = join(project.dir, "long-list")
+    await mkdir(join(dir, "test"), { recursive: true })
+    await writeFile(join(dir, "app.js"), codeBlock("### Very long lists", "js"))
+    await writeFile(
+      join(dir, "test/app.test.js"),
+      `import assert from 'node:assert/strict'
+import test from 'node:test'
+import 'skruv/utils/minidom.js'
+/** @type {Map<string, string>} */
+const store = new Map()
+Object.defineProperty(globalThis, 'localStorage', { value: {
+  getItem: (key) => store.get(key) ?? null,
+  setItem: (key, value) => { store.set(key, value) },
+} })
+const { state } = await import('../app.js')
+const { hydrationPromise } = await import('skruv/utils/syncify.js')
+
+const tick = () => new Promise(r => setTimeout(r, 0))
+const act = async fn => { fn(); await tick(); await tick() }
+const findAll = (root, name) => root.childNodes.flatMap(c =>
+  [...(c.nodeName === name ? [c] : []), ...findAll(c, name)])
+const $$ = (name, pred = () => true) => findAll(document.documentElement, name).filter(pred)
+
+await hydrationPromise
+await tick()
+
+test('long list', async () => {
+  const input = $$('input', i => i.getAttribute('name') === 'todo')[0]
+  for (const text of ['a', 'b', 'c']) {
+    input.value = text
+    await act(() => $$('form')[0].dispatchEvent({ type: 'submit' }))
+  }
+  const rows = $$('li')
+  assert.deepEqual(rows.map(r => r.textContent), ['a×', 'b×', 'c×'])
+  assert.equal($$('footer')[0].textContent, '3 left')
+  // Text changed behind skruv's back shows which rows render again
+  for (const span of $$('span')) span.textContent += '!'
+  // Let the first save run (a second after start) before the toggle
+  await new Promise(r => setTimeout(r, 1100))
+  const before = store.get('todos')
+  await act(() => $$('input', i => i.getAttribute('type') === 'checkbox')[1].dispatchEvent({ type: 'change' }))
+  assert.equal($$('li')[1], rows[1])
+  assert.equal($$('label')[1].getAttribute('class'), 'done')
+  assert.deepEqual($$('span').map(s => s.textContent), ['a!', 'b', 'c!'])
+  assert.equal($$('footer')[0].textContent, '2 left')
+  assert.equal(store.get('todos'), before, 'not saved during the toggle')
+
+  await act(() => $$('button', b => b.textContent === 'open')[0].dispatchEvent({ type: 'click' }))
+  assert.equal($$('div', d => d.getAttribute('data-filter') === 'open').length, 1)
+  await act(() => $$('button', b => b.getAttribute('aria-label') === 'Delete a')[0].dispatchEvent({ type: 'click' }))
+  assert.equal($$('footer')[0].textContent, '1 left')
+  assert.equal($$('li').length, 2)
+
+  await new Promise(r => setTimeout(r, 1100))
+  assert.deepEqual(JSON.parse(store.get('todos') ?? 'null'), {
+    todos: [{ text: 'b', done: true }, { text: 'c', done: false }],
+    filter: 'open',
+  })
+  assert.equal(state.left, 1)
+})
+`,
+    )
+    const { NODE_TEST_CONTEXT: _, ...env } = process.env
+    const { stdout } = await run(
+      process.execPath,
+      ["--test", "--test-reporter=tap", "test/app.test.js"],
+      { cwd: dir, env },
+    ).catch((/** @type {{ stdout: string }} */ error) => error)
+    assert.match(stdout, /# pass 1/, stdout)
+    assert.match(stdout, /# fail 0/)
+  })
 })

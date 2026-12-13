@@ -11,6 +11,10 @@
  * }
  * ```
  *
+ * Written as an iterator object rather than an async generator: it adds
+ * little to each value, which matters when every row of a long list
+ * follows its own item.
+ *
  * @template T
  * @param {AsyncIterable<T>} iterable
  * @param {AbortSignal} signal

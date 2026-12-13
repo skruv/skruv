@@ -5,6 +5,12 @@ const asyncDispose = /** @type {typeof Symbol.asyncDispose} */ (
 )
 
 /**
+ * Marks iterators whose `return()` also ends a `next()` that is waiting, so
+ * `untilAborted` can pass their values through without racing each one.
+ */
+const endsOnReturn = Symbol.for("skruv.endsOnReturn")
+
+/**
  * Yields `value` every `time` ms, counted from each `next()` call, so a slow
  * consumer gets no backlog. Ending it (`break`, `return()`, `untilAborted`)
  * clears the timer at once.
@@ -60,6 +66,7 @@ const interval = (time, value) => {
       close()
     },
   }
+  Object.assign(iterator, { [endsOnReturn]: true })
   const generator = /** @type {AsyncGenerator<T>} */ (iterator)
   return generator
 }

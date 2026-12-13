@@ -217,6 +217,12 @@ const nonReactiveKind = (v) => {
 }
 
 /**
+ * Marks iterators whose `return()` also ends a `next()` that is waiting, so
+ * `untilAborted` can pass their values through without racing each one.
+ */
+const endsOnReturn = Symbol.for("skruv.endsOnReturn")
+
+/**
  * An endless async iterator over a state level. It yields `read()` right away,
  * then again after every change, and ends only when `return()` is called (what
  * `break`/`throw` in a `for await` does, and what a framework holding the
@@ -242,7 +248,9 @@ const iterate = (handler, read, own = false) => {
   /** @type {Set<() => void>} */
   const parked = new Set()
 
-  return {
+  // A cast, not a type: the mark is not part of AsyncIterator
+  return /** @type {AsyncIterator<V, undefined>} */ ({
+    [endsOnReturn]: true,
     next: async () => {
       // Only wait if nothing changed since the last value we handed out.
       if (!closed && seen === version()) {
@@ -269,7 +277,7 @@ const iterate = (handler, read, own = false) => {
       parked.clear()
       return { done: true, value: undefined }
     },
-  }
+  })
 }
 
 /**
@@ -286,7 +294,9 @@ const skipRepeats = (iterator) => {
   let first = true
   /** @type {V | undefined} */
   let last
-  return {
+  // A cast, not a type: the mark is not part of AsyncIterator
+  return /** @type {AsyncIterator<V, undefined>} */ ({
+    [endsOnReturn]: true,
     next: async () => {
       for (;;) {
         const result = await iterator.next()
@@ -306,7 +316,7 @@ const skipRepeats = (iterator) => {
       await iterator.return?.()
       return { done: true, value: undefined }
     },
-  }
+  })
 }
 
 /** @implements {ProxyHandler<Dict>} */
