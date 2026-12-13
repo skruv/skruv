@@ -32,6 +32,23 @@ export const followed = [
   li(follow(todo, (t) => [{ title: t.text }, input({ type: "text" }), td()])),
 ]
 
+// Under syncify, an attribute value may come from a promise or an async
+// iterable, such as a state generator
+const app = createState({ filter: "all", label: "Todos", wide: false })
+export const asyncValues = [
+  li({ "data-filter": app.getGenerator("filter") }),
+  li({ title: Promise.resolve("Later"), class: app.getGenerator("label") }),
+  input({ size: (async function* () { yield 4 })() }),
+  li({ "aria-hidden": app.getGenerator("wide") }),
+  li({ title: async (signal: AbortSignal) => (signal.aborted ? null : "Loaded") }),
+  // @ts-expect-error: the values they give are checked like plain values
+  input({ dir: Promise.resolve("sideways") }),
+  // @ts-expect-error: objects are still not attribute values
+  img({ height: Promise.resolve({}) }),
+  // @ts-expect-error: event handlers stay functions
+  li({ onclick: Promise.resolve(() => {}) }),
+]
+
 // Globals skruv sets, readable without declaring them in the app
 export const ssr: boolean = !!globalThis.isSkruvSSR
 export const script: string | undefined = globalThis.skruvSSRScript
