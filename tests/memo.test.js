@@ -6,7 +6,7 @@ import untilAborted from "../utils/generators/untilAborted.js"
 import wait from "../utils/generators/waitPromise.js"
 import { memo } from "../utils/memo.js"
 import { createState, shallow, versionOf } from "../utils/state.js"
-import { syncify } from "../utils/syncify.js"
+import { hydrationPromise, syncify } from "../utils/syncify.js"
 import isolated, { findAll, mini } from "./isolated.js"
 
 const { body, html, li, ol, span } = elementFactory
@@ -480,6 +480,94 @@ isolated("memo", () => {
     assert.deepStrictEqual(
       findAll(document.documentElement, "li").map((r) => mini(r).textContent),
       ["b"],
+    )
+  })
+})
+
+isolated("first values at once", () => {
+  test("rows built with follow are complete when they first render, and are built once", async () => {
+    const state = createState({
+      todos: [
+        { text: "a", done: true },
+        { text: "b", done: false },
+      ],
+    })
+    let builds = 0
+    const row = memo(
+      /** @param {import("../utils/stateTypes.js").State<{ text: string, done: boolean }>} todo */
+      (todo) =>
+        li(
+          { skruvKey: todo },
+          follow(todo, (t) => {
+            builds++
+            return [{ class: t.done && "done" }, span(t.text)]
+          }),
+        ),
+      { follows: true },
+    )
+    const ready = hydrationPromise
+    // No await between syncify and the checks: the rows are whole at once
+    render(syncify(html(body(ol(state.todos.map((t) => row(t)))))))
+    const rows = findAll(document.documentElement, "li")
+    assert.deepStrictEqual(
+      rows.map((r) => [mini(r).getAttribute("class"), mini(r).textContent]),
+      [
+        ["done", "a"],
+        [null, "b"],
+      ],
+    )
+    assert.strictEqual(builds, 2)
+    // Nothing else was waited for, so hydration is done
+    assert.strictEqual(
+      await Promise.race([ready, wait(50).then(() => "waiting")]),
+      "",
+    )
+    // The value shown first is not given again: only a change builds a row
+    await wait(10)
+    assert.strictEqual(builds, 2)
+    const second = state.todos[1]
+    if (second) second.done = true
+    await wait(10)
+    assert.strictEqual(builds, 3)
+    assert.strictEqual(mini(rows[1]).getAttribute("class"), "done")
+    assert.deepStrictEqual(findAll(document.documentElement, "li"), rows)
+  })
+
+  test("a state generator child shows its value at once and follows it", async () => {
+    const state = createState({ title: "Todos" })
+    render(syncify(html(body(span(state.getGenerator("title"))))))
+    const [el] = findAll(document.documentElement, "span")
+    assert.strictEqual(mini(el).textContent, "Todos")
+    state.title = "Done"
+    await wait(10)
+    assert.strictEqual(mini(el).textContent, "Done")
+  })
+
+  test("an error building the first value goes to skruvOnError, as a later one does", async () => {
+    const state = createState({ todos: [{ text: "a" }] })
+    const tree = html(
+      body(
+        ol(
+          state.todos.map((todo) =>
+            li(
+              {
+                skruvKey: todo,
+                skruvOnError: (/** @type {unknown} */ error) =>
+                  `failed: ${error instanceof Error ? error.message : error}`,
+              },
+              follow(todo, (t) => {
+                throw new Error(t.text)
+              }),
+            ),
+          ),
+        ),
+      ),
+    )
+    render(syncify(tree))
+    await wait(10)
+    assert.deepStrictEqual(
+      findAll(document.documentElement, "li").map((r) => mini(r).textContent),
+      ["failed: a"],
     )
   })
 })

@@ -23,6 +23,13 @@
   state.getGenerator("filter") })`. The attribute follows the source, and
   the types check its values like plain ones. The skill's "Very long lists"
   app now type-checks as written.
+- A state subscription or `follow` gives syncify its first value at once
+  (`Symbol.for("skruv.takeCurrent")` on the iterator), and syncify shows it
+  in the same walk. A row that follows its todo is then complete, its own
+  attributes included, when it first renders, instead of rendering again a
+  moment later. Creating 10,000 such rows took 7 % longer than `memo` rows
+  in Chromium, against 14 % when each row waited for its first value. A
+  `getGenerator` child shows its value in the first render too.
 - `memo(build, { follows: true })`: for rows that show their item's changes
   themselves; only the row's other arguments build it again.
 - The skill has a "Very long lists" version of its app pattern: rows follow
