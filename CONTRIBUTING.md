@@ -11,6 +11,12 @@
   through keyed moves, and teardown of removed elements and async components.
   A test there marked `known` is an open issue: it is reported with ⚠ and does
   not fail the run. CI runs `test-browser` after `pre-release`.
+- The site (GitHub Pages, from this repository with Jekyll and `_config.yml`)
+  is `README.md`, with the examples included. CI builds it the way Pages does
+  (the `pages` job in `.github/workflows/test.yml`) and fails if the build
+  fails or the site lacks the index page or the examples. Files that are not
+  part of the site, such as the agent skill, are listed under `exclude` in
+  `_config.yml`.
 - `npm run typecheck` runs `tsc`. It emits `.d.ts` files next to the sources; run
   `npm run cleanup` first if it complains that it would overwrite input files.
 - `npm run lint` checks with Biome, `npm run lint-fix` applies fixes.

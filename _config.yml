@@ -3,3 +3,13 @@ highlighter: rouge
 kramdown:
   math_engine: mathjax
   syntax_highlighter: rouge
+# Not part of the site. skills/ holds the agent skill, which is shipped in the
+# npm package and read by agents as plain Markdown: Jekyll would otherwise
+# render its front matter and content as a page. GitHub Pages runs Jekyll 3,
+# where this list replaces the default one, so the defaults are repeated.
+exclude:
+  - skills
+  - node_modules
+  - vendor
+  - Gemfile
+  - Gemfile.lock

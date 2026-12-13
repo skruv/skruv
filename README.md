@@ -967,7 +967,7 @@ published as `@skruv/liten`, which is now deprecated.
 ## AI coding agents
 
 skruv ships an [Agent Skill](https://agentskills.io) for coding agents in
-[`skills/skruv/SKILL.md`](./skills/skruv/SKILL.md): the app pattern, testing
+[`skills/skruv/SKILL.md`](https://github.com/skruv/skruv/blob/HEAD/skills/skruv/SKILL.md): the app pattern, testing
 with minidom, server-side rendering, and the mistakes an agent is likely to
 make. It is plain Markdown, so you can read it too. Each skruv release ships
 the skill written for that release.

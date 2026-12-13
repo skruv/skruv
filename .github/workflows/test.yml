@@ -17,3 +17,24 @@ jobs:
           [[ -z $(git status -s) ]] || (git status -s; echo "changes to files in CI"; exit 1);
       - name: examples in a real browser
         run: npm run test-browser
+
+  pages:
+    # Builds the site the way GitHub Pages does (the same action, Jekyll and
+    # plugins), so a page Jekyll cannot build fails here instead of in the
+    # Pages deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: build the site with Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - name: check what the site contains
+        run: |
+          fail() { echo "$1"; exit 1; }
+          test -f _site/index.html || fail "README.md did not become _site/index.html"
+          grep -q 'examples/todo/index.html' _site/index.html \
+            || fail "the examples were not included in the index page"
+          test -f _site/examples/todo/index.html || fail "the todo example page is missing"
+          test ! -e _site/skills || fail "skills/ is not part of the site (see exclude in _config.yml)"
