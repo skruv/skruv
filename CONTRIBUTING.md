@@ -17,6 +17,14 @@
   fails or the site lacks the index page or the examples. Files that are not
   part of the site, such as the agent skill, are listed under `exclude` in
   `_config.yml`.
+- The workflows pin everything they depend on: each action to a full commit
+  SHA, with its version in a comment (`@<sha> # v7.0.1`), Node.js to an exact
+  version, and the runner to an Ubuntu release instead of `ubuntu-latest`. A
+  tag can be moved to other code; a commit can't. To update an action, look up
+  the commit of its new tag with
+  `git ls-remote https://github.com/actions/checkout.git 'refs/tags/v7.0.2^{}' 'refs/tags/v7.0.2'`
+  (the `^{}` line, when there is one, is the commit) and change the SHA and the
+  comment together, in every workflow that uses it.
 - `npm run typecheck` runs `tsc`. It emits `.d.ts` files next to the sources; run
   `npm run cleanup` first if it complains that it would overwrite input files.
 - `npm run lint` checks with Biome, `npm run lint-fix` applies fixes.

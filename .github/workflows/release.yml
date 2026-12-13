@@ -17,17 +17,17 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # Must match the environment set for the trusted publisher on npmjs.com
     environment: npm
     permissions:
       contents: read
       id-token: write # lets npm verify this run (trusted publishing, provenance)
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version: 26.15.0
           registry-url: https://registry.npmjs.org
 
       - name: tag matches package.json
