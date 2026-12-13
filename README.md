@@ -298,6 +298,48 @@ ol(rows.map((row) => li({ skruvKey: row, skruvRenderOnce: true }, row.label)))
 - Async components in the skipped part of a new tree are stopped at once;
   the ones from the first render keep running.
 
+### Skipping unchanged rows (`utils/memo.js`)
+
+A list generator yields every row again when one item changes, and each row
+is diffed. For rows built from `createState` items, wrap the row function in
+`memo`: a row is then built again only when its item (or anything in it)
+changed, and render skips the others without diffing them.
+
+```js
+import { memo } from "skruv/utils/memo.js"
+
+const row = memo((todo, editing) =>
+  li(
+    { skruvKey: todo, class: todo.done && "done" },
+    editing ? input({ value: todo.text }) : todo.text,
+  ),
+)
+
+const list = async function* () {
+  for await (const s of state) {
+    yield s.todos.map((todo) => row(todo, s.editing === todo))
+  }
+}
+```
+
+- The first argument must be a `createState` object or array; any other
+  value builds the row on every call. A change at or below it (`todo.done =
+  true`) rebuilds that row only. `versionOf(item)` from `utils/state.js` is
+  the counter this compares.
+- Anything else the row shows is passed as more arguments, compared with
+  `===` (`s.editing === todo` above). Do not read other state inside the
+  row function: a change there does not rebuild the row.
+- Event handlers come from the build that made the row, so read state
+  through the item in them (`todo.done`), not from copies taken when it was
+  built.
+- A row with async parts (generators, promises, function components) still
+  works, but it is diffed on every render, as without `memo`.
+- Each `memo` call has its own cache, so one item can have different rows
+  in different lists.
+- Unlike `skruvRenderOnce`, a changed item is shown: there is no stale
+  content to manage. In Chromium, toggling one row of 10,000 took 25 ms
+  with `memo` and 293 ms without.
+
 ## Component lifecycle
 
 There is no mount/unmount API.

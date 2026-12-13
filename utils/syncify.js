@@ -72,6 +72,26 @@ const customElementProps = new WeakSet()
  * @type {WeakSet<object>}
  */
 const customElementAttributes = new WeakSet()
+/**
+ * Vnodes whose copy may be reused when they are walked again (`memo` marks
+ * the vnodes it builds). They are not changed after they are built, so a
+ * copy without async parts is still exact.
+ * @type {WeakSet<object>}
+ */
+const reusable = new WeakSet()
+/**
+ * Reusable vnode -> its copy, kept only when the copy has no async parts
+ * (async sources or function components). Walking the same vnode again
+ * returns the same copy, so render sees an unchanged row as the same object
+ * and skips it.
+ * @type {WeakMap<object, object>}
+ */
+let copies = new WeakMap()
+/**
+ * Set while walking a vnode when something in it is async or a function
+ * component: such a copy is not kept for reuse.
+ */
+let dynamic = false
 
 export const reset = () => {
   hydrating = true
@@ -83,6 +103,7 @@ export const reset = () => {
   iterators = new WeakMap()
   placedIn = new WeakMap()
   enclosing = new WeakMap()
+  copies = new WeakMap()
   hydrationResolve = () => {}
   hydrationPromise = new Promise((resolve) => {
     hydrationResolve = () => {
@@ -459,6 +480,7 @@ const walk = (value, key, parent, cbparent, root) => {
   ) {
     // An async source that already runs: show its latest result here too (a
     // finished one writes nothing more, so there is no place to record)
+    dynamic = true
     if (key && parent && cbparent && !finished.has(value)) {
       place(value, { key, parent, cbparent })
     }
@@ -466,6 +488,7 @@ const walk = (value, key, parent, cbparent, root) => {
   }
   if (key && parent && cbparent) {
     if (isAsyncIterableSource(value)) {
+      dynamic = true
       const controller = start(value, { key, parent, cbparent })
       const { signal } = controller
       const current = () => controllers.get(value) === controller
@@ -497,6 +520,7 @@ const walk = (value, key, parent, cbparent, root) => {
       return null
     }
     if (isPromiseSource(value)) {
+      dynamic = true
       const controller = start(value, { key, parent, cbparent })
       const { signal } = controller
       const hydrate = async () => {
@@ -532,12 +556,19 @@ const walk = (value, key, parent, cbparent, root) => {
       }
       // Cached for repeated syncify calls on the same tree, but called again
       // whenever an enclosing async source yields (see walkingResult)
+      dynamic = true
       const newValue = walk(value(), key, parent, cbparent, false)
       generatorResults.set(value, newValue)
       return newValue
     }
   }
   if (isRecord(value)) {
+    const kept = copies.get(value)
+    if (kept) {
+      return kept
+    }
+    const outerDynamic = dynamic
+    dynamic = false
     /** @type {Container} */
     let newVal = {}
     /** @type {Rerenderable | null} */
@@ -587,6 +618,10 @@ const walk = (value, key, parent, cbparent, root) => {
         newVal[key] = partialNewVal
       }
     }
+    if (!dynamic && reusable.has(value)) {
+      copies.set(value, newVal)
+    }
+    dynamic ||= outerDynamic
     // If we are at the root and did a pass with no async work the promise should resolve
     if (root && hydrating && !waitingGens.size) {
       hydrationResolve()
@@ -595,6 +630,19 @@ const walk = (value, key, parent, cbparent, root) => {
   }
   // Remaining values (undefined, bigint, symbol, root-level functions) are kept
   return value
+}
+
+/**
+ * Let syncify reuse its copy of `vnode` each time it meets it again, as long
+ * as nothing in it is async. Only for vnodes that are never changed after
+ * they are built (`memo` uses it); returns `vnode`.
+ * @template {object} T
+ * @param {T} vnode
+ * @returns {T}
+ */
+export const reuseCopy = (vnode) => {
+  reusable.add(vnode)
+  return vnode
 }
 
 /**
