@@ -6,9 +6,8 @@
 // http://localhost:$PORT), never for the Host header the client sends.
 import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
-import esbuild from "esbuild-wasm"
-
 import httpPlugin from "./esbuildHttpPlugin.js"
+import esbuild from "./esbuildPeer.js"
 import {
   compileBundle,
   listen,
@@ -44,7 +43,7 @@ let latest = new Promise(
   },
 )
 
-/** @type {esbuild.Plugin} */
+/** @type {import("esbuild-wasm").Plugin} */
 const reloadPlugin = {
   name: "skruv-ssr-dev-reload",
   setup(build) {

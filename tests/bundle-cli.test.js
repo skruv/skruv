@@ -145,3 +145,26 @@ describe("skruv-bundle and skruv-bundle-react", () => {
     assert.equal(label.getAttribute("htmlFor"), "name")
   })
 })
+
+test("without esbuild-wasm installed, the tools say how to install it", async () => {
+  // A copy of the loader where esbuild-wasm cannot be resolved
+  const dir = await mkdtemp(join(tmpdir(), "skruv-no-esbuild-"))
+  try {
+    await writeFile(
+      join(dir, "esbuildPeer.js"),
+      await readFile(join(root, "utils/esbuildPeer.js"), "utf8"),
+    )
+    await writeFile(join(dir, "package.json"), '{ "type": "module" }')
+    const error = await run(process.execPath, ["esbuildPeer.js"], {
+      cwd: dir,
+    }).then(
+      () => assert.fail("loading esbuild-wasm should fail"),
+      (e) => /** @type {{ code: number, stderr: string }} */ (e),
+    )
+    assert.equal(error.code, 1)
+    assert.match(error.stderr, /npm install --save-dev esbuild-wasm/)
+    assert.doesNotMatch(error.stderr, /ERR_MODULE_NOT_FOUND/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

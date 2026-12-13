@@ -829,4 +829,29 @@ isolated("state-other-realms", () => {
     assert.equal(state.list, list)
     assert.deepEqual(state.toJSON, { list: [4, 5] })
   })
+
+  test("state holds copies, not references, of other state objects", () => {
+    const state = createState({
+      todos: [{ id: 1, text: "a" }],
+      editing: /** @type {{ id: number, text: string } | null} */ (null),
+      draft: { id: 0, text: "" },
+      done: /** @type {{ id: number, text: string }[]} */ ([]),
+    })
+    const [todo] = state.todos
+    // to a key: a new copy
+    setState(state, "editing", todo)
+    assert.notEqual(state.editing, todo)
+    assert.deepEqual(state.editing?.toJSON, { id: 1, text: "a" })
+    // to a key that holds an object: its fields are copied into it
+    const draft = state.draft
+    setState(state, "draft", todo)
+    assert.equal(state.draft, draft)
+    state.draft.text = "edited"
+    assert.equal(todo.text, "a")
+    Object.assign(todo, state.draft.toJSON)
+    assert.equal(todo.text, "edited")
+    // into another array: a copy
+    state.done.push(todo)
+    assert.notEqual(state.done[0], todo)
+  })
 })

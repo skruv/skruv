@@ -8,12 +8,18 @@
   only when its `createState` item or its extra arguments changed. syncify
   reuses its copy of an unchanged row and render skips it, so changing one
   item of a long list no longer diffs every row: toggling one row of
-  10,000 took 25 ms instead of 293 ms in Chromium.
+  10,000 took 25 ms instead of 293 ms in Chromium. A row function can be
+  passed to `map` directly (`todos.map(row)`): the index and array that
+  `map` adds are not compared, so they do not rebuild every row. The
+  agent skill's app pattern and the todo example use it.
 - `versionOf(value)` (`utils/state.js`): how many times a state object or
   anything in it has changed.
 
 ### Changed
 
+- `skruv-bundle`, `skruv-ssr` and the other tools, and
+  `utils/renderBundle.js`, say how to install `esbuild-wasm` when it is
+  missing, instead of failing with `ERR_MODULE_NOT_FOUND`.
 - An attribute key starting with `on` whose value is a string, number or
   `true` (`only: "yes"`, `one: 1`) now throws a `TypeError` that names the
   key and explains that `on…` keys are event listeners. Before, the browser
@@ -31,6 +37,13 @@
 
 ### Fixed
 
+- Docs: state holds copies, not references, of other state objects
+  (`state.editing = todo` stores a copy, so `state.editing === todo` is
+  false). The README and the skill now say so, and their `memo` examples,
+  which compared such a reference, compare an id instead.
+- The agent skill: its app pattern types the state restored with
+  `JSON.parse` (which made the whole state `any` under `checkJs`), and it
+  lists `memo`, `versionOf` and how to type a row's state item.
 - TypeScript: `isSkruvSSR` and `skruvSSRScript` were declared only inside
   this repository, so `globalThis.isSkruvSSR` failed to type-check in apps.
   The declarations are now published and referenced from

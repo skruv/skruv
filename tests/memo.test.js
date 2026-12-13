@@ -52,6 +52,42 @@ isolated("memo", () => {
     assert.notStrictEqual(row(plain), row(plain))
   })
 
+  test("as an array callback, the index and the array are not compared", () => {
+    const state = createState({
+      todos: [{ text: "a" }, { text: "b" }, { text: "c" }],
+    })
+    let builds = 0
+    /** @type {unknown[][]} */
+    const seen = []
+    const row = memo(
+      /**
+       * @param {{ text: string }} todo
+       * @param {unknown[]} args
+       */
+      (todo, ...args) => {
+        builds++
+        seen.push(args)
+        return li({ skruvKey: todo }, todo.text)
+      },
+    )
+    // a filter result is a new array each time, a state array is not
+    state.todos.filter(() => true).map(row)
+    state.todos.map(row)
+    assert.strictEqual(builds, 3)
+    state.todos[1].text = "B"
+    const rows = state.todos.filter(() => true).map(row)
+    assert.strictEqual(builds, 4)
+    assert.strictEqual(rows.length, 3)
+    // build gets the item only
+    assert.ok(seen.every((args) => args.length === 0))
+    // a number and an array that do not hold the item are real arguments
+    const [first] = state.todos
+    row(first, 1, ["x"])
+    row(first, 1, ["x"])
+    assert.strictEqual(builds, 6)
+    assert.deepStrictEqual(seen.at(-1), [1, ["x"]])
+  })
+
   test("toggling one row re-renders that row only, and moves keep the rows", async () => {
     const state = createState({
       todos: [

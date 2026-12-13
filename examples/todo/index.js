@@ -1,5 +1,6 @@
 import { elementFactory, render } from "skruv"
 import { css, cssTextGenerator } from "skruv/utils/css.js"
+import { memo } from "skruv/utils/memo.js"
 import { createState } from "skruv/utils/state.js"
 import { syncify } from "skruv/utils/syncify.js"
 
@@ -20,7 +21,36 @@ const {
   a,
 } = elementFactory
 
-const state = createState({ todos: ["Write todos"] })
+const state = createState({ todos: [{ text: "Write todos" }] })
+
+// The first todo, shown in the title and the heading. One component used in
+// two places runs once and updates both
+const firstTodo = async function* () {
+  for await (const todos of state.todos) {
+    yield todos[0]?.text ?? ""
+  }
+}
+
+// A row is built again only when its todo changed; the others are skipped.
+// Keyed by the todo, so a row keeps its element when others are added
+const row = memo(
+  /** @param {import("skruv/utilityTypes").State<{ text: string }>} todo */
+  (todo) =>
+    li(
+      { skruvKey: todo },
+      `${todo.text} `,
+      a(
+        {
+          href: "#",
+          onclick: (e) => {
+            e.preventDefault()
+            state.todos.splice(state.todos.indexOf(todo), 1)
+          },
+        },
+        "x",
+      ),
+    ),
+)
 
 const styles = css`
   :scope {
@@ -43,7 +73,7 @@ render(
     html(
       { lang: "en-US", class: styles },
       head(
-        title(state.todos.getGenerator(0)),
+        title(firstTodo),
         meta({
           name: "viewport",
           content: "width=device-width, initial-scale=1",
@@ -52,7 +82,7 @@ render(
       ),
       body(
         main(
-          h1(state.todos.getGenerator(0)),
+          h1(firstTodo),
           form(
             {
               onsubmit: (e) => {
@@ -61,7 +91,7 @@ render(
                   .get("todo")
                   ?.toString()
                 if (todo !== undefined) {
-                  state.todos.unshift(todo)
+                  state.todos.unshift({ text: todo })
                 }
                 e.currentTarget.reset()
               },
@@ -71,21 +101,7 @@ render(
           ),
           ol(async function* () {
             for await (const todos of state.todos) {
-              yield todos.map((todo, i) =>
-                li(
-                  `${todo} `,
-                  a(
-                    {
-                      href: "#",
-                      onclick: (e) => {
-                        e.preventDefault()
-                        todos.splice(i, 1)
-                      },
-                    },
-                    "x",
-                  ),
-                ),
-              )
+              yield todos.map(row)
             }
           }),
         ),

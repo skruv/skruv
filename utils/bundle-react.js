@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import * as esbuild from "esbuild-wasm"
 
 import httpPlugin from "./esbuildHttpPlugin.js"
 import inlineFile from "./esbuildInlineFile.js"
 import minifyCssLiteral from "./esbuildMinifyCssLiteral.js"
+import esbuild from "./esbuildPeer.js"
 
 const input = globalThis?.process?.argv?.[2]
 const output = globalThis?.process?.argv?.[3]
