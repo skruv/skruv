@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 import { runInNewContext } from "node:vm"
-import { createState, setState } from "../utils/state.js"
+import { createState, setState, shallow } from "../utils/state.js"
 import "../utils/minidom.js"
 import { elementFactory, render } from "../skruv.js"
 import wait from "../utils/generators/waitPromise.js"
@@ -853,5 +853,77 @@ isolated("state-other-realms", () => {
     // into another array: a copy
     state.done.push(todo)
     assert.notEqual(state.done[0], todo)
+  })
+
+  test("shallow wakes only for a level's own keys", async () => {
+    const state = createState({
+      todos: [
+        { text: "a", done: false },
+        { text: "b", done: false },
+      ],
+      o: /** @type {{ x: number, y?: { z: number } }} */ ({ x: 1 }),
+    })
+    /**
+     * Whether the subscription yields within 50 ms. One next() stays pending
+     * across checks, as in a for await loop.
+     * @param {AsyncIterable<unknown>} iterable
+     */
+    const watch = (iterable) => {
+      const it = iterable[Symbol.asyncIterator]()
+      /** @type {Promise<unknown> | null} */
+      let pending = null
+      const woke = async () => {
+        pending ??= it.next()
+        const timeout = new Promise((r) => setTimeout(() => r("TIMEOUT"), 50))
+        if ((await Promise.race([pending, timeout])) === "TIMEOUT") return false
+        pending = null
+        return true
+      }
+      return Object.assign(woke, { close: () => it.return?.() })
+    }
+    const iterator = watch(shallow(state.todos))
+    const objects = watch(shallow(state.o))
+    // the current value first
+    assert.equal(await iterator(), true)
+    assert.equal(await objects(), true)
+    /** @param {ReturnType<typeof watch>} w */
+    const woke = (w) => w()
+
+    // inside an item: not the array's own change
+    state.todos[0].done = true
+    assert.equal(await woke(iterator), false)
+    // added, moved, removed: own changes; synchronous ones arrive as one
+    state.todos.push({ text: "c", done: false })
+    state.todos.push({ text: "d", done: false })
+    assert.equal(await woke(iterator), true)
+    assert.equal(await woke(iterator), false)
+    state.todos.reverse()
+    assert.equal(await woke(iterator), true)
+    state.todos.splice(0, 1)
+    assert.equal(await woke(iterator), true)
+    setState(
+      state,
+      "todos",
+      state.todos.filter((t) => t.text !== "a"),
+    )
+    assert.equal(await woke(iterator), true)
+
+    // objects: a key added, removed or given another value
+    state.o.x = 1
+    assert.equal(await woke(objects), false)
+    state.o.x = 2
+    assert.equal(await woke(objects), true)
+    setState(state.o, "y", { z: 1 })
+    assert.equal(await woke(objects), true)
+    // inside the object at a key, or an object merged into it
+    if (state.o.y) state.o.y.z = 2
+    setState(state.o, "y", { z: 3 })
+    assert.equal(await woke(objects), false)
+    delete state.o.y
+    assert.equal(await woke(objects), true)
+
+    await iterator.close()
+    await objects.close()
+    assert.throws(() => shallow({}), /shallow needs a createState object/)
   })
 })

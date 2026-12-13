@@ -364,8 +364,10 @@ const list = async function* () {
 - Event handlers come from the build that made the row, so read state
   through the item in them (`todo.done`), not from copies taken when it was
   built.
-- A row with async parts (generators, promises, function components) still
-  works, but it is diffed on every render, as without `memo`.
+- A row may contain async components (async generators, promises): they
+  keep running and update the row in place, and the row is still skipped.
+  A plain function component in it is called again on every render, so
+  such a row is diffed every time.
 - Each `memo` call has its own cache, so one item can have different rows
   in different lists.
 - Unlike `skruvRenderOnce`, a changed item is shown: there is no stale
@@ -382,6 +384,69 @@ const list = async function* () {
   With `memo`, the remaining time is each generator walking the whole list
   (filter, map, the counter, saving to localStorage) and the browser moving
   elements; the rows themselves are not diffed.
+
+### Rows that update themselves
+
+With `memo`, a change to one item still runs the list generator, which maps
+every item. To update only that row, let the list wake only when items are
+added, removed or moved (`shallow`), and give each row a component that
+follows its own item:
+
+```js
+import untilAborted from "skruv/utils/generators/untilAborted.js"
+import { memo } from "skruv/utils/memo.js"
+import { shallow } from "skruv/utils/state.js"
+
+const row = memo((todo) =>
+  li(
+    { skruvKey: todo },
+    // follows this todo only; stops when the row is removed
+    async function* (signal) {
+      for await (const t of untilAborted(todo, signal)) {
+        yield label(
+          input({
+            type: "checkbox",
+            checked: t.done,
+            onchange: () => {
+              t.done = !t.done
+            },
+          }),
+          t.text,
+        )
+      }
+    },
+  ),
+)
+
+const list = async function* () {
+  for await (const todos of shallow(state.todos)) yield todos.map(row)
+}
+```
+
+- Toggling a todo wakes only its row's component, which renders that row:
+  the list generator does not run, and no other row is touched.
+- Adding, removing or moving todos wakes the list. Rows keep their
+  elements and their running components; a row removed and shown again
+  starts its component anew.
+- Attributes of the `li` itself are built once per item version, by `memo`,
+  and are not followed by the component: put what changes with the item
+  (`class: done`) inside the component's content.
+- Other subscriptions still see every change: a counter that loops over
+  `state` (`${s.todos.filter(…).length} left`) runs on every toggle.
+- Measured in Chromium with 10,000 rows (median of 5):
+
+  |                       | `memo`   | rows that update themselves |
+  | --------------------- | -------- | --------------------------- |
+  | create                | 1,212 ms | 1,644 ms                    |
+  | toggle 1 row          | 46 ms    | 13 ms (one frame)           |
+  | update every 10th row | 108 ms   | 98 ms                       |
+  | reverse               | 703 ms   | 648 ms                      |
+  | remove first row      | 342 ms   | 316 ms                      |
+  | clear                 | 140 ms   | 251 ms                      |
+
+  Each row is a running component, so creating and clearing cost more. Use
+  it when single items change often in a long list; `memo` alone is
+  simpler and enough for most lists.
 
 ## Component lifecycle
 
@@ -451,6 +516,12 @@ state.todos.unshift("Another one") // updates both
 - A subscription gets the current value first, then a new value after each
   change in that object or below it. Several synchronous changes arrive as one
   update.
+- `shallow(value)` (from `utils/state.js`) subscribes to a state object's or
+  array's own changes only: a key added, removed or given another value, or
+  for an array, items added, removed or moved. Changes inside the items do
+  not wake it: `for await (const todos of shallow(state.todos))` runs on
+  `push`, `splice` or `sort`, not on `todo.done = true`. See
+  [Rows that update themselves](#rows-that-update-themselves).
 - `getGenerator(key)` subscribes to one value, e.g. as a child
   (`h1(state.todos.getGenerator(0))`), or to a key whose type can change. It
   gets `state[key]` first, then again whenever `state` changes, except that a string, number or other primitive that did not

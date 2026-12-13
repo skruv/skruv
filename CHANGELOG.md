@@ -4,6 +4,15 @@
 
 ### Added
 
+- `shallow(value)` (`utils/state.js`): a subscription to a state object's or
+  array's own changes only (items added, removed or moved), not to changes
+  inside its items. With a component per row that follows its own item, a
+  toggle in a long list renders that row only: 13 ms instead of 46 ms with
+  `memo` alone at 10,000 rows in Chromium. The README shows the pattern
+  ("Rows that update themselves"), and so does the skill.
+- `memo` rows with async components are skipped too: their components keep
+  running and update the row in place. A row removed and shown again starts
+  its components anew.
 - `examples/ssr-data/`: a server-rendered page that sends the state it
   loaded to the browser, as JSON in the page, so the browser does not load
   the data again. The agent skill shows the same in its SSR section, tested

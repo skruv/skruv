@@ -110,7 +110,8 @@ surprises you, read it there.
   - `skruvFinished: false` on an async result (a loading placeholder):
     hydration waits for the next one.
 - **Utilities:**
-  - `utils/state.js`: `createState`, `setState`, `versionOf`.
+  - `utils/state.js`: `createState`, `setState`, `versionOf`, `shallow`
+    (subscribe to an object's or array's own keys only).
   - `utils/memo.js`: `memo` (rebuild a list row only when its item changed).
   - `utils/syncify.js`: `syncify`, `hydrationPromise`, `reset`.
   - `utils/css.js`: `css`, `cssTextGenerator`.
@@ -337,6 +338,23 @@ Errors from plain (non-async) function components are not caught.
   fine (map's index and array are dropped). Pass anything else the row
   shows as extra arguments (`item(todo, s.editingId === todo.id)`), never
   read other state inside it.
+- Very long lists where single items change often: wake the list only when
+  items are added, removed or moved, and let each row follow its item, so a
+  toggle renders one row and the list generator does not run (13 ms instead
+  of 46 ms at 10,000 rows; creating and clearing cost more):
+
+  ```js
+  const row = memo(todo => li({ skruvKey: todo },
+    async function* (signal) {   // follows this todo; stops when the row is removed
+      for await (const t of untilAborted(todo, signal)) yield span(t.done ? `✓ ${t.text}` : t.text)
+    }))
+  const list = async function* () {
+    for await (const todos of shallow(state.todos)) yield todos.map(row)   // push/splice/sort only
+  }
+  ```
+
+  Attributes of the `li` are not followed by the component: put what changes
+  inside it.
 
 ## State rules
 

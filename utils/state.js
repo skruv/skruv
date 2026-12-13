@@ -224,12 +224,18 @@ const nonReactiveKind = (v) => {
  * currently parked, so whoever awaits it can finish instead of waiting for the
  * next change.
  *
+ * With `own`, it wakes only for changes of the level's own keys (see
+ * `shallow`), not for changes inside the objects it holds.
+ *
  * @template V
  * @param {Handler} handler
  * @param {() => V} read
+ * @param {boolean} [own]
  * @returns {AsyncIterator<V, undefined>}
  */
-const iterate = (handler, read) => {
+const iterate = (handler, read, own = false) => {
+  const version = own ? () => handler._ownVersion : () => handler._version
+  const waiters = own ? handler._ownWaiters : handler._waiters
   let seen = -1
   let closed = false
   handler._subscribers++
@@ -239,25 +245,25 @@ const iterate = (handler, read) => {
   return {
     next: async () => {
       // Only wait if nothing changed since the last value we handed out.
-      if (!closed && seen === handler._version) {
+      if (!closed && seen === version()) {
         await new Promise((resolve) => {
           const wake = () => {
             parked.delete(wake)
             resolve(undefined)
           }
           parked.add(wake)
-          handler._waiters.add(wake)
+          waiters.add(wake)
         })
       }
       if (closed) return { done: true, value: undefined }
-      seen = handler._version
+      seen = version()
       return { done: false, value: read() }
     },
     return: async () => {
       if (!closed) handler._subscribers--
       closed = true
       for (const wake of parked) {
-        handler._waiters.delete(wake)
+        waiters.delete(wake)
         wake()
       }
       parked.clear()
@@ -325,12 +331,34 @@ class Handler {
    */
   _waiters = new Set()
   /**
+   * Bumped only when one of this level's own keys changes: a key added,
+   * removed, or given another value (another object counts; changes inside
+   * the same object do not). For arrays: items added, removed or moved.
+   *
+   * @type {number}
+   */
+  _ownVersion = 0
+  /**
+   * Parked `next()` calls of `shallow` iterators over this level.
+   *
+   * @type {Set<() => void>}
+   */
+  _ownWaiters = new Set()
+  /**
    * Open iterators over this level (`for await` loops that have not ended).
    * Used only to warn when a value someone iterates is replaced.
    *
    * @type {number}
    */
   _subscribers = 0
+
+  /** Notify the waiters for this level's own keys (see `_ownVersion`). */
+  _resolveOwn() {
+    this._ownVersion++
+    const waiters = [...this._ownWaiters]
+    this._ownWaiters.clear()
+    for (const wake of waiters) wake()
+  }
 
   /** Notify waiters on this level and all parents. */
   _resolve() {
@@ -357,7 +385,11 @@ class Handler {
     checkKey(key)
     if (target[key] !== value) {
       checkReplace(target, key, value)
+      const had = Object.hasOwn(target, key)
+      const old = target[key]
       target[key] = this.recurse(key, value, target)
+      // An object merged into the one already there keeps the key's value
+      if (!had || target[key] !== old) this._resolveOwn()
     }
     return true
   }
@@ -404,7 +436,9 @@ class Handler {
    * @returns {boolean}
    */
   deleteProperty(target, key) {
+    const had = Object.hasOwn(target, key)
     const res = delete target[key]
+    if (had) this._resolveOwn()
     this._resolve()
     return res
   }
@@ -556,3 +590,26 @@ export const createState = (stateObj) => {
  * @returns {number | undefined}
  */
 export const versionOf = (value) => handlerOf(value)?._version
+
+/**
+ * Subscribe to a state object's or array's own changes only: it yields
+ * `value` now, then again when a key of it is added, removed or given another
+ * value. For an array: when items are added, removed or moved (`push`,
+ * `splice`, `sort`, ...). Changes inside the objects it holds (`todo.done =
+ * true` for an item of the array) do not wake it; subscribe to those objects
+ * themselves (`for await (const t of todo)`). Several synchronous changes
+ * arrive as one update, as with other subscriptions.
+ *
+ * @template {object} T
+ * @param {T} value a `createState` object or array (or one inside it)
+ * @returns {AsyncIterable<T>}
+ */
+export const shallow = (value) => {
+  const handler = handlerOf(value)
+  if (!handler) {
+    throw new TypeError("shallow needs a createState object or array")
+  }
+  return {
+    [Symbol.asyncIterator]: () => iterate(handler, () => value, true),
+  }
+}

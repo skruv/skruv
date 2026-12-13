@@ -38,8 +38,10 @@ const isArrayCallback = (item, args) =>
  * - The row's event handlers come from the build that made it, so read
  *   state through the item in them (`todo.done`), not from values copied
  *   when the row was built.
- * - A row with async parts (generators, promises, function components) still
- *   works, but it is copied and diffed again each time, as without memo.
+ * - A row may contain async components (async generators, promises): they
+ *   keep running and update the row in place, and the row is still skipped
+ *   when the list renders again. A plain function component in it is called
+ *   again on every render instead (the row is then copied and diffed).
  *
  * Each `memo` call keeps its own cache, so the same item can have different
  * rows in different lists.
