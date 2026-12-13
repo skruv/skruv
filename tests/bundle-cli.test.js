@@ -88,7 +88,9 @@ const renderAndClick = (mod) => {
   return { div: mini(container), label, p, clicks }
 }
 
-describe("skruv-bundle and skruv-bundle-react", () => {
+// Each test runs the commands in child processes, each with its own
+// esbuild, on files of its own: they run at the same time
+describe("skruv-bundle and skruv-bundle-react", { concurrency: true }, () => {
   for (const [script, names] of /** @type {const} */ ([
     [
       "utils/bundle.js",

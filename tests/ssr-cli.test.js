@@ -12,7 +12,9 @@ import { makeProject, root, ssrApp, startServer } from "./server.js"
 const script = join(root, "utils/ssr.js")
 const run = promisify(execFile)
 
-describe("skruv-ssr", () => {
+// The tests only send requests to the server (each renders in a fresh copy
+// of the app) or start servers of their own: they run at the same time
+describe("skruv-ssr", { concurrency: true }, () => {
   /** @type {Awaited<ReturnType<typeof makeProject>>} */
   let project
   /** @type {Awaited<ReturnType<typeof startServer>>} */
@@ -111,6 +113,30 @@ describe("skruv-ssr", () => {
     assert.match(response, /^HTTP\/1\.1 200/)
     assert.match(response, /<p>served<\/p>/)
   })
+
+  test("skruv-ssr on a port in use says so and exits", async () => {
+    // The bundle the server above runs: only the port matters here
+    const bundle = join(project.dir, "app.min.js")
+    const blocker = createServer()
+    try {
+      await new Promise((r) => blocker.listen(0, () => r(undefined)))
+      const { port } = /** @type {import("node:net").AddressInfo} */ (
+        blocker.address()
+      )
+      await assert.rejects(
+        run(process.execPath, [script, bundle], {
+          cwd: project.dir,
+          env: { ...process.env, PORT: `${port}` },
+        }),
+        (/** @type {{ code: number, stdout: string, stderr: string }} */ e) =>
+          e.code === 1 &&
+          e.stderr.includes(`port ${port} is already in use`) &&
+          !e.stdout.includes("listening on"),
+      )
+    } finally {
+      blocker.close()
+    }
+  })
 })
 
 test("skruv-ssr without a bundle path prints its usage", async () => {
@@ -132,40 +158,6 @@ test("skruv-ssr rejects an --origin with a path", async () => {
       e.code === 1 &&
       e.stderr.includes('invalid origin "https://example.com/app"'),
   )
-})
-
-test("skruv-ssr on a port in use says so and exits", async () => {
-  const project = await makeProject("skruv-ssr-port-")
-  const blocker = createServer()
-  try {
-    const entry = join(project.dir, "app.js")
-    const bundle = join(project.dir, "app.min.js")
-    await writeFile(entry, ssrApp("blocked"))
-    await run(
-      process.execPath,
-      [join(root, "utils/bundle.js"), entry, bundle],
-      {
-        cwd: project.dir,
-      },
-    )
-    await new Promise((r) => blocker.listen(0, () => r(undefined)))
-    const { port } = /** @type {import("node:net").AddressInfo} */ (
-      blocker.address()
-    )
-    await assert.rejects(
-      run(process.execPath, [script, bundle], {
-        cwd: project.dir,
-        env: { ...process.env, PORT: `${port}` },
-      }),
-      (/** @type {{ code: number, stdout: string, stderr: string }} */ e) =>
-        e.code === 1 &&
-        e.stderr.includes(`port ${port} is already in use`) &&
-        !e.stdout.includes("listening on"),
-    )
-  } finally {
-    blocker.close()
-    await project.remove()
-  }
 })
 
 test("skruv-ssr with a bundle that does not exist fails to start", async () => {

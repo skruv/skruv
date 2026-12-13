@@ -151,3 +151,18 @@ export default async () => {
   render(dom)
 }
 `
+
+/**
+ * Bundles `input` into `output` like `skruv-bundle` run in `cwd`, but in this
+ * process: every esbuild-wasm process starts and warms up its own copy of
+ * esbuild, which costs about a second of CPU. Tests that are not about the
+ * command itself use this, and share the copy that renderBundle uses.
+ * @param {string} input
+ * @param {string} output
+ * @param {string} cwd
+ */
+export const bundleApp = async (input, output, cwd) => {
+  const { default: esbuild } = await import("../utils/esbuildPeer.js")
+  const { bundleOptions } = await import("../utils/esbuildBundleOptions.js")
+  await esbuild.build({ ...bundleOptions(input, output), absWorkingDir: cwd })
+}

@@ -1,16 +1,12 @@
 // examples/ssr-data: the server sends the state it loaded in the page, as
 // JSON, so the browser does not load it again
 import assert from "node:assert/strict"
-import { execFile } from "node:child_process"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
-import { promisify } from "node:util"
 import { compileBundle, renderBundle } from "../utils/renderBundle.js"
-import { root } from "./server.js"
-
-const run = promisify(execFile)
+import { bundleApp, root } from "./server.js"
 
 /** @type {Awaited<ReturnType<typeof compileBundle>>} */
 let compiled
@@ -19,11 +15,7 @@ let dir = ""
 before(async () => {
   dir = await mkdtemp(join(tmpdir(), "skruv-ssr-data-"))
   const output = join(dir, "index.min.js")
-  await run(
-    process.execPath,
-    [join(root, "utils/bundle.js"), "index.js", output],
-    { cwd: join(root, "examples/ssr-data") },
-  )
+  await bundleApp("index.js", output, join(root, "examples/ssr-data"))
   compiled = await compileBundle(await readFile(output, "utf8"))
 })
 after(() => rm(dir, { recursive: true, force: true }))

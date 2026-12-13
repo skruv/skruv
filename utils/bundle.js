@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 
-import httpPlugin from "./esbuildHttpPlugin.js"
-import inlineFile from "./esbuildInlineFile.js"
-import minifyCssLiteral from "./esbuildMinifyCssLiteral.js"
+import { bundleOptions } from "./esbuildBundleOptions.js"
 import esbuild from "./esbuildPeer.js"
 
 const input = globalThis?.process?.argv?.[2]
@@ -14,18 +12,5 @@ if (!input || !output) {
 }
 
 ;(async () => {
-  await esbuild.build({
-    bundle: true,
-    minify: true,
-    format: "esm",
-    sourcemap: "linked",
-    entryPoints: [input],
-    jsx: "automatic",
-    jsxImportSource: "skruv",
-    define: {
-      ...JSON.parse(process.env.BUILD_DEFINES || "{}"),
-    },
-    plugins: [inlineFile, httpPlugin, minifyCssLiteral],
-    outfile: output,
-  })
+  await esbuild.build(bundleOptions(input, output))
 })()
