@@ -1,7 +1,7 @@
 import "../utils/minidom.js"
 import assert from "node:assert"
 import { readFile } from "node:fs/promises"
-import { test } from "node:test"
+import { mock, test } from "node:test"
 import { runInNewContext } from "node:vm"
 import { elementFactory, render } from "../skruv.js"
 import isolated, { findAll, mini } from "./isolated.js"
@@ -382,5 +382,47 @@ isolated("attributes-other-realms", () => {
     // an array of children is flattened, not taken as attributes
     render(html(body(ul([elementFactory.li("a"), elementFactory.li("b")]))))
     assert.strictEqual(findAll(document.documentElement, "li").length, 2)
+  })
+
+  test("a style object warns once that style needs CSS text", () => {
+    const { html, body } = elementFactory
+    const warn = mock.method(console, "warn", () => {})
+    try {
+      render(html(body(div({ id: "s", style: "color: red" }, "x"))))
+      assert.strictEqual(warn.mock.callCount(), 0)
+      // @ts-expect-error: the types accept only CSS text
+      render(html(body(div({ id: "s", style: { color: "red" } }, "x"))))
+      // @ts-expect-error: the types accept only CSS text
+      render(html(body(div({ id: "s", style: { color: "blue" } }, "x"))))
+      assert.strictEqual(warn.mock.callCount(), 1)
+      assert.match(
+        String(warn.mock.calls[0]?.arguments[0]),
+        /^style needs CSS text, not an object/,
+      )
+      const [el] = findAll(document.documentElement, "div")
+      assert.strictEqual(el.getAttribute("style"), "[object Object]")
+    } finally {
+      warn.mock.restore()
+    }
+  })
+
+  test("camelCase names on HTML elements are dropped on the server too, as in a browser", () => {
+    const { html, body, svg } = elementFactory
+    const tree = () =>
+      html(
+        body(
+          // @ts-expect-error: the types accept only lowercase names
+          div({ id: "d", tabIndex: 0, "data-fooBar": 1, tabindex: 2 }, "x"),
+          svg({ viewBox: "0 0 1 1" }),
+        ),
+      )
+    render(tree())
+    render(tree())
+    const [el] = findAll(document.documentElement, "div")
+    assert.deepStrictEqual(el.getAttributeNames(), ["id", "tabindex"])
+    assert.strictEqual(el.getAttribute("tabindex"), "2")
+    // SVG keeps the case
+    const [image] = findAll(document.documentElement, "svg")
+    assert.deepStrictEqual(image.getAttributeNames(), ["viewBox"])
   })
 })

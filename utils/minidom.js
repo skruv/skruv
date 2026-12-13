@@ -48,6 +48,19 @@ const document = {
   querySelectorAll: () => [],
 }
 
+/**
+ * An attribute name as the DOM stores it: on HTML elements, ASCII letters
+ * are lowercased by setAttribute, getAttribute and removeAttribute, as in a
+ * browser (`tabIndex` is `tabindex`). Other namespaces (SVG, MathML, …) keep
+ * the case (`viewBox`).
+ * @param {Element} element
+ * @param {string | number} name
+ */
+const attributeName = (element, name) =>
+  element instanceof HTMLElement
+    ? `${name}`.replace(/[A-Z]/g, (c) => c.toLowerCase())
+    : `${name}`
+
 export class Element {
   /** @param {string} nodeName */
   constructor(nodeName = "") {
@@ -285,12 +298,13 @@ export class Element {
    * @param {string | number} name
    */
   getAttribute(name) {
-    return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null
+    const key = attributeName(this, name)
+    return Object.hasOwn(this.attributes, key) ? this.attributes[key] : null
   }
 
   /** @param {string | number} name */
   removeAttribute(name) {
-    delete this.attributes[name]
+    delete this.attributes[attributeName(this, name)]
   }
 
   getAttributeNames() {
@@ -311,7 +325,7 @@ export class Element {
         "InvalidCharacterError",
       )
     }
-    this.attributes[name] = value
+    this.attributes[attributeName(this, name)] = value
   }
 
   /**

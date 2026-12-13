@@ -126,6 +126,18 @@ DOM. Later calls update the existing DOM in place.
 - With the default container, skruv owns the whole document and removes nodes
   that are not in the tree. To use skruv inside a page it does not own, pass an
   element: `render(div(...), document.getElementById("app"))`.
+- **skruv must own the DOM it renders into.** It compares the tree with what
+  it rendered last time, not with the page, so a node added by other code (an
+  analytics snippet in `<head>`, a browser extension, another library) is
+  removed at the next render. Unkeyed elements are matched by position, so
+  one added before them also makes skruv recreate the elements after it
+  (keyed ones are kept). The exception is the inside of an element with
+  `skruvRenderOnce` (see [Skipping unchanged elements](#skipping-unchanged-elements)):
+  after its first render, a parent's render leaves its children alone, so
+  nodes added there stay (until one of its own async children yields). For
+  an element whose children another library always owns, use
+  `skruvExternalChildren`. Put scripts that insert nodes outside the
+  container skruv renders into.
 
 ## Elements
 
@@ -173,7 +185,8 @@ argument is a plain object it holds the attributes; everything else is a child.
   `readonly`, `maxlength`, `colspan`), as in HTML, not as DOM properties.
   The browser stores an HTML attribute's name in lowercase, and skruv then
   removes it as an attribute not in the tree, so `tabIndex: 3` or
-  `readOnly: true` never shows up, with no error. The TypeScript types only
+  `readOnly: true` never shows up, with no error. minidom stores names the
+  same way, so server-rendered HTML drops them too. The TypeScript types only
   accept the lowercase names. SVG and MathML attributes keep their case
   (`viewBox`, `preserveAspectRatio`): write them as the spec does.
 - **Event handlers** (`onclick`, …) are compared by function identity: the same
@@ -184,6 +197,11 @@ argument is a plain object it holds the attributes; everything else is a child.
   such a key (`only: "yes"`, `one: 1`) throws a `TypeError` naming the key,
   in the browser and on the server. Rename such attributes (`data-only`).
   `null`, `undefined` and `false` remove the listener.
+- **`style` takes CSS text** (`style: "color: red; margin: 0"`), as in
+  HTML. An object is written as `"[object Object]"`, so skruv warns once in
+  the console when it gets one. For styles that depend on state, build the
+  text (`` style: `width: ${pct}%` ``), toggle a `class`, or use scoped CSS
+  (see [Scoped CSS](#scoped-css-utilscssjs)).
 - **Boolean attributes** (`disabled`, `checked`, `open`, …): `true` adds the
   attribute and `false` removes it. Any other value also adds it, because in
   HTML a boolean attribute is on whenever it is present, even as
@@ -344,8 +362,19 @@ const list = async function* () {
 - Each `memo` call has its own cache, so one item can have different rows
   in different lists.
 - Unlike `skruvRenderOnce`, a changed item is shown: there is no stale
-  content to manage. In Chromium, toggling one row of 10,000 took 25 ms
-  with `memo` and 293 ms without.
+  content to manage.
+- Measured in Chromium with 10,000 rows (median of 5):
+
+  |                                                                              | without `memo` | with `memo` |
+  | ---------------------------------------------------------------------------- | -------------- | ----------- |
+  | A list only (one generator, a row of 3 elements): toggle 1 row               | 293 ms         | 25 ms       |
+  | A todo app (list, filter and counter generators, localStorage): toggle 1 row | 414 ms         | 69 ms       |
+  | The same app: update every 10th row                                          | 427 ms         | 137 ms      |
+  | The same app: reverse                                                        | 1,012 ms       | 657 ms      |
+
+  With `memo`, the remaining time is each generator walking the whole list
+  (filter, map, the counter, saving to localStorage) and the browser moving
+  elements; the rows themselves are not diffed.
 
 ## Component lifecycle
 

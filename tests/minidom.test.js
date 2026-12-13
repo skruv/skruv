@@ -323,3 +323,24 @@ describe("minidom: escaping and raw text", () => {
     )
   })
 })
+
+describe("minidom: attribute names", () => {
+  test("HTML elements lowercase attribute names, like a browser; SVG keeps the case", () => {
+    const div = el("div")
+    div.setAttribute("tabIndex", "1")
+    assert.deepEqual(div.getAttributeNames(), ["tabindex"])
+    assert.equal(div.getAttribute("TABINDEX"), "1")
+    div.removeAttribute("TabIndex")
+    assert.deepEqual(div.getAttributeNames(), [])
+    // Only ASCII letters, as in a browser
+    div.setAttribute("data-Ä", "x")
+    assert.deepEqual(div.getAttributeNames(), ["data-Ä"])
+
+    const svg = mini(
+      document.createElementNS("http://www.w3.org/2000/svg", "svg"),
+    )
+    svg.setAttribute("viewBox", "0 0 1 1")
+    assert.deepEqual(svg.getAttributeNames(), ["viewBox"])
+    assert.equal(svg.getAttribute("viewbox"), null)
+  })
+})

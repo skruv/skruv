@@ -58,7 +58,11 @@ surprises you, read it there.
    `el` is the tree's root element, not a container: a different tag
    replaces it, and the default target prunes everything not in the tree
    (your `<script>` tags too). To own part of a page:
-   `render(div(…), document.getElementById('app'))`.
+   `render(div(…), document.getElementById('app'))`. skruv must own the DOM
+   it renders into: nodes other code adds are removed at the next render,
+   and unkeyed elements after them are recreated. Only the inside of a
+   `skruvRenderOnce` element is left alone after its first render
+   (`skruvExternalChildren` for a library that owns an element's children).
 3. `createState(obj)` returns a deep reactive Proxy that is also an async
    iterable: `for await (const s of state)` yields now and after every
    change at or below it.
@@ -375,7 +379,8 @@ with the class). Needs Chrome/Edge 118, Safari 17.4 or Firefox 146.
 |---|---|
 | Primitive `skruvKey` (`skruvKey: todo.id`) | Throws a `TypeError`. Key by the state item or another object. |
 | One `skruvKey` in two places (the same todo in two lists) | Keys are unique per page: the last place takes the node and the first loses the item, silently. Key the second place with its own object per item (a `WeakMap` from item to `{}`). |
-| camelCase attribute names on HTML elements (`tabIndex`, `readOnly`) | Silently removed. Write them in lowercase (`tabindex`, `readonly`). SVG keeps its case (`viewBox`). |
+| camelCase attribute names on HTML elements (`tabIndex`, `readOnly`) | Silently removed, in the browser and on the server. Write them in lowercase (`tabindex`, `readonly`). SVG keeps its case (`viewBox`). |
+| `style: { color: 'red' }` | Written as `"[object Object]"`, with a console warning. `style` takes CSS text: `style: 'color: red'`, or a `class`. |
 | An attribute whose name starts with `on` (`only`, `one`, `onboarding`) | Every `on…` key is an event listener: a text or number value throws a `TypeError`. Rename it (`data-only`). |
 | An element named `skruv-…` (`skruv-card`) | Names starting with `skruv` are reserved for the SSR helpers and dropped in the browser. Use another prefix. |
 | `state.selected = todo`, then `s.selected === todo` | Never true: state stores a copy, not a reference. Store an id or index (`state.selectedId = todo.id`). |
