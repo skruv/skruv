@@ -1,4 +1,4 @@
-import * as esbuild from "esbuild-wasm";
+import type { Plugin } from "esbuild-wasm";
 export type Template = {
     start: number;
     end: number;
@@ -18,6 +18,6 @@ export type Template = {
  * @returns {Template[]}
  */
 export declare const findCssTemplates: (src: string) => Template[];
-/** @type {esbuild.Plugin} */
-declare const minifyCssLiteral: esbuild.Plugin;
+/** @type {Plugin} */
+declare const minifyCssLiteral: Plugin;
 export default minifyCssLiteral;

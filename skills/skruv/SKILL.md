@@ -106,7 +106,8 @@ surprises you, read it there.
   - `skruvFinished: false` on an async result (a loading placeholder):
     hydration waits for the next one.
 - **Utilities:**
-  - `utils/state.js`: `createState`, `setState`.
+  - `utils/state.js`: `createState`, `setState`, `versionOf`.
+  - `utils/memo.js`: `memo` (rebuild a list row only when its item changed).
   - `utils/syncify.js`: `syncify`, `hydrationPromise`, `reset`.
   - `utils/css.js`: `css`, `cssTextGenerator`.
   - `utils/minidom.js` (Node only): `toHTML`, `getDocumentElement`, `reset`,
@@ -129,24 +130,28 @@ import { elementFactory, render } from 'skruv'
 import { createState } from 'skruv/utils/state.js'
 import { syncify, hydrationPromise } from 'skruv/utils/syncify.js'
 import { css, cssTextGenerator } from 'skruv/utils/css.js'
+import { memo } from 'skruv/utils/memo.js'
 
 const { html, head, title, style, body, main, h1, p, form, input, button, ol, li, label, span, footer } = elementFactory
 const styles = css`:scope { font-family: system-ui } li.done span { text-decoration: line-through }`
 
 // 1. State, restored from localStorage if saved (see 7). Export it so tests
-//    can drive and inspect it.
-const saved = JSON.parse(globalThis.localStorage?.getItem('todos') ?? 'null')
-export const state = createState(saved ?? { todos: [], filter: 'all' })
+//    can drive and inspect it. The type stops JSON.parse's `any` from
+//    spreading to the whole state under checkJs.
+/** @type {{ todos: { text: string, done: boolean }[], filter: string }} */
+const initial = JSON.parse(globalThis.localStorage?.getItem('todos') ?? 'null') ?? { todos: [], filter: 'all' }
+export const state = createState(initial)
 
 // 2. Actions only mutate state. Never call render() from a handler.
 const add = text => state.todos.push({ text, done: false })
 const toggle = todo => { todo.done = !todo.done }
 const remove = todo => state.todos.splice(state.todos.indexOf(todo), 1)
 
-// 3. Plain function for a row; key = the state item (stable across splice/filter).
-const item = todo => li({ skruvKey: todo, class: todo.done && 'done' },
+// 3. A row; key = the state item (stable across splice/filter). memo rebuilds
+//    a row only when its item changed, so long lists stay fast.
+const item = memo(todo => li({ skruvKey: todo, class: todo.done && 'done' },
   label(input({ type: 'checkbox', checked: todo.done, onchange: () => toggle(todo) }), span(todo.text)),
-  button({ 'aria-label': `Delete ${todo.text}`, onclick: () => remove(todo) }, '×'))
+  button({ 'aria-label': `Delete ${todo.text}`, onclick: () => remove(todo) }, '×')))
 
 // 4. Async generators are the reactive parts, defined at module level.
 //    Each yields a subtree per change.
@@ -323,11 +328,11 @@ Errors from plain (non-async) function components are not caught.
   re-render leaves the element alone (its own async children still update
   it). For new content, use a new key object. Its handlers keep their
   first-render closures, so read live state in them.
-- Long lists (hundreds of rows or more): wrap the row function in `memo`
-  from `skruv/utils/memo.js` (`const item = memo(todo => li(...))`). A row
-  is rebuilt only when its `createState` item changed; render skips the
-  rest. Pass anything else the row shows as extra arguments
-  (`item(todo, s.editing === todo)`), never read other state inside it.
+- `memo` (the app pattern's `item`): a row is rebuilt only when its
+  `createState` item changed; render skips the rest. `shown.map(item)` is
+  fine (map's index and array are dropped). Pass anything else the row
+  shows as extra arguments (`item(todo, s.editingId === todo.id)`), never
+  read other state inside it.
 
 ## State rules
 
@@ -337,6 +342,9 @@ Errors from plain (non-async) function components are not caught.
   `state.todos = state.todos.filter(…)`) updates the existing proxy in place,
   so references, loops and keys stay valid. Assigning to an **array slot**
   (`state.list[i] = {…}`) creates a new item (see pitfalls).
+- State holds values, not references: `state.editing = todo` (or pushing
+  `todo` into another array) stores a **copy**, so `state.editing === todo`
+  is false. Point at an item by id or index (`state.editingId = todo.id`).
 - Only plain objects and arrays are reactive. Store Maps, Sets, class
   instances and Dates only if you replace them to update them.
 - `state.getGenerator(key)` subscribes to one key. Use it directly as a
@@ -349,6 +357,10 @@ Errors from plain (non-async) function components are not caught.
   `createState({ todos: /** @type {{ text: string, done: boolean }[]} */ ([]) })`.
   `globalThis.isSkruvSSR` and `globalThis.skruvSSRScript` are declared by
   skruv's types; don't declare them again.
+- TypeScript: `JSON.parse` returns `any`, which makes the whole state `any`;
+  give the saved value a type (the app pattern does). Type a row's
+  parameter as a state item with
+  `/** @param {import('skruv/utilityTypes').State<Todo>} todo */`.
 - Do not start state subscriptions per request on a long-running server.
 
 ## Scoped CSS
@@ -366,6 +378,7 @@ with the class). Needs Chrome/Edge 118, Safari 17.4 or Firefox 146.
 | camelCase attribute names on HTML elements (`tabIndex`, `readOnly`) | Silently removed. Write them in lowercase (`tabindex`, `readonly`). SVG keeps its case (`viewBox`). |
 | An attribute whose name starts with `on` (`only`, `one`, `onboarding`) | Every `on…` key is an event listener: a text or number value throws a `TypeError`. Rename it (`data-only`). |
 | An element named `skruv-…` (`skruv-card`) | Names starting with `skruv` are reserved for the SSR helpers and dropped in the browser. Use another prefix. |
+| `state.selected = todo`, then `s.selected === todo` | Never true: state stores a copy, not a reference. Store an id or index (`state.selectedId = todo.id`). |
 | `state.list[i] = {…}` | New proxy: old references and loops go stale, and the row gets a new DOM node. Use `Object.assign(state.list[i], patch)`. |
 | Changing a key's type (`[]` → `null` → `[]`) | Loops over the old value stop updating (warned). Keep the type, or iterate the parent / use `getGenerator(key)`. |
 | A state object as a child (`h1(state.todos.getGenerator(0))`) | A plain object as the first child becomes the attributes (`<h1 text="Buy milk">`). Yield vnodes built from it. |

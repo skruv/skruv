@@ -67,9 +67,11 @@ map the package's paths with an import map:
 ### Todo list (state, scoped CSS and syncify) — [source](./examples/todo/index.js)
 
 A whole app in one file. `createState` holds the list, and the `ol` is an
-async generator that yields new items whenever the list changes; the title
-and the heading follow the first todo through `getGenerator(0)`. Adding and
-removing todos only change the state, never call `render`. The page loads
+async generator that yields new items whenever the list changes. Each row
+is built with `memo`, so only the rows whose todo changed are built and
+diffed again. One component shows the first todo in both the title and the
+heading. Adding and removing todos only change the state, never call
+`render`. The page loads
 `index.js` as it is, with an import map for the `skruv` imports.
 
 {% include_relative examples/todo/index.md %}
@@ -317,7 +319,7 @@ const row = memo((todo, editing) =>
 
 const list = async function* () {
   for await (const s of state) {
-    yield s.todos.map((todo) => row(todo, s.editing === todo))
+    yield s.todos.map((todo) => row(todo, s.editingId === todo.id))
   }
 }
 ```
@@ -327,8 +329,13 @@ const list = async function* () {
   true`) rebuilds that row only. `versionOf(item)` from `utils/state.js` is
   the counter this compares.
 - Anything else the row shows is passed as more arguments, compared with
-  `===` (`s.editing === todo` above). Do not read other state inside the
-  row function: a change there does not rebuild the row.
+  `===` (`s.editingId === todo.id` above; an id, because state holds
+  copies, not references, see [State](#state-utilsstatejs)). Do not read
+  other state inside the row function: a change there does not rebuild the
+  row.
+- A row function with no extra arguments can be passed to `map` directly
+  (`s.todos.map(row)`): the index and the array that `map` adds are
+  dropped, since they change with the list, not with the row.
 - Event handlers come from the build that made the row, so read state
   through the item in them (`todo.done`), not from copies taken when it was
   built.
@@ -418,6 +425,15 @@ state.todos.unshift("Another one") // updates both
 - Assigning an object or array to a key updates the existing one in place, so
   existing subscriptions keep working. Array items keep their identity when the
   array is reordered (`splice`, `sort`, …).
+- **State holds values, not references to other state.** Assigning a state
+  object to another key, or pushing it into another array, stores a copy
+  (onto a key that already holds an object, its fields are copied into that
+  object): after `state.editing = todo`, `state.editing === todo` is `false`
+  and changing one does not change the other. JSON has no references either,
+  so state saved and loaded again behaves the same. To point at an item,
+  store its id or index (`state.editingId = todo.id`) and compare that. The
+  copy is useful for drafts: `state.draft = todo`, edit `state.draft`, then
+  `Object.assign(todo, state.draft)` to keep the changes.
 - Only plain objects and arrays are reactive, including ones made in another
   realm (an iframe, or JSON from `fetch` during SSR). Other values (Dates, Maps, Sets,
   class instances, …) are stored as they are, and changes inside them are not

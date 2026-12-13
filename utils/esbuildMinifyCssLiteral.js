@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
-import * as esbuild from "esbuild-wasm"
+/** @import { Loader, PartialMessage, Plugin } from "esbuild-wasm" */
+import esbuild from "./esbuildPeer.js"
 
 /**
  * A tagged template found in the source: the text between its backticks
@@ -223,7 +224,7 @@ const minifyTemplate = async (src, t) => {
  * The esbuild loader for a JS/TS file. JS files get `jsx` so that JSX keeps
  * working in `.js` files.
  * @param {string} path
- * @returns {esbuild.Loader}
+ * @returns {Loader}
  */
 const loaderFor = (path) => {
   if (/\.tsx$/.test(path)) return "tsx"
@@ -231,13 +232,13 @@ const loaderFor = (path) => {
   return "jsx"
 }
 
-/** @type {esbuild.Plugin} */
+/** @type {Plugin} */
 const minifyCssLiteral = {
   name: "minify-css-literal",
   setup(build) {
     build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async (args) => {
       const src = await readFile(args.path, "utf8")
-      /** @type {esbuild.PartialMessage[]} */
+      /** @type {PartialMessage[]} */
       const warnings = []
       let contents = src
       // Splice from the end so earlier offsets stay valid

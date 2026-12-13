@@ -33,7 +33,7 @@
  */
 import { parseArgs } from "node:util"
 import vm from "node:vm"
-import * as esbuild from "esbuild-wasm"
+import esbuild from "./esbuildPeer.js"
 
 import { getContext, Location, toHTML } from "./minidom.js"
 
@@ -261,7 +261,7 @@ const importName = "__skruvSSRImport"
  * @returns {Promise<CompiledBundle>}
  */
 export const compileBundle = async (source, name = "bundle.js") => {
-  /** @type {esbuild.BuildResult} */
+  /** @type {import("esbuild-wasm").BuildResult} */
   let result
   try {
     result = await esbuild.build({
@@ -294,7 +294,8 @@ export const compileBundle = async (source, name = "bundle.js") => {
       ],
     })
   } catch (e) {
-    const errors = /** @type {{ errors?: esbuild.Message[] }} */ (e).errors
+    const errors =
+      /** @type {{ errors?: import("esbuild-wasm").Message[] }} */ (e).errors
     if (errors?.length) {
       const texts = errors.map((m) =>
         m.text.startsWith("Top-level await")
