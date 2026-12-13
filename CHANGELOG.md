@@ -6,13 +6,35 @@
 
 - `shallow(value)` (`utils/state.js`): a subscription to a state object's or
   array's own changes only (items added, removed or moved), not to changes
-  inside its items. With a component per row that follows its own item, a
-  toggle in a long list renders that row only: 13 ms instead of 46 ms with
+  inside its items.
+- `follow(source, build)` (`utils/generators/follow.js`): shows
+  `build(value)` for every value of `source`, and is closed with it when its
+  element is removed. With `shallow`, each row of a long list follows its
+  own item, and a toggle renders that row only: 9 ms instead of 32 ms with
   `memo` alone at 10,000 rows in Chromium. The README shows the pattern
-  ("Rows that update themselves"), and so does the skill.
+  ("Rows that update themselves").
+- `memo(build, { follows: true })`: for rows that show their item's changes
+  themselves; only the row's other arguments build it again.
+- The skill has a "Very long lists" version of its app pattern: rows follow
+  their todos, the filter is CSS, the counter is kept by the actions, and
+  saving waits a second. A toggle at 10,000 rows takes 25 ms instead of
+  68 ms in Chromium.
 - `memo` rows with async components are skipped too: their components keep
   running and update the row in place. A row removed and shown again starts
   its components anew.
+
+### Changed
+
+- Copying vnodes and arrays in `syncify` skips the checks for async parts
+  that they cannot have; creating a 10,000-row `memo` list is about 20 %
+  faster in Node.
+- `untilAborted` is an iterator object instead of an async generator, and
+  passes values of skruv's own sources (state subscriptions, `fromCallback`,
+  `interval`) straight through. Each value costs less, and no reaction is
+  left on the abort promise for every value.
+- A stopped component's signal aborts with one shared `AbortError`, and
+  sources that are not functions (which never see a signal) get no
+  `AbortController`. Removing many rows is cheaper.
 - `examples/ssr-data/`: a server-rendered page that sends the state it
   loaded to the browser, as JSON in the page, so the browser does not load
   the data again. The agent skill shows the same in its SSR section, tested
@@ -28,9 +50,6 @@
   agent skill's app pattern and the todo example use it.
 - `versionOf(value)` (`utils/state.js`): how many times a state object or
   anything in it has changed.
-
-### Changed
-
 - A `style` attribute given an object (`style: { color: "red" }`) logs a
   console warning, once per page, that `style` takes CSS text. It is still
   written as `"[object Object]"`, as before, but no longer silently.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import combineGens from "../utils/generators/combineGens.js"
 import combineGensSettled from "../utils/generators/combineGensSettled.js"
+import follow from "../utils/generators/follow.js"
 import fromCallback from "../utils/generators/fromCallback.js"
 import interval from "../utils/generators/interval.js"
 import untilAborted from "../utils/generators/untilAborted.js"
@@ -428,5 +429,149 @@ describe("interval", () => {
     controller.abort()
     assert.deepEqual(await loop, [])
     assert.ok(Date.now() - start < 50)
+  })
+})
+
+describe("follow", () => {
+  test("shows build(value) for every value and ends with its source", async () => {
+    const values = await collect(
+      follow(source([1, 2, 3]).iterable, (n) => /** @type {number} */ (n) * 10),
+    )
+    assert.deepEqual(values, [10, 20, 30])
+  })
+
+  test("return() closes a state subscription while a next() waits", async () => {
+    const state = createState({ n: 1 })
+    const iterator = follow(state, (s) => s.n)[Symbol.asyncIterator]()
+    assert.deepEqual(await iterator.next(), { done: false, value: 1 })
+    const waiting = iterator.next()
+    await iterator.return?.()
+    assert.deepEqual(await waiting, { done: true, value: undefined })
+    state.n = 2
+    assert.deepEqual(await iterator.next(), { done: true, value: undefined })
+  })
+
+  test("each iteration starts its own run of the source", async () => {
+    const state = createState({ n: 1 })
+    const shown = follow(state, (s) => s.n)
+    const a = shown[Symbol.asyncIterator]()
+    const b = shown[Symbol.asyncIterator]()
+    assert.equal((await a.next()).value, 1)
+    await a.return?.()
+    assert.equal((await b.next()).value, 1)
+    await b.return?.()
+  })
+
+  test("an error from build rejects next()", async () => {
+    const state = createState({ n: 1 })
+    const iterator = follow(state, () => {
+      throw new Error("bad row")
+    })[Symbol.asyncIterator]()
+    await assert.rejects(iterator.next(), /bad row/)
+    await iterator.return?.()
+  })
+})
+
+describe("untilAborted", () => {
+  test("ends at once on abort for a source that only stops between values", async () => {
+    let closed = false
+    const never = (async function* () {
+      try {
+        await new Promise(() => {})
+        yield 1
+      } finally {
+        closed = true
+      }
+    })()
+    const controller = new AbortController()
+    const loop = collect(untilAborted(never, controller.signal))
+    await tick()
+    controller.abort()
+    assert.deepEqual(await loop, [])
+    // An async generator in the middle of an await closes only after it
+    assert.equal(closed, false)
+  })
+
+  test("passes values on until the abort, and none after it", async () => {
+    const state = createState({ n: 0 })
+    const controller = new AbortController()
+    const iterator = untilAborted(state.getGenerator("n"), controller.signal)
+    assert.deepEqual(await iterator.next(), { done: false, value: 0 })
+    state.n = 1
+    assert.deepEqual(await iterator.next(), { done: false, value: 1 })
+    controller.abort()
+    state.n = 2
+    assert.deepEqual(await iterator.next(), { done: true, value: undefined })
+  })
+
+  test("passes on the values of any source, and its end and its errors", async () => {
+    const signal = new AbortController().signal
+    // An async generator has no mark: its values are raced against the abort
+    assert.deepEqual(
+      await collect(untilAborted(source([1, 2]).iterable, signal)),
+      [1, 2],
+    )
+    const failing = (async function* () {
+      yield 1
+      throw new Error("source failed")
+    })()
+    const iterator = untilAborted(failing, signal)
+    assert.deepEqual(await iterator.next(), { done: false, value: 1 })
+    await assert.rejects(iterator.next(), /source failed/)
+  })
+
+  test("a value that arrives after the abort is not passed on", async () => {
+    const controller = new AbortController()
+    /** @type {(value: IteratorResult<number>) => void} */
+    let deliver = () => {}
+    /** @type {AsyncIterable<number>} */
+    const late = {
+      [Symbol.asyncIterator]: () => ({
+        next: () => new Promise((resolve) => (deliver = resolve)),
+      }),
+    }
+    const iterator = untilAborted(late, controller.signal)
+    const waiting = iterator.next()
+    controller.abort()
+    deliver({ done: false, value: 1 })
+    assert.deepEqual(await waiting, { done: true, value: undefined })
+    assert.deepEqual(await iterator.next(), { done: true, value: undefined })
+  })
+
+  test("await using closes it", async () => {
+    let closes = 0
+    {
+      await using iterator = untilAborted(
+        fromCallback(() => () => {
+          closes++
+        }),
+        new AbortController().signal,
+      )
+      iterator.next()
+      await tick()
+    }
+    assert.equal(closes, 1)
+  })
+
+  test("return() and throw() close the source", async () => {
+    let closes = 0
+    const make = () =>
+      fromCallback(() => () => {
+        closes++
+      })
+    const signal = new AbortController().signal
+    const a = untilAborted(make(), signal)
+    const waiting = a.next()
+    await tick()
+    assert.deepEqual(await a.return(undefined), {
+      done: true,
+      value: undefined,
+    })
+    assert.deepEqual(await waiting, { done: true, value: undefined })
+    const b = untilAborted(make(), signal)
+    b.next()
+    await tick()
+    await assert.rejects(b.throw(new Error("stop")), /stop/)
+    assert.equal(closes, 2)
   })
 })

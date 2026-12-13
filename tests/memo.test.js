@@ -1,6 +1,7 @@
 import assert from "node:assert"
 import { test } from "node:test"
 import { elementFactory, render } from "../skruv.js"
+import follow from "../utils/generators/follow.js"
 import untilAborted from "../utils/generators/untilAborted.js"
 import wait from "../utils/generators/waitPromise.js"
 import { memo } from "../utils/memo.js"
@@ -264,5 +265,105 @@ isolated("memo", () => {
       "open a!",
       "open b",
     ])
+  })
+
+  test("rows built with follow update themselves, stop when removed, and report build errors", async () => {
+    const state = createState({
+      todos: [
+        { text: "a", bad: false },
+        { text: "b", bad: false },
+      ],
+    })
+    let builds = 0
+    let closed = 0
+    /**
+     * A subscription to `todo` that counts how often it is closed.
+     * @param {object} todo
+     */
+    const watched = (todo) => ({
+      [Symbol.asyncIterator]: () => {
+        const it = /** @type {AsyncIterable<unknown>} */ (todo)[
+          Symbol.asyncIterator
+        ]()
+        return {
+          next: () => it.next(),
+          return: async () => {
+            closed++
+            return (await it.return?.()) ?? { done: true, value: undefined }
+          },
+        }
+      },
+    })
+    const row = memo(
+      /** @param {import("../utils/stateTypes.js").State<{ text: string, bad: boolean }>} todo */
+      (todo) =>
+        li(
+          {
+            skruvKey: todo,
+            skruvOnError: (/** @type {unknown} */ error) =>
+              span(`failed: ${error instanceof Error ? error.message : error}`),
+          },
+          follow(
+            /** @type {AsyncIterable<typeof todo>} */ (watched(todo)),
+            (t) => {
+              builds++
+              if (t.bad) {
+                throw new Error(t.text)
+              }
+              return span(t.text)
+            },
+          ),
+        ),
+    )
+    const list = async function* () {
+      for await (const todos of shallow(state.todos)) yield todos.map(row)
+    }
+    render(syncify(html(body(ol(list)))))
+    await wait(10)
+    /** @param {unknown[]} els */
+    const texts = (els) => els.map((r) => mini(r).textContent)
+    const rows = findAll(document.documentElement, "li")
+    assert.deepStrictEqual(texts(rows), ["a", "b"])
+    assert.strictEqual(builds, 2)
+
+    const first = state.todos[0]
+    if (first) first.text = "a2"
+    await wait(10)
+    assert.deepStrictEqual(texts(rows), ["a2", "b"])
+    assert.strictEqual(builds, 3)
+
+    state.todos.splice(0, 1)
+    await wait(10)
+    assert.deepStrictEqual(texts(findAll(document.documentElement, "li")), [
+      "b",
+    ])
+    assert.strictEqual(closed, 1)
+
+    const second = state.todos[0]
+    if (second) second.bad = true
+    await wait(10)
+    assert.deepStrictEqual(texts(findAll(document.documentElement, "li")), [
+      "failed: b",
+    ])
+  })
+
+  test("with follows, a changed item keeps its row; other arguments still build it again", () => {
+    const state = createState({ todos: [{ text: "a" }] })
+    let builds = 0
+    const row = memo(
+      (/** @type {{ text: string }} */ todo, /** @type {boolean} */ open) => {
+        builds++
+        return li({ skruvKey: todo }, open ? "open" : "closed")
+      },
+      { follows: true },
+    )
+    const todo = state.todos[0]
+    if (!todo) throw new Error("no todo")
+    const first = row(todo, false)
+    todo.text = "b"
+    assert.strictEqual(row(todo, false), first)
+    assert.strictEqual(builds, 1)
+    assert.notStrictEqual(row(todo, true), first)
+    assert.strictEqual(builds, 2)
   })
 })

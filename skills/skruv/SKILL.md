@@ -119,8 +119,8 @@ surprises you, read it there.
     `Location`.
   - `utils/generators/*.js`, **default exports** (`import untilAborted from
     'skruv/utils/generators/untilAborted.js'`): `addLoader`, `combineGens`,
-    `combineGensSettled`, `fromCallback`, `interval`, `untilAborted`,
-    `waitGen`, `waitPromise`.
+    `combineGensSettled`, `follow`, `fromCallback`, `interval`,
+    `untilAborted`, `waitGen`, `waitPromise`.
 - **JSX:** `"jsx": "react-jsx"` with `"jsxImportSource": "skruv"` (HTML names)
   or `"skruv/react"` (React names); bundle with `skruv-bundle` /
   `skruv-bundle-react` (needs `esbuild-wasm`). Prefer the element factory
@@ -203,6 +203,96 @@ hydrationPromise.then(() => render(dom))
   forever.
 - Small widgets can skip `createState`/`syncify`: keep a plain object and
   call `render(tree)` after each change (`examples/todo-core/`).
+
+### Very long lists
+
+With thousands of rows, the pattern above walks every todo on each change:
+the list filters and maps them, the counter counts them, and saving
+serialises them. This version keeps all three off a toggle. At 10,000 rows
+in Chromium a toggle (click to painted frame) takes 25 ms instead of 68 ms.
+
+```js
+import { elementFactory, render } from 'skruv'
+import { createState, shallow } from 'skruv/utils/state.js'
+import { syncify, hydrationPromise } from 'skruv/utils/syncify.js'
+import { css, cssTextGenerator } from 'skruv/utils/css.js'
+import { memo } from 'skruv/utils/memo.js'
+import follow from 'skruv/utils/generators/follow.js'
+import waitPromise from 'skruv/utils/generators/waitPromise.js'
+
+const { html, head, title, style, body, main, h1, p, form, input, button, div, ol, li, label, span, footer } = elementFactory
+// The filter is CSS on data-filter: switching it, or toggling a row, never
+// filters the list in JavaScript
+const styles = css`
+  :scope { font-family: system-ui }
+  .done span { text-decoration: line-through }
+  [data-filter=open] li:has(.done), [data-filter=done] li:not(:has(.done)) { display: none }`
+
+/** @type {{ todos: { text: string, done: boolean }[], filter: string }} */
+const saved = JSON.parse(globalThis.localStorage?.getItem('todos') ?? 'null') ?? { todos: [], filter: 'all' }
+// `left` is kept by the actions, so the counter does not count every todo
+export const state = createState({ ...saved, left: saved.todos.filter(t => !t.done).length })
+
+const add = text => { state.todos.push({ text, done: false }); state.left++ }
+const toggle = todo => { todo.done = !todo.done; state.left += todo.done ? -1 : 1 }
+const remove = todo => { if (!todo.done) state.left--; state.todos.splice(state.todos.indexOf(todo), 1) }
+
+// A row follows its own todo: a toggle renders this row only. With
+// follows: true, memo keeps the row when the todo changes.
+const row = memo(todo => li({ skruvKey: todo }, follow(todo, t => [
+  label({ class: t.done && 'done' },
+    input({ type: 'checkbox', checked: t.done, onchange: () => toggle(todo) }), span(t.text)),
+  button({ 'aria-label': `Delete ${t.text}`, onclick: () => remove(todo) }, '×'),
+])), { follows: true })
+
+// Wakes only when todos are added, removed or moved
+const list = async function* () {
+  for await (const todos of shallow(state.todos)) yield todos.length ? todos.map(row) : li('Nothing here.')
+}
+const status = async function* () {
+  for await (const left of state.getGenerator('left')) yield footer(`${left} left`)
+}
+const filterButton = name => button({ onclick: () => { state.filter = name } }, name)
+
+const tree = html({ lang: 'en', class: styles },
+  head(title('Todos'), style(cssTextGenerator)),
+  body(main(
+    { skruvOnError: error => p({ role: 'alert' }, `Something went wrong: ${error}`) },
+    h1('Todos'),
+    form({ onsubmit: e => {
+      e.preventDefault()
+      const text = new FormData(e.currentTarget).get('todo')?.toString().trim()
+      if (text) add(text)
+      e.currentTarget.reset()
+    } }, input({ name: 'todo' }), button('Add')),
+    filterButton('all'), filterButton('open'), filterButton('done'),
+    div({ 'data-filter': state.getGenerator('filter') }, ol(list)),
+    status,
+  )))
+
+const dom = syncify(tree)
+hydrationPromise.then(() => render(dom))
+
+// Saving: a second after a change, never during it. Changes made while it
+// waits are saved together; pagehide saves anything newer.
+const save = () => globalThis.localStorage?.setItem('todos', JSON.stringify({ todos: state.todos, filter: state.filter }))
+globalThis.addEventListener?.('pagehide', save)
+;(async () => { for await (const _ of state) { await waitPromise(1000); save() } })()
+```
+
+- The list wakes only when todos are added, removed or moved (`shallow`).
+  Each row follows its own todo (`follow`), and `{ follows: true }` keeps
+  `memo` from building it again when the todo changes.
+- What a row follows is its content: put what changes (`class: 'done'`)
+  inside it, not on the `li`.
+- The filter is CSS on `data-filter`, so toggling never filters 10,000 rows
+  in JavaScript. Switching the filter still costs about what filtering in
+  JavaScript does (the browser lays out every row), and a filter that hides
+  every row shows an empty list, not "Nothing here.".
+- `left` is kept by the actions: change todos only through them (replacing
+  `state.todos` wholesale needs `state.left` set too).
+- Saving waits a second after a change, so a toggle never pays for
+  serialising the list; `pagehide` saves anything newer.
 
 ## Async components
 
@@ -338,23 +428,10 @@ Errors from plain (non-async) function components are not caught.
   fine (map's index and array are dropped). Pass anything else the row
   shows as extra arguments (`item(todo, s.editingId === todo.id)`), never
   read other state inside it.
-- Very long lists where single items change often: wake the list only when
-  items are added, removed or moved, and let each row follow its item, so a
-  toggle renders one row and the list generator does not run (13 ms instead
-  of 46 ms at 10,000 rows; creating and clearing cost more):
-
-  ```js
-  const row = memo(todo => li({ skruvKey: todo },
-    async function* (signal) {   // follows this todo; stops when the row is removed
-      for await (const t of untilAborted(todo, signal)) yield span(t.done ? `✓ ${t.text}` : t.text)
-    }))
-  const list = async function* () {
-    for await (const todos of shallow(state.todos)) yield todos.map(row)   // push/splice/sort only
-  }
-  ```
-
-  Attributes of the `li` are not followed by the component: put what changes
-  inside it.
+- Very long lists where single items change often: see
+  [Very long lists](#very-long-lists). Each row follows its own item with
+  `follow`, and the list wakes only when items are added, removed or moved
+  (`shallow`).
 
 ## State rules
 
