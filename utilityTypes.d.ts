@@ -222,9 +222,16 @@ type JSXProps = {
 /** The DOM interface for tag `N` from lib.dom's tag-name map `M`, or `F` for tags it does not list (custom elements, portal, …). */
 type TagElement<N, M, F> = N extends keyof M ? M[N] : F;
 /** Attributes `A` of an element `T`, plus `on*` handlers for event map `M`, data-*, skruv's own and global attributes `G`. */
-/** Attributes `A` where every value may also be `null` or `false`, which remove the attribute (`false` is the text "false" for aria-*, data-*, draggable, …). */
+/**
+ * An attribute value that `syncify` fills in when it arrives: a promise, an
+ * async iterable such as `state.getGenerator('filter')`, or a function given
+ * the element's AbortSignal that returns one. The attribute is left out until
+ * the first value and follows every later one.
+ */
+type AsyncAttributeValue<V> = AsyncIterable<V> | PromiseLike<V> | ((signal: AbortSignal) => AsyncIterable<V> | PromiseLike<V>);
+/** Attributes `A` where every value may also be `null` or `false`, which remove the attribute (`false` is the text "false" for aria-*, data-*, draggable, …), or an async source of such a value. */
 type Removable<A> = {
-    [K in keyof A]: A[K] | null | false;
+    [K in keyof A]: A[K] | null | false | AsyncAttributeValue<A[K] | null | false>;
 };
 type ElementAttributes<T, A, M, G> = Removable<A & G & DataAttributes> & EventHandlers<M & SkruvCustomEventMap, T> & SkruvAdditionalAttributes<T> & JSXProps;
 type HTMLAttributes<N, A> = ElementAttributes<TagElement<N, HTMLElementTagNameMap, HTMLElement>, A, HTMLElementEventMap, HTMLGlobalAttributes>;

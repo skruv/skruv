@@ -83,6 +83,9 @@ surprises you, read it there.
     (`draggable`, `spellcheck`, `contenteditable`, …), which get `"false"`.
   - Boolean attributes (`checked`, `disabled`, `open`, …) take real
     booleans; any string, even `'false'`, turns them on.
+  - With `syncify`, a value can be a promise or an async iterable, such as
+    `div({ 'data-filter': state.getGenerator('filter') })`: the attribute
+    follows it, and only that element re-renders. Not for `on*` or `skruv*` keys.
   - `value`, `checked`, `selected`, `muted` are controlled: every render
     puts the DOM property back to the given value (`value: ''` clears an
     input), so keep typed text in state with `oninput`, or leave the key out.

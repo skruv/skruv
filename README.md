@@ -224,6 +224,16 @@ argument is a plain object it holds the attributes; everything else is a child.
   `"false"` is a real value (`aria-*`, `data-*`, `contenteditable`,
   `draggable`, `spellcheck`, `writingsuggestions`, `preserveAlpha`) get
   `false` as the text `"false"` instead.
+- **Async values** (with [`syncify`](#async-components-utilssyncifyjs)): an
+  attribute's value can be a promise, an async iterable such as a state
+  generator, or an async function (called with the element's
+  `AbortSignal`). The attribute is left out until the first value and then
+  follows every value, as an async child does: only that element is
+  rendered again, and its unchanged children are skipped:
+  `div({ "data-filter": state.getGenerator("filter") }, ol(list))`. The
+  TypeScript types check each value like a plain one. On custom elements,
+  functions are passed on as callback props, so give the promise or
+  iterable itself. Event handlers and `skruv*` attributes can't be async.
 - **`checked`, `selected`, `value`, `muted`** are also set as DOM properties,
   because the attribute only holds the initial value. The tree wins over what
   the user changed: every render puts the property back to the given value,
@@ -583,6 +593,8 @@ element that holds the result is diffed, but its other children are skipped
 when they have not changed (each async part re-renders itself when it yields).
 Calling `render(dom)` yourself diffs the whole tree again.
 
+- Attribute values can be async too: the attribute follows the source (see
+  [Attributes](#attributes)).
 - Event handlers, `skruvAfterCreate`, `skruvOnRemove`, `skruvOnError` and
   the attributes of custom elements are kept as functions; other functions
   are components. Async ones are called with an

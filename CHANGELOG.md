@@ -18,6 +18,11 @@
   async child can so set attributes of its element: `li({ skruvKey: todo },
   follow(todo, (t) => [{ class: t.done && "done" }, t.text]))`. The types
   allow it and check those attributes like the element's own.
+- Attribute values from a promise, an async iterable or an async function
+  (under `syncify`) are documented and typed: `div({ "data-filter":
+  state.getGenerator("filter") })`. The attribute follows the source, and
+  the types check its values like plain ones. The skill's "Very long lists"
+  app now type-checks as written.
 - `memo(build, { follows: true })`: for rows that show their item's changes
   themselves; only the row's other arguments build it again.
 - The skill has a "Very long lists" version of its app pattern: rows follow

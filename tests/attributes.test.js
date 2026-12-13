@@ -4,6 +4,9 @@ import { readFile } from "node:fs/promises"
 import { mock, test } from "node:test"
 import { runInNewContext } from "node:vm"
 import { elementFactory, render } from "../skruv.js"
+import wait from "../utils/generators/waitPromise.js"
+import { createState } from "../utils/state.js"
+import { hydrationPromise, syncify } from "../utils/syncify.js"
 import isolated, { findAll, mini } from "./isolated.js"
 
 isolated("attr-omit", () => {
@@ -463,5 +466,67 @@ isolated("attributes from several objects", () => {
         ),
       /cannot render \[object Object\] in div/,
     )
+  })
+})
+
+isolated("async attribute values", () => {
+  const { html, head, body, div } = elementFactory
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) {
+      await wait(0)
+    }
+  }
+
+  test("a state generator, a promise and an async function set attributes under syncify", async () => {
+    const state = createState({ filter: "all", hidden: false })
+    render(
+      syncify(
+        html(
+          head(),
+          body(
+            div({
+              "data-filter": state.getGenerator("filter"),
+              "aria-hidden": state.getGenerator("hidden"),
+              title: Promise.resolve("Later"),
+              lang: async () => "en",
+            }),
+          ),
+        ),
+      ),
+    )
+    await hydrationPromise
+    await settle()
+    const [el] = findAll(document.documentElement, "div")
+    assert.strictEqual(el.getAttribute("data-filter"), "all")
+    assert.strictEqual(el.getAttribute("aria-hidden"), "false")
+    assert.strictEqual(el.getAttribute("title"), "Later")
+    assert.strictEqual(el.getAttribute("lang"), "en")
+    state.filter = "open"
+    await settle()
+    assert.strictEqual(el.getAttribute("data-filter"), "open")
+    assert.strictEqual(findAll(document.documentElement, "div")[0], el)
+  })
+
+  test("an attribute is left out until its first value, and null removes it", async () => {
+    /** @type {(value: string | null) => void} */
+    let push = () => {}
+    const values = (async function* () {
+      for (;;) {
+        yield await new Promise((resolve) => {
+          push = resolve
+        })
+      }
+    })()
+    render(syncify(html(head(), body(div({ id: "a", title: values })))))
+    await settle()
+    const [el] = findAll(document.documentElement, "div")
+    assert.strictEqual(el.getAttribute("id"), "a")
+    assert.strictEqual(el.getAttribute("title"), null)
+    push("first")
+    await settle()
+    assert.strictEqual(el.getAttribute("title"), "first")
+    push(null)
+    await settle()
+    assert.strictEqual(el.getAttribute("title"), null)
   })
 })
