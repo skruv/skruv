@@ -42,6 +42,24 @@
 
 ### Changed
 
+- `npm run sizes` (`scripts/sizes.js`, run by `pre-release`) prints what the
+  core and the usual combinations of modules cost an app, minified, gzip and
+  brotli, and fails when one is over its limit: 2,600 B brotli for the core,
+  6,300 B for core + state + syncify + memo, 6,700 B with scoped CSS and
+  `follow`. `pre-release` no longer needs the `gzip`, `brotli` and `du`
+  commands.
+- `skruv-ssg` checks its arguments: a location that is not an http(s) URL
+  (as when the arguments are swapped) or a bundle it cannot read stops it
+  with a one-line message and the usage, instead of a stack trace.
+- The skill's testing section mocks the clock for apps that wait (a save a
+  second after a change): its `tick` uses `setImmediate`, which keeps
+  working under `mock.timers`.
+- `skruv-bundle` and `skruv-bundle-react` take their esbuild options from
+  `utils/esbuildBundleOptions.js`, so code that bundles in the same process
+  builds exactly what the commands build. The tests use it, and run their
+  independent child processes at the same time: `npm test` takes about
+  6.5 s instead of about 9 s on a 12-core machine.
+
 - Copying vnodes and arrays in `syncify` skips the checks for async parts
   that they cannot have; creating a 10,000-row `memo` list is about 20 %
   faster in Node.

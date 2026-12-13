@@ -18,15 +18,30 @@
   (`scripts/biome.js`, `scripts/tsc.js` and `esbuild-wasm`), so there are no
   native binaries to install. See [WebAssembly tooling](#webassembly-tooling).
 - `npm run pre-release` is the gate: cleanup, build, test, lint-fix, typecheck and
-  the bundle size report. CI runs it and fails if any file changed afterwards, so
+  the size check (`npm run sizes`). CI runs it and fails if any file changed afterwards, so
   commit the regenerated `*.d.ts`, `*.min.js`, `*.map` and `examples/ssr/index.html`
   with your change.
 - The agent skill in `skills/skruv/SKILL.md` is part of the package: update it
   with any change to the public API or documented behaviour.
   `tests/skill.test.js` runs its code examples as written. See
   [AGENTS.md](./AGENTS.md).
-- Keep the core small: `pre-release` prints the size of `skruv.min.js`
-  (raw, gzip and brotli). Mention the before/after size when changing `skruv.js`.
+- Keep skruv small: `npm run sizes` (`scripts/sizes.js`, part of
+  `pre-release`) prints what the core and the usual combinations of modules
+  cost an app (minified, gzip and brotli) and fails when one is over its
+  limit. Mention the before/after size when changing `skruv.js` or a module
+  most apps use. If a change needs more, raise the limit in the same change
+  and say why in the changelog.
+- Keep `npm test` fast:
+  - Every process that bundles or server-renders starts its own esbuild,
+    which costs 2–3 seconds of CPU, and the suite runs on every core at once.
+    Run a command (`skruv-bundle`, `skruv-ssr`, …) as a child process only in
+    tests about that command. To get a bundle for another test, use
+    `bundleApp` from `tests/server.js`: it builds what `skruv-bundle` builds,
+    in the test's own process, sharing the esbuild that `renderBundle` uses.
+  - Do not sleep for an app's delays: mock the clock with `mock.timers` and
+    flush with `setImmediate` (see the skill's testing section).
+  - Tests that start child processes of their own and share no state can
+    run at the same time (`describe(name, { concurrency: true }, …)`).
 
 ## WebAssembly tooling
 

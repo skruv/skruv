@@ -664,7 +664,8 @@ import { state } from '../app.js'                // the app must export its stat
 import { hydrationPromise } from 'skruv/utils/syncify.js'
 
 // A state change re-renders after a chain of microtasks; two macrotask ticks cover it.
-const tick = () => new Promise(r => setTimeout(r, 0))
+// setImmediate, not setTimeout: it keeps working when the test mocks timers (below).
+const tick = () => new Promise(r => setImmediate(r))
 const act = async fn => { fn(); await tick(); await tick() }
 
 // minidom has no querySelector: walk childNodes.
@@ -689,6 +690,19 @@ test('add, then toggle patches the same node', async () => {
 
 - Import minidom before the app, and only in Node (it sets
   `globalThis.isSkruvSSR`).
+- If the app waits (a save a second after a change, `waitPromise`,
+  `interval`), mock the clock instead of sleeping, so the test takes
+  milliseconds. Enable it before importing the app, so the app's first
+  timers are mocked too:
+
+  ```js
+  import test, { mock } from 'node:test'
+  mock.timers.enable({ apis: ['setTimeout'] })   // before importing the app
+  // …imports and helpers as above…
+  const later = async ms => { mock.timers.tick(ms); await tick(); await tick() }
+
+  await later(1100)                              // the save a second after the change ran
+  ```
 - If the app reads `location`, define it in a module imported before the
   app (minidom does not):
 

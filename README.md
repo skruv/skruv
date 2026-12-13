@@ -8,7 +8,8 @@ No-dependency, no-build, small JS view-library/framework-ish-thing.
 
 [Github](https://github.com/skruv/skruv) • [NPM](https://npmjs.com/skruv)
 
-- The core (`skruv.js`) is one file of about ~650 lines: ~5 kB minified, ~2 kB with brotli.
+- The core (`skruv.js`) is one file of about 700 lines: ~6 kB minified, ~2.5 kB with
+  brotli (`npm run sizes` shows it and the usual combinations of modules).
 - Optional modules, imported only if you use them:
   - reactive state (`utils/state.js`)
   - async generators and promises as components (`utils/syncify.js`)
@@ -775,7 +776,8 @@ Set `jsxImportSource` in `tsconfig.json`:
   request; `skruv-ssr-dev app.ts app.min.js` also rebuilds on changes and
   reloads the page.
 - `skruv-ssg https://example.com/ app.min.js index.html` renders one page to a
-  file.
+  file. The location comes first: anything but an http(s) URL there, or a
+  bundle it cannot read, stops it with the usage.
 - The servers listen on `$PORT` (default 8000) on every interface; set
   `$HOST` (e.g. `HOST=127.0.0.1`) to listen on one address only. They print
   the address once they listen, and exit with a message if they cannot
