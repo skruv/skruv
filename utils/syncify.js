@@ -74,24 +74,27 @@ const customElementProps = new WeakSet()
 const customElementAttributes = new WeakSet()
 /**
  * Vnodes whose copy may be reused when they are walked again (`memo` marks
- * the vnodes it builds). They are not changed after they are built, so a
- * copy without async parts is still exact.
+ * the vnodes it builds). They are not changed after they are built, so their
+ * copy stays exact: its async parts keep running and write their results
+ * into that same copy.
  * @type {WeakSet<object>}
  */
 const reusable = new WeakSet()
 /**
- * Reusable vnode -> its copy, kept only when the copy has no async parts
- * (async sources or function components). Walking the same vnode again
- * returns the same copy, so render sees an unchanged row as the same object
- * and skips it.
+ * Reusable vnode -> its copy, kept unless the copy has plain function
+ * components (those are called again whenever an enclosing source yields).
+ * Walking the same vnode again returns the same copy, so render sees an
+ * unchanged row as the same object and skips it.
  * @type {WeakMap<object, object>}
  */
 let copies = new WeakMap()
+/** Kept copy -> the vnode it was copied from, to drop it when released. @type {WeakMap<object, object>} */
+let keptFrom = new WeakMap()
 /**
- * Set while walking a vnode when something in it is async or a function
- * component: such a copy is not kept for reuse.
+ * Set while walking a vnode when it has a plain function component: such a
+ * copy is not kept for reuse.
  */
-let dynamic = false
+let rerun = false
 
 export const reset = () => {
   hydrating = true
@@ -104,6 +107,7 @@ export const reset = () => {
   placedIn = new WeakMap()
   enclosing = new WeakMap()
   copies = new WeakMap()
+  keptFrom = new WeakMap()
   hydrationResolve = () => {}
   hydrationPromise = new Promise((resolve) => {
     hydrationResolve = () => {
@@ -222,6 +226,13 @@ const stop = (value) => {
  * @param {object} vnode
  */
 const release = (vnode) => {
+  // A kept copy that no longer renders has its async parts stopped: if its
+  // vnode is shown again, it is copied (and its parts started) anew
+  const original = keptFrom.get(vnode)
+  if (original) {
+    copies.delete(original)
+    keptFrom.delete(vnode)
+  }
   const sources = placedIn.get(vnode)
   if (!sources) {
     return
@@ -480,7 +491,9 @@ const walk = (value, key, parent, cbparent, root) => {
   ) {
     // An async source that already runs: show its latest result here too (a
     // finished one writes nothing more, so there is no place to record)
-    dynamic = true
+    if (isSyncFunction(value)) {
+      rerun = true
+    }
     if (key && parent && cbparent && !finished.has(value)) {
       place(value, { key, parent, cbparent })
     }
@@ -488,7 +501,6 @@ const walk = (value, key, parent, cbparent, root) => {
   }
   if (key && parent && cbparent) {
     if (isAsyncIterableSource(value)) {
-      dynamic = true
       const controller = start(value, { key, parent, cbparent })
       const { signal } = controller
       const current = () => controllers.get(value) === controller
@@ -520,7 +532,6 @@ const walk = (value, key, parent, cbparent, root) => {
       return null
     }
     if (isPromiseSource(value)) {
-      dynamic = true
       const controller = start(value, { key, parent, cbparent })
       const { signal } = controller
       const hydrate = async () => {
@@ -556,7 +567,7 @@ const walk = (value, key, parent, cbparent, root) => {
       }
       // Cached for repeated syncify calls on the same tree, but called again
       // whenever an enclosing async source yields (see walkingResult)
-      dynamic = true
+      rerun = true
       const newValue = walk(value(), key, parent, cbparent, false)
       generatorResults.set(value, newValue)
       return newValue
@@ -565,10 +576,14 @@ const walk = (value, key, parent, cbparent, root) => {
   if (isRecord(value)) {
     const kept = copies.get(value)
     if (kept) {
+      // It may sit somewhere else now: errors in it go to the new parent
+      if (cbparent) {
+        enclosing.set(kept, cbparent)
+      }
       return kept
     }
-    const outerDynamic = dynamic
-    dynamic = false
+    const outerRerun = rerun
+    rerun = false
     /** @type {Container} */
     let newVal = {}
     /** @type {Rerenderable | null} */
@@ -618,10 +633,11 @@ const walk = (value, key, parent, cbparent, root) => {
         newVal[key] = partialNewVal
       }
     }
-    if (!dynamic && reusable.has(value)) {
+    if (!rerun && reusable.has(value)) {
       copies.set(value, newVal)
+      keptFrom.set(newVal, value)
     }
-    dynamic ||= outerDynamic
+    rerun ||= outerRerun
     // If we are at the root and did a pass with no async work the promise should resolve
     if (root && hydrating && !waitingGens.size) {
       hydrationResolve()

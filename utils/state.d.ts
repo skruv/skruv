@@ -37,3 +37,17 @@ export declare const createState: <T extends object>(stateObj: T) => State<T>;
  * @returns {number | undefined}
  */
 export declare const versionOf: (value: unknown) => number | undefined;
+/**
+ * Subscribe to a state object's or array's own changes only: it yields
+ * `value` now, then again when a key of it is added, removed or given another
+ * value. For an array: when items are added, removed or moved (`push`,
+ * `splice`, `sort`, ...). Changes inside the objects it holds (`todo.done =
+ * true` for an item of the array) do not wake it; subscribe to those objects
+ * themselves (`for await (const t of todo)`). Several synchronous changes
+ * arrive as one update, as with other subscriptions.
+ *
+ * @template {object} T
+ * @param {T} value a `createState` object or array (or one inside it)
+ * @returns {AsyncIterable<T>}
+ */
+export declare const shallow: <T extends object>(value: T) => AsyncIterable<T>;

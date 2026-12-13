@@ -1,9 +1,10 @@
 import assert from "node:assert"
 import { test } from "node:test"
 import { elementFactory, render } from "../skruv.js"
+import untilAborted from "../utils/generators/untilAborted.js"
 import wait from "../utils/generators/waitPromise.js"
 import { memo } from "../utils/memo.js"
-import { createState, versionOf } from "../utils/state.js"
+import { createState, shallow, versionOf } from "../utils/state.js"
 import { syncify } from "../utils/syncify.js"
 import isolated, { findAll, mini } from "./isolated.js"
 
@@ -192,5 +193,76 @@ isolated("memo", () => {
     assert.strictEqual(short(item).c[0], "1")
     assert.strictEqual(long(item).c[0], "number 1")
     assert.strictEqual(short(item).c[0], "1")
+  })
+
+  test("rows that update themselves: a toggle renders that row only, and the list wakes only when items move", async () => {
+    const state = createState({
+      todos: [
+        { text: "a", done: false },
+        { text: "b", done: false },
+        { text: "c", done: false },
+      ],
+    })
+    let listRuns = 0
+    let rowRuns = 0
+    const row = memo(
+      /** @param {import("../utils/stateTypes.js").State<{ text: string, done: boolean }>} todo */
+      (todo) =>
+        li(
+          { skruvKey: todo },
+          async function* (/** @type {AbortSignal} */ signal) {
+            for await (const t of untilAborted(todo, signal)) {
+              rowRuns++
+              yield span(`${t.done ? "done" : "open"} ${t.text}`)
+            }
+          },
+        ),
+    )
+    const list = async function* () {
+      for await (const todos of shallow(state.todos)) {
+        listRuns++
+        yield todos.map(row)
+      }
+    }
+    render(syncify(html(body(ol(list)))))
+    await wait(10)
+    const rows = findAll(document.documentElement, "li")
+    /** @param {unknown[]} els */
+    const texts = (els) => els.map((r) => mini(r).textContent)
+    assert.deepStrictEqual(texts(rows), ["open a", "open b", "open c"])
+    assert.strictEqual(listRuns, 1)
+    // Text changed behind skruv's back shows which rows were rendered again
+    for (const r of rows) {
+      mini(r.childNodes[0]?.childNodes[0]).textContent += "!"
+    }
+    const runs = rowRuns
+    state.todos[1].done = true
+    await wait(10)
+    assert.deepStrictEqual(texts(rows), ["open a!", "done b", "open c!"])
+    assert.strictEqual(listRuns, 1)
+    assert.strictEqual(rowRuns, runs + 1)
+
+    // A move wakes the list; the rows keep their elements and are not
+    // rendered again
+    state.todos.reverse()
+    await wait(10)
+    assert.strictEqual(listRuns, 2)
+    const reversed = findAll(document.documentElement, "li")
+    assert.deepStrictEqual(reversed, [...rows].reverse())
+    assert.deepStrictEqual(texts(reversed), ["open c!", "done b", "open a!"])
+
+    // A row taken out and put back starts its component again
+    const [removed] = state.todos.splice(1, 1)
+    await wait(10)
+    assert.strictEqual(findAll(document.documentElement, "li").length, 2)
+    if (removed) state.todos.push(removed)
+    await wait(10)
+    if (removed) removed.done = false
+    await wait(10)
+    assert.deepStrictEqual(texts(findAll(document.documentElement, "li")), [
+      "open c!",
+      "open a!",
+      "open b",
+    ])
   })
 })
