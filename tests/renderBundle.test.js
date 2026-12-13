@@ -377,6 +377,39 @@ describe("renderBundle", { concurrency: true }, () => {
       assert.strictEqual(bodyOf({ body: page }), "<p>path /about</p>")
     })
 
+    test("skruv-ssg with the location not first says so, with the usage", async () => {
+      await assert.rejects(
+        promisify(execFile)(process.execPath, [
+          join(root, "utils/ssg.js"),
+          "app.min.js",
+          "http://localhost/",
+          join(dir, "swapped.html"),
+        ]),
+        (/** @type {{ code: number, stderr: string }} */ e) =>
+          e.code === 1 &&
+          e.stderr.includes(
+            'skruv-ssg: the location must be an http(s) URL, got "app.min.js"',
+          ) &&
+          e.stderr.includes("usage: skruv-ssg"),
+      )
+    })
+
+    test("skruv-ssg with a bundle it cannot read says which, with the usage", async () => {
+      const missing = join(dir, "no-such-bundle.min.js")
+      await assert.rejects(
+        promisify(execFile)(process.execPath, [
+          join(root, "utils/ssg.js"),
+          "http://localhost/",
+          missing,
+          join(dir, "missing.html"),
+        ]),
+        (/** @type {{ code: number, stderr: string }} */ e) =>
+          e.code === 1 &&
+          e.stderr.includes(`cannot read the bundle "${missing}" (ENOENT)`) &&
+          e.stderr.includes("usage: skruv-ssg"),
+      )
+    })
+
     test("skruv-ssg takes --render-timeout and reports a timeout", async () => {
       const bundle = join(dir, "hang.min.js")
       await writeFile(
